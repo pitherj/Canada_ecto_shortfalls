@@ -40,11 +40,13 @@
 #     repro/verify_report.txt     — the human-readable comparison
 #
 # WHAT COUNTS AS A METRIC
-#   Every (metric, value) pair in the per-shortfall *_summary.csv files — these
-#   are the numbers the manuscript quotes — plus a few structural counts (row
-#   counts of the main tables, the host-list evidence_source breakdown, and the
-#   per-source unique sampling locations behind Figure 1). Metrics are captured
-#   automatically, so this file needs no editing when a summary gains a row.
+#   Every (metric, value) pair in the per-shortfall *_summary.csv files, every
+#   keyed value in data_derived/values/*_values.csv (each number the manuscript,
+#   SM1 and SM2 print), plus a few structural counts (row counts of the main
+#   tables, the host-list evidence_source breakdown, and the per-source unique
+#   sampling locations behind Figure 1). Metrics are captured automatically, so
+#   this file needs no editing when a summary or values file gains a row. The
+#   display tables in data_derived/tables/ are covered by the file hashes.
 #
 # OPTIONS (environment variables)
 #   ECM_REPRO_CHECKPOINTS=true   also fingerprint data_derived/checkpoints/
@@ -154,6 +156,18 @@ fingerprint_metrics <- function() {
       out[[length(out) + 1L]] <- data.frame(
         key = paste0("unique_locations::", w$dataset),
         value = as.character(w$n_unique_locations), stringsAsFactors = FALSE)
+  }
+
+  # (e) every value the manuscript, SM1 and SM2 print: one metric per key in
+  #     data_derived/values/*_values.csv (the files themselves, and the
+  #     display tables in data_derived/tables/, are also fingerprinted above)
+  vd <- file.path(dd, "values")
+  vfiles <- if (dir.exists(vd)) list.files(vd, pattern = "_values\\.csv$", full.names = TRUE) else character(0)
+  for (f in vfiles) {
+    tab <- try(utils::read.csv(f, stringsAsFactors = FALSE, colClasses = "character"), silent = TRUE)
+    if (inherits(tab, "try-error") || !all(c("key", "value") %in% names(tab))) next
+    out[[length(out) + 1L]] <- data.frame(
+      key = paste0("values::", tab$key), value = tab$value, stringsAsFactors = FALSE)
   }
 
   res <- if (length(out)) do.call(rbind, out) else
