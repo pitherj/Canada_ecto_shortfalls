@@ -81,7 +81,10 @@ PIPELINE_STEPS <- c(
   "analysis/23_eltonian_host_maps.R",
   "analysis/24_eltonian_geographic_possibility.R",
   # Sampling maps (Figures 1 and S5; needs Table S4 from 10)
-  "analysis/25_sampling_maps.R"
+  "analysis/25_sampling_maps.R",
+  # Sensitivity of the headline numbers to low-read detections (SM1 Table S5;
+  # needs 10, 13 and 21)
+  "analysis/26_sensitivity_read_threshold.R"
 )
 scripts <- PIPELINE_STEPS
 missing_steps <- scripts[!file.exists(file.path(script_dir, scripts))]

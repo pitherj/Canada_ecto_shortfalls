@@ -16,6 +16,28 @@ history (`git log`) holds the full record of every change.
   Canada's ~10 arc-minute grid cells. The main text now reports these numbers
   instead of calling the shortfall "enormous". Figure 3 is unchanged.
 
+- **Global scope held to the Canadian rules (C4; `22`, `03`, `21`,
+  `00_helpers.R`). Changes results.** Global GlobalFungi root samples must now
+  carry an ITS2 read and be unmanipulated (8,144 of 15,865 kept); multi-plant
+  GenBank host labels are split; the typo rule is applied to global host names
+  (8 corrections, all genuine misspellings, listed in
+  `eltonian_global_host_typo_corrections.csv`); every global record carries the
+  single-candidate-host flag. GenBank host names for both scopes are read by one
+  function, `genbank_host_raw()` (00_helpers.R; it reproduces 03's stored names
+  exactly), and `n_listed()` moved to 00_helpers.R. Named Canadian EcM species
+  without a documented host anywhere: 843 (62.4%) -> 930 (68.9%); 1,079 (79.9%)
+  on single-host evidence only. Most hosts documented for one fungal species
+  worldwide: 21 -> 16 (6 on single-host evidence). Canadian-scope numbers are
+  unchanged.
+
+- **Read-threshold sensitivity (C1; new script `26`). Adds numbers.** The
+  headline Linnean, Wallacean and Eltonian counts recomputed keeping only
+  GlobalFungi detections with >= 1, 2 or 5 reads (SM1 Table S5; one main-text
+  sentence; SM2 row A5). The >= 1 column must equal the published numbers or
+  the script stops. SH codes 2,719 -> 2,513 -> 2,272; % named 56.5 -> 57.5 ->
+  59.7; SH codes in < 30 Canadian cells 90.6% -> 93.2% -> 95.5%; hosts without
+  root-derived evidence 221 at every threshold.
+
 - **Record identifiers and read counts in the host tables (C6, `21`). Changes
   results.** `eltonian_host_matching.csv` and `eltonian_host_names_metadata.csv`
   now carry `record_id` (`GF:<sample>` or `GB:<accession>`) and `abundance`

@@ -373,6 +373,7 @@ GBIF section for the full field list — identical schema), plus:
 | `eltonian_species_occurrence_counts.csv` / `eltonian_genus_occurrence_counts.csv` | Supporting-record counts per observed host–fungus pair (species and genus level): `n_occurrences` is the number of distinct source records (`record_id`), not of table rows. Back the singleton-association statistics. |
 | `eltonian_global_fungi_to_hosts.csv` | Per named EcM fungal species (global GlobalFungi root samples): documented host species. |
 | `eltonian_global_gb_fungi_to_hosts.csv` | Per EcM fungal genus (global GenBank): documented host species. |
+| `eltonian_global_host_typo_corrections.csv` | Every global host name the typo rule changed: `host_name`, `status`, `corrected_to`, `letters_different`, `source` (GlobalFungi or GenBank). Diagnostic; feeds no manuscript item. |
 | `eltonian_global_host_coverage.csv` | Per Canadian host species: whether it has any global GlobalFungi root-sample record. |
 | `eltonian_global_host_to_fungi.csv` | Per Canadian host species: documented global EcM fungal-species associates. |
 | `eltonian_sample_type_tally_canada.csv`, `eltonian_sample_type_tally_global.csv`, `eltonian_genbank_tissue_tally_canada.csv` | Diagnostic tallies of the sample/tissue types underlying the host information. The GenBank tally also carries three roll-up rows (root-derived, tissue provenance unknown, demonstrably non-root) matching how the manuscript reports them. |
@@ -697,6 +698,7 @@ One file per producing script. Columns:
 | File | Producing script |
 |---|---|
 | `globalfungi_values.csv` | `02_globalfungi_canada.R` |
+| `genbank_values.csv` | `03_genbank_sh_assignment.R` |
 | `dataset_values.csv` | `04_combine_ecm_dataset.R` |
 | `host_list_values.csv` | `06_native_host_list.R` |
 | `host_ranges_values.csv` | `07_host_range_rasters.R` |
@@ -714,6 +716,7 @@ One file per producing script. Columns:
 | `eltonian_values.csv` | `22_eltonian_global.R` |
 | `geo_possibility_values.csv` | `24_eltonian_geographic_possibility.R` |
 | `sampling_maps_values.csv` | `25_sampling_maps.R` |
+| `read_threshold_values.csv` | `26_sensitivity_read_threshold.R` (keys `rt<threshold>_<key>`, e.g. `rt2_sh_total`) |
 
 ### `tables/`
 
@@ -724,9 +727,10 @@ One file per producing script. Columns:
 | `table_3.csv` | `13_wallacean.R` | `level` (species, sh_code), `n`, `q1`, `med`, `q3`, `mx` (occupied 30 arc-second cells in Canada), `lt_can`, `lt_glob` (taxa in fewer than 30 cells in Canada / worldwide) and their percentages `pct_lt_can`, `pct_lt_glob` |
 | `table_4.csv` | `19_raunkiaeran.R` | `trait_label`, `trait_class`, `n_documented`, `n_total`, `pct_documented` |
 | `table_s1.csv` | `20_hutchinsonian.R` | `ecozone`, `gf_locations`, `total_locations`, `area_km2`, `density_total`, ordered by decreasing density |
-| `table_s2.csv` | `21_eltonian_canada.R` | `host_species`, `root_evidence` (TRUE if any root-derived record names it) |
+| `table_s2.csv` | `21_eltonian_canada.R` | The full native host list: `host_species`, `growth_form`, `evidence_source`, `host_confidence`, `has_bien2_range`, `named_in_any_record`, `named_in_root_record` |
 | `table_s3.csv` | `21_eltonian_canada.R` | `host_name`: species-level host names not on the native host list |
 | `table_s4.csv` | `10_linnean.R` | `genus`, `gbif_records`, `gbif_species`, `n_genbank_hits`, `n_canadian`, `category` |
+| `table_read_threshold.csv` | `26_sensitivity_read_threshold.R` | Table S5: `key`, `shortfall`, `label`, and the value with GlobalFungi detections of at least 1, 2 and 5 reads (`reads_ge_1`, `reads_ge_2`, `reads_ge_5`) |
 
 ### `checkpoints/eltonian_canada_objects.rds`
 
