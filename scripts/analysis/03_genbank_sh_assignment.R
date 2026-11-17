@@ -46,12 +46,11 @@
 #
 # CONTENTS
 #    1. Settings
-#    2. Local helper (FASTA reading)
-#    3. Steps 1-3b  Make sure the raw GenBank snapshot is complete (acquire/A02)
-#    4. Step 4      Extract ITS2 with ITSx
-#    5. Step 4b     ITS2 minimum length; sanitize for vsearch
-#    6. Step 5      UNITE SH assignment with vsearch (98.5%)
-#    7. Step 6      Resolve ties, annotate hosts, save
+#    2. Steps 1-3b  Make sure the raw GenBank snapshot is complete (acquire/A02)
+#    3. Step 4      Extract ITS2 with ITSx
+#    4. Step 4b     ITS2 minimum length; sanitize for vsearch
+#    5. Step 5      UNITE SH assignment with vsearch (98.5%)
+#    6. Step 6      Resolve ties, annotate hosts, save
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -127,28 +126,7 @@ gb_vsearch_path  <- file.path(paths$checkpoints, "genbank_vsearch_hits.txt")
 gb_ambiguous_path <- file.path(paths$checkpoints, "genbank_ambiguous_species_excluded.csv")
 gb_its1_diag_path <- file.path(paths$checkpoints, "genbank_its1_resolution_crosstab.csv")
 
-# ---- Small local helper: read a (possibly multi-line) FASTA into a tibble --
-# ITSx and vsearch both consume/produce plain FASTA files. Base R has no
-# built-in FASTA reader, and this project does not otherwise depend on a
-# sequence-I/O package, so a small dependency-free helper is defined here.
-# Returns one row per sequence: `header` (without the leading ">") and `seq`
-# (concatenated across any wrapped lines).
-read_fasta_tbl <- function(path) {
-  lines <- readr::read_lines(path)
-  is_header <- startsWith(lines, ">")
-  header_idx <- which(is_header)
-  if (length(header_idx) == 0L) {
-    return(tibble::tibble(header = character(0), seq = character(0)))
-  }
-  seq_end <- c(header_idx[-1] - 1L, length(lines))
-  tibble::tibble(
-    header = sub("^>", "", lines[header_idx]),
-    seq = purrr::map2_chr(header_idx + 1L, seq_end, function(s, e) {
-      if (s > e) return("")
-      paste0(lines[s:e], collapse = "")
-    })
-  )
-}
+# FASTA files are read with read_fasta_tbl(), the shared helper in 00_helpers.R.
 
 # ---- Steps 1-3b: make sure the raw GenBank snapshot is complete --------------
 # Retrieval (search, sequence and metadata download, completeness checks) lives
