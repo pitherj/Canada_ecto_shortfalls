@@ -6,6 +6,16 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-11 — Part C analyses (independent audit, 16 November)
+
+- **Hutchinsonian summary numbers (C5, `20`). Adds numbers.** The
+  climate-coverage calculation ran only when Figure 3 was missing; it now
+  always runs and writes `hutchinsonian_climate_summary.csv`. Of 800 climate
+  zones present in Canada, 746 (93%) were never sampled by GlobalFungi and 612
+  (77%) by GlobalFungi and GenBank combined; they contain 86% and 59% of
+  Canada's ~10 arc-minute grid cells. The main text now reports these numbers
+  instead of calling the shortfall "enormous". Figure 3 is unchanged.
+
 ## 2026-11 — Part B corrections (independent audit, 16 November)
 
 Changes to outputs (no number printed in the manuscript, SM1 or SM2 changes

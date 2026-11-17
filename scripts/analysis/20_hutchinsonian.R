@@ -94,6 +94,7 @@ source(here::here("scripts", "00_setup.R"))
 # it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
 # root. Nothing in data_raw/ is ever listed here.
 OUTPUTS <- c(
+  "data_derived/hutchinsonian/hutchinsonian_climate_summary.csv",
   "data_derived/hutchinsonian/hutchinsonian_ecozone_sample_counts.csv",
   "data_derived/hutchinsonian/hutchinsonian_ecozone_summary.csv",
   "data_derived/tables/table_s1.csv",
@@ -465,7 +466,10 @@ fig_out_grey <- paths$fig_climate_gap_grey
 
 # Sentinel guard: skip Steps 6-9 entirely only if BOTH versions of the
 # climate-gap figure already exist. Delete one or both to force regeneration.
-if (!(file.exists(fig_out) && file.exists(fig_out_grey))) {
+# Steps 6-9 always run, so the climate-coverage numbers (Step 8) are always
+# computed and saved; the Figure 3 files are written only if absent.
+draw_fig3 <- !(file.exists(fig_out) && file.exists(fig_out_grey))
+{
 
   # ---- Step 6: Build the aggregated, Canada-masked climate grid ------------
 
@@ -834,14 +838,36 @@ if (!(file.exists(fig_out) && file.exists(fig_out_grey))) {
       )
   }
 
-  save_fig_formats(fig_out, build_combined("white"),
-                   width = 15, height = 10, dpi = 300, bg = "white")
+  if (draw_fig3) {
+    save_fig_formats(fig_out, build_combined("white"),
+                     width = 15, height = 10, dpi = 300, bg = "white")
 
-  # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-  # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
-  ggplot2::ggsave(fig_out_grey, build_combined(fig5_grey_bg),
-                  width = 15, height = 10, dpi = 300, bg = fig5_grey_bg)
+    # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
+    # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+    ggplot2::ggsave(fig_out_grey, build_combined(fig5_grey_bg),
+                    width = 15, height = 10, dpi = 300, bg = fig5_grey_bg)
+  }
 
+  # ---- Step 10: Climate-coverage summary (C5) --------------------------------
+  # How much of Canada's climate space has never been sampled: climate zones
+  # with no sample, and the share of Canada's land cells lying in those zones,
+  # for GlobalFungi alone and for GlobalFungi + GenBank combined.
+  clim_summary_row <- function(cov, label) {
+    z <- cov$zones
+    never <- z$coverage == 0
+    tibble::tibble(
+      metric = c(paste0("Climate zones never sampled (", label, ")"),
+                 paste0("% of climate zones never sampled (", label, ")"),
+                 paste0("% of Canadian land cells in never-sampled climate zones (", label, ")")),
+      value  = c(sum(never), 100 * mean(never),
+                 100 * sum(z$count_canada[never]) / sum(z$count_canada)))
+  }
+  climate_summary <- dplyr::bind_rows(
+    tibble::tibble(metric = "Climate zones present in Canada", value = nrow(zone_canada)),
+    clim_summary_row(cov_gf,   "GlobalFungi"),
+    clim_summary_row(cov_comb, "GlobalFungi + GenBank"))
+  readr::write_csv(climate_summary,
+                   file.path(paths$out_hutchinsonian, "hutchinsonian_climate_summary.csv"))
 }
 
 
@@ -857,7 +883,17 @@ write_table(dv_ez |>
               dplyr::arrange(dplyr::desc(density_total)) |>
               dplyr::select(ecozone, gf_locations, total_locations, area_km2, density_total),
             "table_s1")
+dv_clim <- readr::read_csv(file.path(paths$out_hutchinsonian, "hutchinsonian_climate_summary.csv"),
+                           show_col_types = FALSE)
 write_values(dplyr::bind_rows(
+  summary_value_rows(dv_clim, c(
+    clim_zones = "Climate zones present in Canada",
+    clim_zones_unsampled_gf = "Climate zones never sampled (GlobalFungi)",
+    clim_zones_unsampled_gf_pct = "% of climate zones never sampled (GlobalFungi)",
+    clim_cells_unsampled_gf_pct = "% of Canadian land cells in never-sampled climate zones (GlobalFungi)",
+    clim_zones_unsampled_comb = "Climate zones never sampled (GlobalFungi + GenBank)",
+    clim_zones_unsampled_comb_pct = "% of climate zones never sampled (GlobalFungi + GenBank)",
+    clim_cells_unsampled_comb_pct = "% of Canadian land cells in never-sampled climate zones (GlobalFungi + GenBank)")),
   value_row("ecozone_locations_total", "Table S1: combined sampling locations across ecozones",
             sum(dv_ez$total_locations)),
   value_row("ecozone_locations_gf", "Table S1: GlobalFungi sampling locations across ecozones",
