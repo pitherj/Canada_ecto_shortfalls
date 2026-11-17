@@ -241,7 +241,13 @@ dv_gb_kept <- dplyr::filter(
   source == "GenBank")
 dv_gb_drop <- readr::read_csv(paths$genbank_excluded, show_col_types = FALSE)
 dv_loc <- function(df, ev) sum(df$location_evidence == ev, na.rm = TRUE)
-dv_fam <- dplyr::filter(read_emf_data(), ecm_basis == "family")
+dv_emf <- read_emf_data()
+dv_fam <- dplyr::filter(dv_emf, ecm_basis == "family")
+# Which studies the Canadian GlobalFungi samples with EcM taxa come from (C8):
+# GlobalFungi records each sample's source study in paper_ID.
+dv_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE, guess_max = Inf)
+dv_gf_samples <- unique(dv_emf$sample_ID[dv_emf$source == "GlobalFungi"])
+dv_study <- sort(table(dv_meta$paper_ID[dv_meta$sample_ID %in% dv_gf_samples]), decreasing = TRUE)
 write_values(dplyr::bind_rows(
   value_row("gb_kept_location_field", "GenBank records kept: location field begins \"Canada\"",
             dv_loc(dv_gb_kept, "location field: Canada")),
@@ -257,5 +263,10 @@ write_values(dplyr::bind_rows(
             dplyr::n_distinct(dv_fam$sh_code, na.rm = TRUE)),
   value_row("family_rule_records", "Records admitted by the EcM family rule", nrow(dv_fam)),
   value_row("family_rule_families", "Families through which the EcM family rule admitted records",
-            dplyr::n_distinct(sub("_.*$", "", dv_fam$family)))
+            dplyr::n_distinct(sub("_.*$", "", dv_fam$family))),
+  value_row("gf_studies", "Studies contributing Canadian GlobalFungi samples with EcM taxa", length(dv_study)),
+  value_row("gf_samples_top_study_pct", "% of those samples from the largest study",
+            100 * dv_study[[1]] / sum(dv_study)),
+  value_row("gf_samples_top5_studies_pct", "% of those samples from the five largest studies",
+            100 * sum(dv_study[1:5]) / sum(dv_study))
 ), "dataset")
