@@ -361,6 +361,26 @@ dv_gfsrc <- if ("growth_form_source" %in% names(dv_hs)) table(dv_hs$growth_form_
 # Absence of a source means zero species came from it.
 dv_gfn <- function(k) if (!is.null(dv_gfsrc) && k %in% names(dv_gfsrc)) as.integer(dv_gfsrc[[k]]) else 0L
 dv_tree  <- sum(dv_hs$growth_form == "tree",  na.rm = TRUE)
+# What excluding the dual-positive label "EcM,AM" costs (SM1, SM2 row E4):
+# native species whose only EcM evidence in FungalRoot is that label, and how
+# many of them the host list does not already include through the genus route.
+# Names are matched exactly (they were never sent to the GBIF name backbone,
+# which is queried only for species that qualify), so this is an estimate.
+dv_raw <- readr::read_csv(file.path(paths$checkpoints, "fungalroot_species_raw.csv"),
+                          show_col_types = FALSE) |>
+  dplyr::mutate(binomial = sub("^(\\S+\\s+\\S+).*$", "\\1", trimws(PlantBinomial))) |>
+  dplyr::filter(grepl("^\\S+\\s+\\S+$", binomial))
+dv_dual_only <- setdiff(unique(dv_raw$binomial[dv_raw$MycorrhizalType %in% "EcM,AM"]),
+                        unique(dv_raw$binomial[dv_raw$MycorrhizalType %in%
+                          c("EcM", "EcM, no AM colonization", "ErM,EcM")]))
+dv_dual_native <- intersect(dv_dual_only, native_species)
+dv_dual_added  <- setdiff(dv_dual_native, dv_hs$species)
+dv_dual_genera <- sort(table(sub(" .*", "", dv_dual_added)), decreasing = TRUE)
+dv_dual_genera <- names(dv_dual_genera)[order(-as.integer(dv_dual_genera), names(dv_dual_genera))]
+dv_dual_list   <- paste0("*", dv_dual_genera, "*")
+dv_dual_list   <- if (length(dv_dual_list) > 1)
+  paste0(paste(dv_dual_list[-length(dv_dual_list)], collapse = ", "), " and ",
+         dv_dual_list[length(dv_dual_list)]) else dv_dual_list
 dv_shrub <- sum(dv_hs$growth_form == "shrub", na.rm = TRUE)
 write_values(dplyr::bind_rows(
   value_row("host_species", "Native Canadian EcM host species", nrow(dv_hs)),
@@ -371,5 +391,12 @@ write_values(dplyr::bind_rows(
   value_row("growth_form_from_bien", "Host species whose growth form came from BIEN", dv_gfn("bien")),
   value_row("growth_form_from_gift", "Host species whose growth form came from GIFT", dv_gfn("gift")),
   value_row("growth_form_from_congener", "Host species whose growth form came from congeners", dv_gfn("congener")),
-  value_row("growth_form_from_none", "Host species no source resolved", dv_gfn("none"))
+  value_row("growth_form_from_none", "Host species no source resolved", dv_gfn("none")),
+  value_row("dual_only_native", "Native species whose only FungalRoot EcM evidence is EcM,AM",
+            length(dv_dual_native)),
+  value_row("dual_added", "Of those, species not already hosts through the genus route",
+            length(dv_dual_added)),
+  value_row("dual_added_genera", "Genera of those species", length(dv_dual_genera)),
+  value_row("dual_added_genera_list", "Those genera, most species first (italic, for prose)",
+            dv_dual_list)
 ), "host_list")

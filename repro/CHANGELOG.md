@@ -74,6 +74,16 @@ unless stated):
   rows U13 and U14 cite E10 (not E9), and the Part B tables are renamed
   U1–U9. The six host-specific genera were described as "all Pinaceae";
   one (Pseudoboletus) has the fungus Scleroderma as its specific host.
+- **The dual-positive label, stated for the current rules (`06`; text
+  only).** SM1 and SM2 row E4 justified excluding FungalRoot's "EcM,AM" label
+  with "118 of 698 candidate species … 20 genera". Those numbers came from a
+  host rule tried and retired on 27 June 2026 (genus status propagated from
+  any EcM-demonstrated species anywhere, with the label accepted), so they no
+  longer describe the pipeline. `06` now computes the cost of the exclusion
+  under the current rules: 11 native species have the label as their only EcM
+  evidence, and accepting it would add 7 of them (Fraxinus, Acer, Gleditsia,
+  Morella, Sambucus, Shepherdia) to the 272 hosts; the other 4 qualify
+  through the genus route. Names are matched exactly, so this is an estimate.
 
 ---
 
