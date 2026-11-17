@@ -64,8 +64,15 @@ rendered <- list.files(out_dir, pattern = "\\.(docx|html)$", full.names = TRUE,
 na_pattern <- "(^|[^[:alpha:]])NA([^[:alpha:]]|$)"
 
 problems <- purrr::map_dfr(rendered, function(f) {
-  txt <- system2("quarto", c("pandoc", shQuote(f), "-t", "gfm", "--wrap=none"),
-                 stdout = TRUE)
+  # Written to a temporary file rather than read through a pipe: Quarto's
+  # converter can drop parts of its output when writing to a pipe, which would
+  # let a missing value pass this check unseen.
+  tmp <- tempfile(fileext = ".md")
+  status <- system2("quarto", c("pandoc", shQuote(f), "-t", "gfm", "--wrap=none",
+                                "-o", shQuote(tmp)))
+  if (status != 0L || !file.exists(tmp)) stop("Could not convert ", f, " to text.")
+  txt <- readLines(tmp, warn = FALSE)
+  unlink(tmp)
   txt <- gsub("`[^`]*`", "", txt)                 # drop code-formatted text
   txt <- gsub("<[^>]+>", " ", txt)                # drop any leftover HTML tags
   # drop embedded image data (long runs of base64 text with no spaces)
