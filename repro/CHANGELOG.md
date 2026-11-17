@@ -33,6 +33,14 @@ unless stated):
   (the genera in the v1.2 file); and the Table S4 retrieval date, which
   printed as "-d November 2026" because the date format `%-d` does not work
   on every computer, → 14 November 2026.
+- **Download limits stated (B8).** `10` and `18` now write their GenBank
+  download limits as values (Table S4: at most 1,000 records per genus,
+  records over 5,000 bases and whole-genome master records skipped; genome
+  search: strain codes under 3 characters not searched, results over 500
+  not used), with the largest candidate genus (629 records, so the cap does
+  not bind). SM1 states them, and SM2 gains rows F4c and F12c, so the
+  manuscript's count of SM2 decisions rises from 72 to 74. SM2 now reads
+  values like the other two documents.
 
 ---
 

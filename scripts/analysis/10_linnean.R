@@ -612,6 +612,10 @@ dv_ft <- readr::read_csv(paths$fungaltraits, show_col_types = FALSE)
 dv_gbif <- readr::read_csv(gbif_ckpt, na = "NA", show_col_types = FALSE,
   col_types = readr::cols(decimalLatitude = "d", decimalLongitude = "d", .default = "c"))
 dv_zip_date <- as.Date(utils::unzip(paths$gbif_zip, list = TRUE)$Date[1])
+# Table S4 download limits (set in Step 6b) and the largest candidate genus
+dv_qlog <- readr::read_csv(file.path(paths$table_s4_genbank_dir, "genus_query_log.csv"),
+                           show_col_types = FALSE, col_types = readr::cols(.default = "c"))
+dv_hits <- as.integer(dv_qlog$n_hits[dv_qlog$genus %in% dv_s4_all$genus])
 write_values(dplyr::bind_rows(
   dv_rows,
   value_row("ft_ecm_genera_pct_in_canada", "% of FungalTraits EcM genera observed in Canada",
@@ -631,6 +635,11 @@ write_values(dplyr::bind_rows(
   value_row("gbif_records", "GBIF download: occurrence records before filtering", nrow(dv_gbif)),
   value_row("gbif_datasets", "GBIF download: datasets contributing records", dplyr::n_distinct(dv_gbif$datasetKey)),
   value_row("gbif_retrieved", "GBIF download: date created", format_date(dv_zip_date)),
+  value_row("s4_max_records", "Table S4: GenBank records downloaded per genus, at most", MAX_SEQS_PER_GENUS),
+  value_row("s4_max_length", "Table S4: records longer than this many bases are not downloaded", MAX_ITS_LENGTH),
+  value_row("s4_max_hits", "Table S4: GenBank ITS records of the largest candidate genus", max(dv_hits)),
+  value_row("s4_n_capped", "Table S4: candidate genera with more GenBank records than the cap",
+            sum(dv_hits > MAX_SEQS_PER_GENUS)),
   value_row("s4_n_checked", "Table S4: genera checked by sequence", nrow(dv_s4_all)),
   value_row("s4_n_other_name", "Table S4: genera in our data under another name", dv_s4_cat[[1]]),
   value_row("s4_n_canadian_not_ours", "Table S4: genera with Canadian ITS sequences in GenBank, not in our dataset", dv_s4_cat[[2]]),
