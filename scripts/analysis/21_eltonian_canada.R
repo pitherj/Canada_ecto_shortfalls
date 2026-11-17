@@ -868,7 +868,20 @@ dv_matched_root <- length(intersect(dv_hs$species, dv_root_rec))
 dv_root_names <- dv_root_rec
 dv_s2 <- sort(intersect(dv_hs$species, dv_recorded))
 dv_s3 <- sort(setdiff(dv_recorded, dv_hs$species))
-write_table(tibble::tibble(host_species = dv_s2, root_evidence = dv_s2 %in% dv_root_names), "table_s2")
+# Table S2 is the full native host list (Reviewer 1 asked to see it): every
+# host species, with its growth form, the FungalRoot route by which it
+# qualified, whether it has a BIEN2 modelled range in the species stack, and
+# whether it is named in any record, and in a root-derived record.
+dv_stack_species <- names(terra::rast(paths$bien_species_stack))
+dv_s2_full <- dv_hs |>
+  dplyr::arrange(species) |>
+  dplyr::transmute(host_species    = species,
+                   growth_form,
+                   evidence_source,
+                   has_bien2_range = species %in% dv_stack_species,
+                   named_in_any_record = species %in% dv_recorded,
+                   named_in_root_record = species %in% dv_root_names)
+write_table(dv_s2_full, "table_s2")
 write_table(tibble::tibble(host_name = dv_s3), "table_s3")
 
 write_values(dplyr::bind_rows(
@@ -924,6 +937,9 @@ write_values(dplyr::bind_rows(
   value_row("hosts_pct_without_root_data", "% of native host species without root-derived evidence",
             100 * (nrow(dv_hs) - dv_matched_root) / nrow(dv_hs)),
   value_row("s2_n", "Table S2: native host species named in the metadata", length(dv_s2)),
+  value_row("s2_n_hosts", "Table S2: native host species listed (the full host list)", nrow(dv_s2_full)),
+  value_row("s2_n_with_range", "Table S2: host species with a BIEN2 modelled range in the species stack",
+            sum(dv_s2_full$has_bien2_range)),
   value_row("s2_n_root", "Table S2: of those, named by a root-derived record", sum(dv_s2 %in% dv_root_names)),
   value_row("s2_n_not_root", "Table S2: of those, not named by a root-derived record", sum(!dv_s2 %in% dv_root_names)),
   value_row("s3_n", "Table S3: species-level host names not on the native list", length(dv_s3))

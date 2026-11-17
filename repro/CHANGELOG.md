@@ -55,6 +55,12 @@ unless stated):
   unchanged. Figure 2 is unchanged. The Abstract's median (5) is unchanged
   but now counts cells; its wording, the "fewer than 30" sentence, SM1
   "Definition of a site" and SM2 row D7 were revised to match.
+- **Table S2 is the full host list (B9, `21`). Changes Table S2.** It listed
+  the 22 native hosts named in the metadata; it now lists all 272 native
+  hosts, with growth form, FungalRoot route, BIEN2 range (227), named in any
+  record (22) and named in a root-derived record (18). Caption revised; the
+  Table S3 caption no longer says both tables are built from metadata names.
+  A draft reply with the correct file path is in the response passages draft.
 
 ---
 
