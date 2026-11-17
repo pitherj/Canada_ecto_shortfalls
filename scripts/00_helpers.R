@@ -698,3 +698,33 @@ is_hybrid_name <- function(x) {
   latin_root   <- grepl("^\\S+\\s+x(anth|ant|yl|er|iph|ala)", x)
   marker_sign | marker_word | (joined_x & !latin_root)
 }
+
+# ---- GenBank host names --------------------------------------------------------
+# genbank_host_raw() returns the host plant named by each GenBank record: the
+# record's structured `host` field when it is filled in, otherwise a name
+# parsed from the free-text isolation source by parse_host_from_text() (the
+# capitalized word, and the word after it, that follows "of" or "on", as in
+# "ectomycorrhizal root tip of Picea glauca"). One function serves both the
+# Canadian records (03) and the worldwide records (22), so the two scopes
+# can never read host names differently (Part C, task C4).
+parse_host_from_text <- function(x) {
+  pattern   <- "(?:of|on)\\s+([A-Z][a-z]+(?:\\s+[a-z]+)?)"
+  has_match <- grepl(pattern, x, perl = TRUE)
+  result    <- rep(NA_character_, length(x))
+  result[has_match] <- sub(paste0(".*", pattern, ".*"), "\\1", x[has_match], perl = TRUE)
+  result
+}
+genbank_host_raw <- function(host_gb, isolation_src) {
+  dplyr::coalesce(
+    dplyr::if_else(!is.na(host_gb) & nzchar(trimws(host_gb)), trimws(host_gb), NA_character_),
+    parse_host_from_text(isolation_src))
+}
+
+# ---- n_listed(): how many plant names a host label contains ------------------
+# Host labels separate plants with commas or semicolons
+# ("Picea mariana, Picea glauca"). A missing label contributes no candidate
+# plants. Used for the single-candidate-host flag in 21 (Canada) and 22
+# (global), so both scopes count candidate plants the same way.
+n_listed <- function(x) {
+  ifelse(is.na(x), 0L, lengths(strsplit(x, "[,;]")))
+}

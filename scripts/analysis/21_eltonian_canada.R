@@ -172,11 +172,8 @@ soil_kw <- "soil|rhizosphere|\\bduff\\b"
 tiss_kw <- paste0("basidiocarp|sporocarp|\\bleaf\\b|\\bleaves\\b|\\bneedle",
                   "s?\\b|\\bbark\\b|\\bstem\\b|thallus|macroalga")
 
-# How many plant names does a free-text label contain? Labels separate plants
-# with commas or semicolons. A missing label contributes no candidate plants.
-n_listed <- function(x) {
-  ifelse(is.na(x), 0L, lengths(strsplit(x, "[,;]")))
-}
+# n_listed() (00_helpers.R) counts the plant names in a free-text label; the
+# global branch in 22 uses the same function.
 
 # Root samples only for GlobalFungi dominant/other plant species fields.
 # n_hosts_in_record counts ALL candidate plants named for the sample, i.e. the

@@ -419,19 +419,10 @@ if (!file.exists(paths$gb_long_out)) {
   # The raw extracted value is preserved as `host_taxon_raw` for traceability;
   # `host_taxon` carries the canonicalized form used by all downstream scripts
   # (21_eltonian_canada.R, 20_hutchinsonian.R, 25_sampling_maps.R). See
-  # canonicalize_host() in 00_setup.R for the cleaning rules.
-  parse_host_from_text <- function(x) {
-    pattern   <- "(?:of|on)\\s+([A-Z][a-z]+(?:\\s+[a-z]+)?)"
-    has_match <- grepl(pattern, x, perl = TRUE)
-    result    <- rep(NA_character_, length(x))
-    result[has_match] <- sub(paste0(".*", pattern, ".*"), "\\1", x[has_match], perl = TRUE)
-    result
-  }
+  # canonicalize_host() in 00_setup.R for the cleaning rules, and
+  # genbank_host_raw() in 00_helpers.R for the parsing (shared with 22).
   hits <- dplyr::mutate(hits,
-    host_taxon_raw = dplyr::coalesce(
-      dplyr::if_else(!is.na(host_gb) & nzchar(trimws(host_gb)), trimws(host_gb), NA_character_),
-      parse_host_from_text(isolation_src)
-    ),
+    host_taxon_raw = genbank_host_raw(host_gb, isolation_src),
     host_taxon = canonicalize_host(host_taxon_raw),
     source = "GenBank"
   )

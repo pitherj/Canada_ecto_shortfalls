@@ -20,6 +20,18 @@
 #   Every association rests on root-derived evidence (see the ROOT-EVIDENCE
 #   RULE in 21_eltonian_canada.R).
 #
+#   SAME RULES AS THE CANADIAN SCOPE (Part C, task C4). The global records are
+#   held to the four rules 21 applies to the Canadian ones:
+#     1. GlobalFungi root samples must carry an ITS2 read (barcoding region
+#        ITS2 or ITSboth) and must not be experimentally manipulated (as in 02);
+#     2. multi-plant host labels are split, every named plant kept as a
+#        candidate host (GlobalFungi and GenBank alike);
+#     3. misspelled host names are corrected by the same typo rule;
+#     4. each record carries the single-candidate-host flag, and the global
+#        numbers are reported for all evidence and for single-host evidence.
+#   GenBank host names are read by genbank_host_raw() (00_helpers.R), the same
+#   function 03 uses for the Canadian records.
+#
 # INPUTS
 #   data_derived/checkpoints/eltonian_canada_objects.rds (21)
 #   emf (04); GlobalFungi v5 metadata and SH abundance matrix (13 GB, data_raw)
@@ -33,6 +45,8 @@
 #   eltonian_global_host_to_fungi.csv    — Q2: per-host EcM fungal associations
 #   eltonian_global_fungi_to_hosts.csv   — Q3: per-fungal-species host associations
 #   eltonian_global_gb_fungi_to_hosts.csv — Q3, GenBank scope
+#   eltonian_global_host_typo_corrections.csv — global host names corrected to
+#       a listed Canadian host by the typo rule (as in 21)
 #   eltonian_sample_type_tally_global.csv — diagnostic sample_type composition
 #       of EcM-positive global GF samples with a dominant_plant_species entry
 #   eltonian_interactions.rds — assembled interaction objects
@@ -60,6 +74,7 @@ OUTPUTS <- c(
   "data_derived/eltonian/eltonian_global_gb_fungi_to_hosts.csv",
   "data_derived/eltonian/eltonian_global_host_coverage.csv",
   "data_derived/eltonian/eltonian_global_host_to_fungi.csv",
+  "data_derived/eltonian/eltonian_global_host_typo_corrections.csv",
   "data_derived/eltonian/eltonian_interactions.rds",
   "data_derived/eltonian/eltonian_sample_type_tally_global.csv",
   "data_derived/eltonian/eltonian_summary.csv",
@@ -107,6 +122,17 @@ global_gb_ckpt   <- paths$snap_gb_global_meta  # raw snapshot (data_raw/snapshot
 # Q1 (metadata-only approach): which Canadian host species appear as
 # dominant_plant_species in root samples anywhere in the full GlobalFungi DB?
 
+# The cache must hold the two columns rule 1 needs; an older cache without
+# them is rebuilt (a cheap local read of the metadata file).
+global_meta_cols <- c("sample_ID", "country", "sample_type", "barcoding_region",
+                      "manipulated", "dominant_plant_species", "other_plant_species")
+if (file.exists(global_meta_ckpt) &&
+    !all(global_meta_cols %in% names(readr::read_csv(global_meta_ckpt, n_max = 0,
+                                                       show_col_types = FALSE)))) {
+  message("Part B1: global root-sample cache lacks barcoding_region/manipulated; rebuilding.")
+  file.remove(global_meta_ckpt)
+}
+
 if (!file.exists(gf_meta_path)) {
   gf_global_root <- NULL
 } else if (file.exists(global_meta_ckpt)) {
@@ -117,8 +143,7 @@ if (!file.exists(gf_meta_path)) {
     gf_meta_path,
     sep            = "\t",
     quote          = "",
-    select         = c("sample_ID", "country", "sample_type",
-                       "dominant_plant_species", "other_plant_species"),
+    select         = global_meta_cols,
     showProgress   = TRUE
   )
 
@@ -127,6 +152,19 @@ if (!file.exists(gf_meta_path)) {
   rm(gf_meta_all)
 
   readr::write_csv(gf_global_root, global_meta_ckpt)
+}
+
+# Rule 1: the same sample filter as the Canadian data (02): an ITS2 read, and
+# no experimental manipulation. The cache keeps every root sample, so the
+# numbers before and after the filter can both be reported.
+if (!is.null(gf_global_root)) {
+  n_gf_global_root_all <- dplyr::n_distinct(gf_global_root$sample_ID)
+  gf_global_root <- dplyr::filter(gf_global_root,
+                                  barcoding_region %in% c("ITS2", "ITSboth"),
+                                  manipulated == "NO")
+  n_gf_global_root_kept <- dplyr::n_distinct(gf_global_root$sample_ID)
+} else {
+  n_gf_global_root_all <- n_gf_global_root_kept <- NA_integer_
 }
 
 # ---- B2. Q1: Which Canadian host species have global GF root records? --------
@@ -139,6 +177,15 @@ if (!is.null(gf_global_root) && nrow(gf_global_root) > 0) {
   # first two tokens, so, as in the Canadian branch (Step A2b), the labels are
   # split on commas and semicolons first and every named plant is retained.
   # Both plant fields are stacked, then split, then canonicalized.
+  #
+  # Rule 4: n_hosts_in_record counts every candidate plant named for the
+  # sample, both fields together, exactly as in 21 (Step A2).
+  gf_global_n_hosts <- gf_global_root |>
+    dplyr::mutate(n_hosts_in_record = n_listed(dominant_plant_species) +
+                                      n_listed(other_plant_species)) |>
+    dplyr::group_by(sample_ID) |>
+    dplyr::summarise(n_hosts_in_record = max(n_hosts_in_record), .groups = "drop")
+
   gf_root_hosts <- dplyr::bind_rows(
     gf_global_root |>
       dplyr::filter(!is.na(dominant_plant_species)) |>
@@ -150,8 +197,20 @@ if (!is.null(gf_global_root) && nrow(gf_global_root) > 0) {
     dplyr::mutate(host_items = strsplit(host_raw, "[,;]")) |>
     tidyr::unnest_longer(host_items, values_to = "host_item") |>
     dplyr::mutate(host_clean = clean_host_name(trimws(host_item))) |>
-    dplyr::filter(!is.na(host_clean)) |>
-    dplyr::distinct(sample_ID, host_clean)
+    dplyr::filter(!is.na(host_clean))
+
+  # Rule 3: typo correction, as in 21 (host_typo_corrections(), 00_helpers.R).
+  # Each name's correction depends only on that name and the host list, so the
+  # GlobalFungi and GenBank names (B4) are checked separately and every
+  # correction made is written out at the end of Part B, where it can be
+  # checked. (When this rule was introduced the only global correction was
+  # "Populus trembuloides" -> Populus tremuloides; no genuine non-Canadian
+  # species was changed.)
+  gf_global_typos <- host_typo_corrections(gf_root_hosts$host_clean, host_tbl$species)
+  gf_root_hosts <- gf_root_hosts |>
+    dplyr::mutate(host_clean = correct_host_typos(host_clean, gf_global_typos)) |>
+    dplyr::distinct(sample_ID, host_clean) |>
+    dplyr::left_join(gf_global_n_hosts, by = "sample_ID")
 
   # Every distinct host name appearing in a global root sample. Derived from
   # gf_root_hosts rather than rebuilt, so the two cannot disagree.
@@ -385,12 +444,15 @@ if (!is.null(gf_sh_ecm) && !is.null(gf_root_canadian_hosts)) {
 
   # Host → named EcM species (global, GF)
   # many-to-many expected here too (see NOTE above Q3) — distinct() follows.
+  # Rule 4: single_host is TRUE if any supporting sample named only one
+  # candidate plant (as for GenBank in B4 and for Canada in 21).
   host_species_global_gf <- gf_sh_ecm_tax |>
     dplyr::filter(!is.na(fungal_species)) |>
     dplyr::inner_join(gf_root_canadian_hosts, by = "sample_ID",
                       relationship = "many-to-many") |>
     dplyr::filter(host_clean %in% host_tbl$species) |>
-    dplyr::distinct(host_species = host_clean, fungal_species)
+    dplyr::group_by(host_species = host_clean, fungal_species) |>
+    dplyr::summarise(single_host = any(n_hosts_in_record == 1L), .groups = "drop")
 
   # Host → genus (global, GF, derived from species)
   host_genus_global_gf <- host_species_global_gf |>
@@ -450,26 +512,21 @@ if (!is.null(gb_global_cached) && length(genera_to_query) == 0L) {
                                            global_gb_queried_ckpt)
 }
 
-# Extract host_taxon from GenBank global records
-parse_host_from_text <- function(x) {
-  pattern   <- "(?:of|on)\\s+([A-Z][a-z]+(?:\\s+[a-z]+)?)"
-  has_match <- grepl(pattern, x, perl = TRUE)
-  result    <- rep(NA_character_, length(x))
-  result[has_match] <- sub(paste0(".*", pattern, ".*"), "\\1",
-                            x[has_match], perl = TRUE)
-  result
-}
-
+# GenBank host names are read with genbank_host_raw() (00_helpers.R), the same
+# function 03 uses for the Canadian records. Rule 2: a label naming several
+# plants is split, one row per plant; rule 4: n_hosts_in_record counts the
+# plants the record names; rule 3: typos are corrected, as for GlobalFungi.
 if (nrow(gb_global_meta) > 0) {
   gb_global_meta <- gb_global_meta |>
-    dplyr::mutate(
-      host_taxon_gb = dplyr::coalesce(
-        dplyr::if_else(!is.na(host_gb) & nzchar(trimws(host_gb)),
-                       trimws(host_gb), NA_character_),
-        parse_host_from_text(isolation_src)
-      ),
-      host_clean = clean_host_name(host_taxon_gb)
-    )
+    dplyr::mutate(gb_row            = dplyr::row_number(),
+                  host_taxon_gb     = genbank_host_raw(host_gb, isolation_src),
+                  n_hosts_in_record = n_listed(host_taxon_gb),
+                  host_items        = strsplit(dplyr::coalesce(host_taxon_gb, ""), "[,;]")) |>
+    tidyr::unnest_longer(host_items, values_to = "host_item", keep_empty = TRUE) |>
+    dplyr::mutate(host_clean = clean_host_name(trimws(host_item)))
+  gb_global_typos <- host_typo_corrections(gb_global_meta$host_clean, host_tbl$species)
+  gb_global_meta <- dplyr::mutate(gb_global_meta,
+                                  host_clean = correct_host_typos(host_clean, gb_global_typos))
 
   # Root-evidence rule, global scope. The Canadian GenBank
   # branch in Step A2 keeps only records whose isolation_source names root or
@@ -480,7 +537,7 @@ if (nrow(gb_global_meta) > 0) {
   gb_global_root <- gb_global_meta |>
     dplyr::filter(grepl(root_kw, isolation_src, ignore.case = TRUE))
 
-  n_gb_global_with_host <- sum(!is.na(gb_global_root$host_clean))
+  n_gb_global_with_host <- dplyr::n_distinct(gb_global_root$gb_row[!is.na(gb_global_root$host_clean)])
 
   # Q3 (GenBank): per fungal genus, which Canadian host species globally?
   gb_q3 <- gb_global_root |>
@@ -523,13 +580,17 @@ if (nrow(gb_global_meta) > 0) {
                   !is.na(organism), nzchar(trimws(organism))) |>
     dplyr::mutate(fungal_species = trimws(organism)) |>
     dplyr::filter(fungal_species %in% all_named_fungal_species) |>
-    dplyr::distinct(host_species = host_clean, fungal_species)
+    # Rule 4: a pair rests on single-host evidence if any supporting record
+    # named only one candidate plant (the same rule as pair_confidence in 21).
+    dplyr::group_by(host_species = host_clean, fungal_species) |>
+    dplyr::summarise(single_host = any(n_hosts_in_record == 1L), .groups = "drop")
 
 } else {
   gb_q1_hosts            <- character(0L)
   gb_q3                  <- NULL
   host_genus_global_gb   <- NULL
   host_species_global_gb <- NULL
+  gb_global_typos        <- NULL
 }
 
 # =============================================================================
@@ -559,10 +620,22 @@ host_sh_global <- if (!is.null(host_sh_global_gf) && nrow(host_sh_global_gf) > 0
   data.frame(host_species = character(0L), sh_code = character(0L))
 }
 
-host_species_global <- dplyr::bind_rows(
-  host_species_global_gf,
-  host_species_global_gb
-) |> dplyr::distinct()
+# All evidence, and single-host evidence only (rule 4). The interaction list
+# keeps its two-column form; the single-host pairs are used for the summary.
+host_species_global_flag <- dplyr::bind_rows(host_species_global_gf,
+                                             host_species_global_gb)
+host_species_global <- host_species_global_flag |>
+  dplyr::distinct(host_species, fungal_species)
+species_host_global_single <- host_species_global_flag |>
+  dplyr::filter(single_host) |>
+  dplyr::distinct(fungal_species, host_species)
+
+# Every global host-name typo correction made (rule 3), for checking.
+dplyr::bind_rows(
+  if (exists("gf_global_typos")) dplyr::mutate(gf_global_typos, source = "GlobalFungi"),
+  if (!is.null(gb_global_typos)) dplyr::mutate(gb_global_typos, source = "GenBank")) |>
+  dplyr::filter(status == "corrected") |>
+  readr::write_csv(file.path(paths$out_eltonian, "eltonian_global_host_typo_corrections.csv"))
 
 host_genus_global <- dplyr::bind_rows(
   host_genus_global_gf,
@@ -626,6 +699,7 @@ myco_counts <- function(df) {
 }
 myco_can  <- myco_counts(species_host_canada)
 myco_glob <- myco_counts(species_host_global)
+myco_glob_single <- myco_counts(species_host_global_single)
 
 eltonian_summary <- tibble::tibble(
   metric = c(
@@ -675,7 +749,11 @@ eltonian_summary <- tibble::tibble(
     "Named EcM fungal species with >= 1 documented host species (Canada scope)",
     "Max host species documented for any named EcM fungal species (Canada scope)",
     "Named EcM fungal species with >= 1 documented host species (global scope; GlobalFungi root + GenBank worldwide)",
-    "Max host species documented for any named EcM fungal species (global scope)"
+    "Max host species documented for any named EcM fungal species (global scope)",
+    "Named EcM fungal species with >= 1 documented host species (global scope; single-host evidence only)",
+    "Max host species documented for any named EcM fungal species (global scope; single-host evidence only)",
+    "GlobalFungi root samples worldwide (before the region and manipulation filter)",
+    "GlobalFungi root samples worldwide used (ITS2 read, not manipulated)"
   ),
   value = c(
     n_gf_samples_total,
@@ -718,7 +796,11 @@ eltonian_summary <- tibble::tibble(
     unname(myco_can["n"]),
     unname(myco_can["mx"]),
     unname(myco_glob["n"]),
-    unname(myco_glob["mx"])
+    unname(myco_glob["mx"]),
+    unname(myco_glob_single["n"]),
+    unname(myco_glob_single["mx"]),
+    n_gf_global_root_all,
+    n_gf_global_root_kept
   )
 )
 
@@ -751,7 +833,11 @@ dv_rows <- summary_value_rows(
     myco_can_n = "Named EcM fungal species with >= 1 documented host species (Canada scope)",
     myco_glob_n = "Named EcM fungal species with >= 1 documented host species (global scope; GlobalFungi root + GenBank worldwide)",
     elt_singleton_species = "Observed host x named-species pairs supported by exactly 1 occurrence (sample/record)",
-    elt_singleton_genus = "Observed host-genus x fungal-genus pairs supported by exactly 1 occurrence (sample/record)"
+    elt_singleton_genus = "Observed host-genus x fungal-genus pairs supported by exactly 1 occurrence (sample/record)",
+    myco_glob_n_single = "Named EcM fungal species with >= 1 documented host species (global scope; single-host evidence only)",
+    myco_glob_max_single = "Max host species documented for any named EcM fungal species (global scope; single-host evidence only)",
+    gf_global_root_all = "GlobalFungi root samples worldwide (before the region and manipulation filter)",
+    gf_global_root_used = "GlobalFungi root samples worldwide used (ITS2 read, not manipulated)"
   ))
 dv_v <- function(k) as.numeric(dv_rows$value[dv_rows$key == k])
 dv_linn <- readr::read_csv(file.path(paths$out_linnean, "linnean_summary.csv"), show_col_types = FALSE)
@@ -767,6 +853,12 @@ write_values(dplyr::bind_rows(
             100 * (dv_v("n_named_fungi") - dv_v("myco_can_n")) / dv_v("n_named_fungi")),
   value_row("myco_glob_pct_lacking", "% of named EcM species without a documented host (global scope)",
             100 * (dv_v("n_named_fungi") - dv_v("myco_glob_n")) / dv_v("n_named_fungi")),
+  value_row("myco_glob_lacking_single",
+            "Named EcM species without a documented host (global scope; single-host evidence only)",
+            dv_v("n_named_fungi") - dv_v("myco_glob_n_single")),
+  value_row("myco_glob_pct_lacking_single",
+            "% of named EcM species without a documented host (global scope; single-host evidence only)",
+            100 * (dv_v("n_named_fungi") - dv_v("myco_glob_n_single")) / dv_v("n_named_fungi")),
   value_row("host_unresolved_pct",
             "% of named EcM species (Linnean count) without a documented Canadian host (Abstract)",
             100 * (1 - dv_v("myco_can_n") / dv_sp_named))
