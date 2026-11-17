@@ -325,8 +325,10 @@ write_checkpoint_atomically <- function(path, write_fun) {
 # nothing is written into data_raw/.
 #
 # To switch downloads on (only when you deliberately want to re-acquire data
-# from the live services), set the environment variable before starting R:
+# from the live services), run scripts/run_acquire.R, or set the environment
+# variable before starting R:
 #     ECM_ALLOW_DOWNLOADS=true
+# All the code that talks to the internet is in scripts/acquire/.
 ALLOW_DOWNLOADS <- tolower(Sys.getenv("ECM_ALLOW_DOWNLOADS", "false")) %in%
   c("true", "1", "yes")
 
@@ -345,7 +347,8 @@ stop_if_offline <- function(what, missing, source) {
     "  The files in data_raw/ are the data of record. Restore the missing file\n",
     "  from the project archive (see data_raw/DATA-DICTIONARY.md). Only if you\n",
     "  deliberately want new data from the live service (it will differ from the\n",
-    "  published results), set ECM_ALLOW_DOWNLOADS=true and re-run."),
+    "  published results), run scripts/run_acquire.R instead, which switches\n",
+    "  downloads on (or set ECM_ALLOW_DOWNLOADS=true yourself)."),
     call. = FALSE)
 }
 

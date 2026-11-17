@@ -37,6 +37,12 @@ library(terra)
 
 sf::sf_use_s2(FALSE)  # Use GEOS rather than S2 for intersection operations
 
+# ---- Make sure every host's BIEN2 range is in data_raw/ ----------------------
+# The range downloads live in acquire/A05_bien2_ranges.R. With the archived
+# shapefiles in place it downloads nothing and writes nothing.
+source(here::here("scripts", "acquire", "A05_bien2_ranges.R"), local = TRUE)
+acquire_bien2_ranges()
+
 # ---- Step 1: Load host species list ------------------------------------------
 
 if (!file.exists(paths$host_species)) {

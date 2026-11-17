@@ -11,7 +11,7 @@
 # INPUTS
 #   data_raw/fungalroot/744edc21-...zip  GBIF DwC-A archive of the FungalRoot
 #       occurrences (GBIF dataset 744edc21-8dd2-474e-8a0b-b8c3d56a3c2d; found by
-#       prefix; downloaded with rgbif::occ_download() if absent, or from
+#       prefix; if absent, acquire/A03_fungalroot.R requests it (downloads on), or from
 #       https://www.gbif.org/occurrence/download?dataset_key=744edc21-...)
 #   data_raw/fungalroot/*.xlsx  FungalRoot Supplementary Tables S1-S4
 #       (Soudzilovskaia et al. 2020, New Phytologist); exactly one .xlsx;
@@ -132,7 +132,6 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
-library(rgbif)
 library(readxl)
 
 # ---- Paths -------------------------------------------------------------------
@@ -159,44 +158,8 @@ EM_POSITIVE_LABELS <- c("EcM", "EcM, no AM colonization", "ErM,EcM")
 # messy free-text values, which are logged but not treated as qualifying).
 GENUS_EM_QUALIFYING_TYPES <- c("EcM", "EcM-AM")
 
-# ---- Helper: rgbif backbone lookup, batched ----------------------------------
-
-backbone_standardize <- function(names_vec, batch_size = 200L) {
-  names_vec <- as.character(names_vec)
-  n_batches <- ceiling(length(names_vec) / batch_size)
-  results   <- vector("list", n_batches)
-  n_failed_batches <- 0L
-  for (i in seq_len(n_batches)) {
-    idx <- seq((i - 1L) * batch_size + 1L,
-               min(i * batch_size, length(names_vec)))
-    # Retry rather than fabricate. A failed batch must not be filled with
-    # matchType = "NONE" rows: a transient GBIF outage would then look like
-    # "GBIF does not recognize these names", and the affected species would
-    # keep unstandardized names and drop out of every name-matched join while
-    # row counts stayed correct.
-    res <- fetch_with_retry(
-      function() rgbif::name_backbone_checklist(
-        name_data = data.frame(scientificName = names_vec[idx])),
-      what = "GBIF backbone lookup", batch_i = i, n_batches = n_batches
-    )
-    if (is.null(res)) n_failed_batches <- n_failed_batches + 1L
-    else               results[[i]] <- res
-    if (i < n_batches) Sys.sleep(2)
-  }
-
-  # No batch may be lost. Counted in batches because name_backbone_checklist
-  # returns one row per name submitted, so a lost batch is a lost block of names
-  # rather than a partial result.
-  assert_fetch_complete(
-    n_returned       = n_batches - n_failed_batches,
-    n_requested      = n_batches,
-    n_failed_batches = n_failed_batches,
-    what             = "GBIF name-backbone standardization (counted in batches)"
-  )
-
-  dplyr::bind_rows(results)
-}
-
+# The GBIF backbone lookup helper used here, backbone_standardize(), is in
+# acquire/A03_fungalroot.R, with the other download code.
 # Extract best updated name from backbone result
 # Prefers canonicalName for ACCEPTED/SYNONYM; falls back to verbatim_name
 extract_updated_name <- function(backbone_df) {
@@ -219,37 +182,8 @@ existing_zip  <- existing_zips[grepl("\\.zip$", existing_zips)]
 
 if (length(existing_zip) == 0L) {
 
-  stop_if_offline("FungalRoot Darwin Core archive", file.path(fr_dir, "<GBIF key>.zip"),
-                  "GBIF dataset 744edc21-8dd2-474e-8a0b-b8c3d56a3c2d")
-  gbif_user  <- Sys.getenv("GBIF_USER")
-  gbif_pwd   <- Sys.getenv("GBIF_PWD")
-  gbif_email <- Sys.getenv("GBIF_EMAIL")
-
-  if (!nzchar(gbif_user) || !nzchar(gbif_pwd) || !nzchar(gbif_email)) {
-    stop(
-      "GBIF credentials not found in environment.\n",
-      "Add to .Renviron:\n",
-      "  GBIF_USER=your_username\n",
-      "  GBIF_PWD=your_password\n",
-      "  GBIF_EMAIL=your_email\n",
-      "Then re-run, or download manually from:\n",
-      "  https://www.gbif.org/occurrence/download?dataset_key=744edc21-8dd2-474e-8a0b-b8c3d56a3c2d\n",
-      "and save the zip to: ", fr_dir
-    )
-  }
-
-  dl_key <- rgbif::occ_download(
-    rgbif::pred("datasetKey", "744edc21-8dd2-474e-8a0b-b8c3d56a3c2d"),
-    format = "DWCA",
-    user   = gbif_user,
-    pwd    = gbif_pwd,
-    email  = gbif_email
-  )
-  rgbif::occ_download_wait(dl_key, status_ping = 30L)
-
-  zip_dest <- file.path(fr_dir, paste0(dl_key, ".zip"))
-  rgbif::occ_download_get(dl_key, path = fr_dir, overwrite = TRUE)
-  existing_zip <- zip_dest
+  source(here::here("scripts", "acquire", "A03_fungalroot.R"), local = TRUE)
+  existing_zip <- acquire_fungalroot_archive(fr_dir)
 } else {
   existing_zip <- existing_zip[1L]
 }
@@ -399,10 +333,8 @@ demonstrated_binomials <- sort(unique(positive_raw$BinomialClean))
 if (file.exists(ckpt_species_backbone)) {
   backbone_sp <- readr::read_csv(ckpt_species_backbone, show_col_types = FALSE)
 } else {
-  stop_if_offline("GBIF name-backbone matches for FungalRoot species",
-                  ckpt_species_backbone, "GBIF species API (rgbif)")
-  backbone_sp <- backbone_standardize(demonstrated_binomials)
-  readr::write_csv(backbone_sp, ckpt_species_backbone)
+  source(here::here("scripts", "acquire", "A03_fungalroot.R"), local = TRUE)
+  backbone_sp <- acquire_fungalroot_backbone(demonstrated_binomials, ckpt_species_backbone)
 }
 
 name_map_sp <- extract_updated_name(backbone_sp)

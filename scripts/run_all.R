@@ -40,9 +40,8 @@ HEAVY_SCRIPTS <- c("analysis/14_wallacean_density_map.R",
 # ---- The pipeline steps, in the order they must run -------------------------
 # Paths are relative to scripts/. The order is written out rather than worked
 # out from the file names, so that it is visible in one place. Scripts in
-# analysis/ are numbered in manuscript order; the one acquisition step listed
-# here (A05) must run between the host list (06) and the host rasters (07),
-# because it fetches ranges for the host species 06 selects.
+# analysis/ are numbered in manuscript order. The download code in acquire/ is
+# not listed: each analysis script calls the acquire/ function it needs.
 script_dir <- here::here("scripts")
 PIPELINE_STEPS <- c(
   # Build the dataset and the reference layers
@@ -52,7 +51,6 @@ PIPELINE_STEPS <- c(
   "analysis/04_combine_ecm_dataset.R",
   "analysis/05_fungalroot_hosts.R",
   "analysis/06_native_host_list.R",
-  "acquire/A05_bien2_ranges.R",
   "analysis/07_host_range_rasters.R",
   # Linnean shortfall
   "analysis/10_linnean.R",
@@ -70,6 +68,8 @@ PIPELINE_STEPS <- c(
   "analysis/20_hutchinsonian.R",
   # Eltonian shortfall
   "analysis/21_eltonian_canada.R",
+  "analysis/22_eltonian_global.R",
+  "analysis/23_eltonian_host_maps.R",
   "analysis/24_eltonian_geographic_possibility.R",
   # Sampling maps (Figures 1 and S5; needs Table S4 from 10)
   "analysis/25_sampling_maps.R"

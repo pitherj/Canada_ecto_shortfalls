@@ -11,10 +11,10 @@
 #
 # INPUTS
 #   emf (04)
-#   data_raw/biotime/*.rds  BioTIME raw data (found by extension; downloaded
+#   data_raw/biotime/*.rds  BioTIME raw data (found by extension; acquire/A07 downloads it
 #       as biotime_raw.rds if absent, from
 #       https://biotime.st-andrews.ac.uk/dl_request.php?dl=raw_rds)
-#   data_raw/biotime/*.csv  BioTIME study metadata, REQUIRED (downloaded as
+#   data_raw/biotime/*.csv  BioTIME study metadata, REQUIRED (acquire/A07 downloads it as
 #       biotime_metadata.csv if absent, from
 #       https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata_csv)
 #
@@ -47,7 +47,6 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
-library(httr)
 
 biotime_dir      <- paths$biotime_db
 biotime_rds_path <- file.path(biotime_dir, "biotime_raw.rds")
@@ -68,27 +67,8 @@ existing_rds <- list.files(biotime_dir, pattern = "\\.rds$",
 if (length(existing_rds) > 0L) {
   biotime_data <- readRDS(existing_rds[1L])
 } else {
-  stop_if_offline("BioTIME raw data (.rds)", biotime_rds_path, BIOTIME_RDS_URL)
-  dl <- tryCatch(
-    httr::GET(
-      BIOTIME_RDS_URL,
-      httr::write_disk(biotime_rds_path, overwrite = TRUE),
-      httr::progress(),
-      httr::config(timeout = 900)
-    ),
-    error = function(e) {
-      warning("  Download failed: ", conditionMessage(e))
-      NULL
-    }
-  )
-  if (is.null(dl) || httr::http_error(dl)) {
-    stop(
-      "Failed to download BioTIME RDS.\n",
-      "Download manually from https://biotime.st-andrews.ac.uk\n",
-      "and save to: data_raw/biotime/"
-    )
-  }
-  biotime_data <- readRDS(biotime_rds_path)
+  source(here::here("scripts", "acquire", "A07_biotime.R"), local = TRUE)
+  biotime_data <- acquire_biotime_rds(biotime_rds_path, BIOTIME_RDS_URL)
 }
 
 # ---- Load or download BioTIME metadata CSV -----------------------------------
@@ -99,23 +79,8 @@ existing_csv <- list.files(biotime_dir, pattern = "\\.csv$",
 if (length(existing_csv) > 0L) {
   biotime_meta <- readr::read_csv(existing_csv[1L], show_col_types = FALSE)
 } else {
-  stop_if_offline("BioTIME study metadata (.csv)", biotime_csv_path, BIOTIME_META_URL)
-  dl_meta <- tryCatch(
-    httr::GET(
-      BIOTIME_META_URL,
-      httr::write_disk(biotime_csv_path, overwrite = TRUE),
-      httr::config(timeout = 300)
-    ),
-    error = function(e) {
-      warning("  Metadata download failed: ", conditionMessage(e))
-      NULL
-    }
-  )
-  if (!is.null(dl_meta) && !httr::http_error(dl_meta)) {
-    biotime_meta <- readr::read_csv(biotime_csv_path, show_col_types = FALSE)
-  } else {
-    biotime_meta <- NULL
-  }
+  source(here::here("scripts", "acquire", "A07_biotime.R"), local = TRUE)
+  biotime_meta <- acquire_biotime_meta(biotime_csv_path, BIOTIME_META_URL)
 }
 
 # Normalise column names to lower case

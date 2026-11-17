@@ -11,7 +11,7 @@
 # Two data roots:
 #   data_raw/      read-only inputs (obtained from external sources; see
 #                  data_raw/DATA-DICTIONARY.md). The analysis only reads them.
-#                  Only a download step writes here, and downloads are off
+#                  Only code in scripts/acquire/ writes here, and downloads are off
 #                  unless ECM_ALLOW_DOWNLOADS=true (see 00_helpers.R).
 #   data_derived/  everything the pipeline produces. Starts empty; running the
 #                  scripts in order recreates it (see data_derived/DATA-DICTIONARY.md).
@@ -176,6 +176,8 @@ paths <- list(
   gbif_ecm_nosequence_confirmed = here::here("data_derived", "linnean", "linnean_gbif_ecm_nosequence_confirmed_canada.csv"),
   eltonian_global        = here::here("data_derived", "eltonian", "eltonian_global_host_associations.csv"),
   eltonian_host_matching = here::here("data_derived", "eltonian", "eltonian_host_matching.csv"),
+  # Objects built by 21_eltonian_canada.R and loaded by 22 and 23
+  eltonian_canada_objects = here::here("data_derived", "checkpoints", "eltonian_canada_objects.rds"),
   prestonian_out      = here::here("data_derived", "prestonian", "prestonian_biotime_matches.csv"),
   darwinian_out       = here::here("data_derived", "darwinian", "darwinian_mycocosm_matches.csv"),
 

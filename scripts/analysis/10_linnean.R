@@ -18,7 +18,7 @@
 #   emf (04); paths$fungaltraits; paths$van_galen_per_sample
 #   data_raw/gbif/<key>.zip  GBIF occurrence download (preserved and living
 #                            specimens, Canada, Kingdom Fungi)
-#   NCBI GenBank via Entrez (only for Table S4 candidate genera not yet
+#   NCBI GenBank via acquire/A10 (only for Table S4 candidate genera not yet
 #   downloaded; ENTREZ_KEY in .Renviron); ITSx and vsearch on PATH
 #
 # OUTPUTS
@@ -42,7 +42,7 @@
 #
 # RE-RUN WHEN
 #   The EcM dataset (04) changes. Table S4 downloads only genera not already
-#   in data_raw/genbank_genus_queries/. Then re-run 19.
+#   in data_raw/genbank_genus_queries/. Then re-run 25.
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -249,58 +249,8 @@ if (file.exists(gbif_ckpt)) {
 
 } else {
 
-  stop_if_offline("GBIF occurrence download of Canadian fungal specimens",
-                  file.path(paths$gbif_dir, "<GBIF key>.zip"),
-                  "GBIF (doi:10.15468/dl.92rns5)")
-  gbif_user  <- Sys.getenv("GBIF_USER")
-  gbif_pwd   <- Sys.getenv("GBIF_PWD")
-  gbif_email <- Sys.getenv("GBIF_EMAIL")
-
-  if (any(c(gbif_user, gbif_pwd, gbif_email) == "")) {
-    warning(
-      "GBIF credentials not found in environment variables ",
-      "(GBIF_USER, GBIF_PWD, GBIF_EMAIL).\n",
-      "Set these with usethis::edit_r_environ() and restart R.\n",
-      "Skipping GBIF step."
-    )
-    gbif_raw <- NULL
-  } else {
-
-    gbif_dl <- tryCatch(
-      rgbif::occ_download(
-        rgbif::pred("country",               "CA"),
-        rgbif::pred("HAS_GEOSPATIAL_ISSUE",  FALSE),
-        rgbif::pred("taxonKey",              5),    # Kingdom Fungi
-        rgbif::pred_in("BASIS_OF_RECORD",
-                       c("PRESERVED_SPECIMEN", "LIVING_SPECIMEN")),
-        format = "SIMPLE_CSV",
-        user   = gbif_user,
-        pwd    = gbif_pwd,
-        email  = gbif_email
-      ),
-      error = function(e) {
-        warning("GBIF download submission failed: ", conditionMessage(e))
-        NULL
-      }
-    )
-
-    if (!is.null(gbif_dl)) {
-      rgbif::occ_download_wait(gbif_dl)
-
-      gbif_zip_dir <- paths$gbif_dir
-      dir.create(gbif_zip_dir, showWarnings = FALSE, recursive = TRUE)
-      gbif_zip <- rgbif::occ_download_get(gbif_dl,
-                                           path      = gbif_zip_dir,
-                                           overwrite = TRUE)
-      gbif_raw <- rgbif::occ_download_import(gbif_zip) |>
-        as.data.frame()
-
-      readr::write_csv(gbif_raw, gbif_ckpt)
-
-    } else {
-      gbif_raw <- NULL
-    }
-  }
+  source(here::here("scripts", "acquire", "A06_gbif_specimens.R"), local = TRUE)
+  gbif_raw <- acquire_gbif_specimens(gbif_ckpt)
 }
 
 # ---- Step 6a: GBIF specimen records of EcM genera ----------------------------
@@ -396,87 +346,14 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
     genus = character(0), uid = character(0), accession = character(0),
     slen = character(0), country = character(0), lat_lon = character(0)))
 
-  # gb_summaries(): accession, length, location field and coordinates for a
-  # set of GenBank UIDs, in batches of 200.
-  gb_summaries <- function(uids) {
-    batches <- split(uids, ceiling(seq_along(uids) / 200))
-    purrr::map_dfr(seq_along(batches), function(i) {
-      sm <- fetch_with_retry(function() rentrez::entrez_summary(
-              db = "nuccore", id = batches[[i]], always_return_list = TRUE),
-            "GenBank summaries", i, length(batches))
-      if (is.null(sm)) stop("GenBank summaries could not be downloaded; nothing saved.")
-      Sys.sleep(0.15)
-      purrr::map_dfr(batches[[i]], function(id) {
-        r  <- sm[[id]]
-        st <- strsplit(if (!is.null(r$subtype)) r$subtype else "", "|", fixed = TRUE)[[1]]
-        sn <- strsplit(if (!is.null(r$subname)) r$subname else "", "|", fixed = TRUE)[[1]]
-        field <- function(f) { j <- which(st == f); if (length(j) && j[1] <= length(sn)) sn[j[1]] else NA_character_ }
-        tibble::tibble(uid = id, accession = r$accessionversion,
-                       slen = as.character(r$slen),
-                       country = field("country"), lat_lon = field("lat_lon"))
-      })
-    })
-  }
-
-  to_query <- setdiff(candidate_genera, qlog$genus)
-  if (length(to_query) > 0L) {
-    stop_if_offline(paste0("GenBank ITS records for ", length(to_query),
-                           " Table S4 candidate genera (e.g. ", to_query[1], ")"),
-                    c(log_path, rec_path, seq_path), "NCBI GenBank (Entrez)")
-    if (Sys.getenv("ENTREZ_KEY") == "")
-      stop("NCBI API key not found. Set ENTREZ_KEY in your .Renviron file.")
-    rentrez::set_entrez_key(Sys.getenv("ENTREZ_KEY"))
-    message("Table S4: downloading GenBank ITS records for ", length(to_query), " genera")
-    seq_cache <- read_fasta_tbl(seq_path)
-    for (g in to_query) {
-      q <- paste0('"', g, '"[Organism] AND "Fungi"[Organism] ',
-                  'AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields])')
-      res <- fetch_with_retry(function() rentrez::entrez_search(
-               db = "nuccore", term = q, retmax = MAX_SEQS_PER_GENUS),
-             paste("GenBank search for", g))
-      if (is.null(res)) stop("GenBank search for ", g, " failed; nothing saved for it.")
-      meta <- if (length(res$ids)) gb_summaries(res$ids) else
-        tibble::tibble(uid = character(0), accession = character(0), slen = character(0),
-                       country = character(0), lat_lon = character(0))
-      # Drop whole-genome records (longer than MAX_ITS_LENGTH) and whole-genome
-      # "master" records (accessions such as KJNK00000000.1), which are index
-      # entries that carry no sequence of their own.
-      meta <- dplyr::filter(meta, as.integer(slen) <= MAX_ITS_LENGTH,
-                            !grepl("^[A-Z]{4,6}0{6,}\\.[0-9]+$", accession))
-      if (nrow(meta) > 0L) {
-        batches <- split(meta$accession, ceiling(seq_len(nrow(meta)) / 200))
-        fasta <- character(0)
-        for (i in seq_along(batches)) {
-          f <- fetch_with_retry(function() rentrez::entrez_fetch(
-                 db = "nuccore", id = batches[[i]], rettype = "fasta", retmode = "text"),
-               paste("GenBank sequences for", g), i, length(batches))
-          if (is.null(f)) stop("GenBank sequences for ", g, " could not be downloaded; nothing saved for it.")
-          fasta <- c(fasta, f)
-          Sys.sleep(0.15)
-        }
-        tmp <- tempfile(fileext = ".fasta")
-        readr::write_lines(fasta, tmp)
-        new_seqs <- read_fasta_tbl(tmp)
-        got <- sub("\\s.*$", "", new_seqs$header)
-        if (!all(meta$accession %in% got))
-          stop("GenBank did not return every sequence for ", g, "; nothing saved for it.")
-        seq_cache <- dplyr::bind_rows(seq_cache,
-                                      new_seqs[!got %in% sub("\\s.*$", "", seq_cache$header), ])
-      }
-      # Save sequences and records first, the log row last: a genus counts as
-      # downloaded only once all three are written.
-      write_fasta_tbl(seq_cache, seq_path)
-      recs <- dplyr::bind_rows(recs, dplyr::mutate(meta, genus = g))
-      readr::write_csv(recs, rec_path, na = "")
-      qlog <- dplyr::bind_rows(qlog, tibble::tibble(
-        genus = g, query = q, query_translation = res$QueryTranslation,
-        n_hits = as.character(res$count), n_downloaded = as.character(nrow(meta)),
-        retrieved_on = as.character(Sys.Date())))
-      readr::write_csv(qlog, log_path, na = "")
-      Sys.sleep(0.3)
-    }
-  }
-
+  # Download the records of any candidate genus not yet in the query log
+  # (acquire/A10_genbank_genus_queries.R; nothing is downloaded when every
+  # genus is already logged).
+  source(here::here("scripts", "acquire", "A10_genbank_genus_queries.R"), local = TRUE)
+  gq <- acquire_genus_queries(candidate_genera, qlog, recs, log_path, rec_path,
+                              seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH)
+  qlog <- gq$qlog
+  recs <- gq$recs
   # Sequences of the candidate genera, labelled with short keys.
   seq_tbl <- read_fasta_tbl(seq_path) |>
     dplyr::transmute(accession = sub("\\s.*$", "", header), seq)

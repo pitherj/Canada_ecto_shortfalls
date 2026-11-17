@@ -1,18 +1,18 @@
 # =============================================================================
-# 01_spatial_layers.R  —  Download and process the base spatial layers
+# 01_spatial_layers.R  —  Process the base spatial layers
 # =============================================================================
 # PURPOSE
-#   Obtain and prepare every spatial layer the rest of the pipeline needs:
+#   Prepare every spatial layer the rest of the pipeline needs:
 #   national/administrative boundaries, Canadian ecoregions (with ecozone
 #   names), and a Natural Earth Canada boundary plus major lakes for mapping.
 #
 # INPUTS
-#   Downloaded automatically from public servers on first run:
-#     * GADM administrative boundaries (Canada, level 1) via {geodata}
+#   Raw layers in data_raw/ (admin_boundaries/, ecoregions/, natural_earth/):
+#     * GADM administrative boundaries (Canada, level 1)
 #     * Canadian ecoregions + ecozone-name table (agr.gc.ca)
-#     * Natural Earth Canada boundary + lakes via {rnaturalearth}
-#   Downloaded copies are written to data_raw/ (admin_boundaries/, ecoregions/,
-#   natural_earth/). If those files are already present, download is skipped.
+#     * Natural Earth Canada boundary + lakes
+#   acquire/A01_spatial.R, called below, checks they are present (and fetches
+#   them only if downloads are switched on).
 #
 # OUTPUTS (data_derived/spatial/)
 #   canada_simple.gpkg          dissolved Canada boundary, simplified at a 1 km
@@ -37,7 +37,6 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
-library(geodata)
 library(terra)
 library(sf)
 library(rnaturalearth)
@@ -50,55 +49,15 @@ spatial_dir <- here::here("data_derived", "spatial")
 dir.create(spatial_dir, showWarnings = FALSE, recursive = TRUE)
 
 # =============================================================================
-# PART 1 — Download raw spatial layers (skipped if already in data_raw/)
+# PART 1 — Make sure the raw spatial layers are present
 # =============================================================================
 
-# ---- 1a. Administrative boundaries (GADM level 1) ---------------------------
-admin_dir <- file.path(paths$data_raw, "admin_boundaries")
-dir.create(admin_dir, showWarnings = FALSE, recursive = TRUE)
-
-if (!file.exists(paths$canada_bound_raw)) {
-  stop_if_offline("GADM level-1 boundaries for Canada", paths$canada_bound_raw,
-                  "GADM, via geodata::gadm()")
-  temp <- file.path(paths$checkpoints, "gadm_download")
-  dir.create(temp, showWarnings = FALSE, recursive = TRUE)
-  terra::writeVector(geodata::gadm("CAN", 1, path = temp), paths$canada_bound_raw, overwrite = TRUE)
-}
-
-# ---- 1b. Ecoregions + ecozone names (Canadian National Ecological Framework) -
+# ---- Make sure the raw layers are in data_raw/ --------------------------------
+# The downloads live in acquire/A01_spatial.R. With the archived raw files in
+# place it downloads nothing.
+source(here::here("scripts", "acquire", "A01_spatial.R"), local = TRUE)
+acquire_spatial()
 ecor_dir <- file.path(paths$data_raw, "ecoregions")
-dir.create(ecor_dir, showWarnings = FALSE, recursive = TRUE)
-
-if (!(length(list.files(ecor_dir, pattern = "\\.shp$", recursive = TRUE)) > 0)) {
-  stop_if_offline("Canadian ecoregion shapefile and ecozone names", ecor_dir,
-                  "https://sis.agr.gc.ca/cansis/nsdb/ecostrat/")
-  zip_path <- file.path(paths$checkpoints, "ecoregions.zip")
-  download.file("https://sis.agr.gc.ca/cansis/nsdb/ecostrat/region/ecoregion_shp.zip",
-                destfile = zip_path, mode = "wb")
-  unzip(zip_path, exdir = ecor_dir, overwrite = TRUE)
-  shp_files <- list.files(ecor_dir, pattern = "\\.shp$", recursive = TRUE, full.names = TRUE)
-  if (length(shp_files) == 0) stop("No shapefile found after extracting ecoregions archive.")
-  # small ecozone-name lookup table (DBF), same server
-  ecoz_dbf <- file.path(dirname(shp_files[1]), "ecozone_names.dbf")
-  if (!file.exists(ecoz_dbf))
-    download.file("https://sis.agr.gc.ca/cansis/nsdb/ecostrat/zone/zn_names.dbf",
-                  destfile = ecoz_dbf, mode = "wb")
-}
-
-# ---- 1c. Natural Earth Canada boundary + lakes ------------------------------
-ne_dir <- file.path(paths$data_raw, "natural_earth")
-dir.create(ne_dir, showWarnings = FALSE, recursive = TRUE)
-
-if (!(all(file.exists(paths$ne_canada_raw, paths$ne_lakes_raw)))) {
-  stop_if_offline("Natural Earth Canada outline and lakes",
-                  c(paths$ne_canada_raw, paths$ne_lakes_raw),
-                  "Natural Earth, via rnaturalearth")
-  canada_sf <- rnaturalearth::ne_countries(scale = "medium", country = "Canada", returnclass = "sf")
-  terra::writeVector(terra::vect(canada_sf), paths$ne_canada_raw, overwrite = TRUE)
-  lakes_sf <- rnaturalearth::ne_download(scale = "medium", type = "lakes",
-                                         category = "physical", returnclass = "sf")
-  terra::writeVector(terra::vect(lakes_sf), paths$ne_lakes_raw, overwrite = TRUE)
-}
 
 # =============================================================================
 # PART 2 — Process layers into the derived forms the pipeline consumes
