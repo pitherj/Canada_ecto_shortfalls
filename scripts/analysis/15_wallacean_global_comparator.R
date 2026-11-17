@@ -251,7 +251,10 @@ dv_wall_loc <- readr::read_csv(file.path(paths$out_wallacean, "wallacean_locatio
                                show_col_types = FALSE)
 dv_named_ok <- function(x) !is.na(x) & x != "" & !grepl("_sp$", x)
 dv_can <- c(
-  dplyr::n_distinct(readr::read_csv(paths$gf_meta_out, show_col_types = FALSE)$sample_ID),
+  # guess_max = Inf, as in 02 and 12: some metadata columns are empty for the
+  # first thousand rows, which makes readr guess their type wrongly.
+  dplyr::n_distinct(readr::read_csv(paths$gf_meta_out, show_col_types = FALSE,
+                                   guess_max = Inf)$sample_ID),
   dplyr::n_distinct(dv_gf$sample_ID),
   dv_wall_loc$n_unique_locations[dv_wall_loc$dataset == "GlobalFungi"],
   sum(dv_gf$abundance > 0, na.rm = TRUE),
