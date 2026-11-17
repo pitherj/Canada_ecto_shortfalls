@@ -17,11 +17,12 @@
 #   paths$emf_data      combined EcM dataset (auto-loaded as `emf`); GlobalFungi
 #                       rows give per-sample EcM read sums.
 #
-# OUTPUTS (figures/)
-#   Figure-S3_depth_discard.png   (paths$fig_depth_discard)
+# OUTPUTS
+#   data_derived/values/depth_discard_values.csv   n and quartiles (always written)
+#   figures/Figure-S3_depth_discard.png   (paths$fig_depth_discard; drawn if absent)
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   Figure S3.
+#   Figure S3 and its caption; the depth-discard numbers in the main text.
 #
 # RE-RUN WHEN
 #   The EcM dataset (04) or the GlobalFungi records (02) change.
@@ -29,34 +30,49 @@
 
 source(here::here("scripts", "00_setup.R"))
 
-if (file.exists(paths$fig_depth_discard)) {
-} else if (!(!file.exists(paths$gf_meta_out))) {
+if (!file.exists(paths$gf_meta_out))
+  stop("Not found: ", paths$gf_meta_out, "\n  Run 02_globalfungi_canada.R first.",
+       call. = FALSE)
 
-  # ---- 1. Canadian soil-sample total sequencing depth (ITS_total) ------------
-  soil_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE,
-                               guess_max = Inf) |>
-    dplyr::filter(sample_type == "soil") |>
-    dplyr::distinct(sample_ID, ITS_total)
+# ---- 1. Canadian soil-sample total sequencing depth (ITS_total) ------------
+soil_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE,
+                             guess_max = Inf) |>
+  dplyr::filter(sample_type == "soil") |>
+  dplyr::distinct(sample_ID, ITS_total)
 
-  # ---- 2. Per-sample EcM read sum (post-filter depth) ------------------------
-  ecm_per_sample <- emf |>
-    dplyr::filter(source == "GlobalFungi", sample_ID %in% soil_meta$sample_ID,
-                  !is.na(sh_code), !is.na(abundance), abundance > 0) |>
-    dplyr::group_by(sample_ID) |>
-    dplyr::summarise(ecm_reads = sum(abundance), .groups = "drop")
+# ---- 2. Per-sample EcM read sum (post-filter depth) ------------------------
+ecm_per_sample <- emf |>
+  dplyr::filter(source == "GlobalFungi", sample_ID %in% soil_meta$sample_ID,
+                !is.na(sh_code), !is.na(abundance), abundance > 0) |>
+  dplyr::group_by(sample_ID) |>
+  dplyr::summarise(ecm_reads = sum(abundance), .groups = "drop")
 
-  # ---- 3. Percentage of total depth discarded by EcM-genus filtering ---------
-  # Every soil sample with >= 1 EcM-classified read (no minimum on observed
-  # richness, since no richness estimator is being fed).
-  dilution_df <- soil_meta |>
-    dplyr::left_join(ecm_per_sample, by = "sample_ID") |>
-    dplyr::mutate(ecm_reads     = dplyr::coalesce(ecm_reads, 0),
-                  pct_discarded = 100 * (1 - ecm_reads / ITS_total)) |>
-    dplyr::filter(ecm_reads >= 1)
+# ---- 3. Percentage of total depth discarded by EcM-genus filtering ---------
+# Every soil sample with >= 1 EcM-classified read (no minimum on observed
+# richness, since no richness estimator is being fed).
+dilution_df <- soil_meta |>
+  dplyr::left_join(ecm_per_sample, by = "sample_ID") |>
+  dplyr::mutate(ecm_reads     = dplyr::coalesce(ecm_reads, 0),
+                pct_discarded = 100 * (1 - ecm_reads / ITS_total)) |>
+  dplyr::filter(ecm_reads >= 1)
 
-  discard_q <- stats::quantile(dilution_df$pct_discarded, probs = c(0, .25, .5, .75, 1))
+discard_q <- stats::quantile(dilution_df$pct_discarded, probs = c(0, .25, .5, .75, 1))
 
-  # ---- 4. Histogram ----------------------------------------------------------
+# ---- 4. Values for the documents (Figure S3 caption, Methods text) ---------
+write_values(dplyr::bind_rows(
+  value_row("depth_discard_n",
+            "Canadian GlobalFungi soil samples with >= 1 EcM read (Figure S3)",
+            nrow(dilution_df)),
+  value_row("depth_discard_q1", "% of sequencing depth discarded: first quartile",
+            unname(discard_q[["25%"]])),
+  value_row("depth_discard_q2", "% of sequencing depth discarded: median",
+            unname(discard_q[["50%"]])),
+  value_row("depth_discard_q3", "% of sequencing depth discarded: third quartile",
+            unname(discard_q[["75%"]]))
+), "depth_discard")
+
+# ---- 5. Histogram (drawn only if the figure does not exist yet) -------------
+if (!file.exists(paths$fig_depth_discard)) {
   p_hist <- ggplot2::ggplot(dilution_df, ggplot2::aes(x = pct_discarded)) +
     ggplot2::geom_histogram(binwidth = 2, boundary = 0,
                             fill = "grey60", colour = "white", linewidth = 0.1) +
@@ -70,4 +86,3 @@ if (file.exists(paths$fig_depth_discard)) {
 
   save_fig_formats(paths$fig_depth_discard, p_hist, width = 10, height = 6, dpi = 300)
 }
-

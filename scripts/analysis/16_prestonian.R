@@ -288,3 +288,19 @@ prestonian_summary <- tibble::tibble(
 
 readr::write_csv(prestonian_summary,
                  file.path(paths$out_prestonian, "prestonian_summary.csv"))
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Prestonian numbers used in the text.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+write_values(summary_value_rows(
+  readr::read_csv(file.path(paths$out_prestonian, "prestonian_summary.csv"), show_col_types = FALSE),
+  c(
+    biotime_pct_absent = "% of our EcM named taxa absent from BioTIME",
+    biotime_fungi_species = "BioTIME species names in fungi studies",
+    biotime_n_absent = "EcM named taxa (species) with NO BioTIME record",
+    biotime_named_species = "EcM species (UNITE, named) in our Canadian dataset"
+  )), "prestonian")

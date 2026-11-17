@@ -333,3 +333,28 @@ host_species_table$growth_form_source[unresolved_gf] <- "none"
 # ---- Step 8: Save -----------------------------------------------------------
 
 readr::write_csv(host_species_table, paths$host_species)
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Native host list: size, growth forms, and where each growth form came from.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_hs <- readr::read_csv(paths$host_species, show_col_types = FALSE)
+dv_gfsrc <- if ("growth_form_source" %in% names(dv_hs)) table(dv_hs$growth_form_source) else NULL
+# Absence of a source means zero species came from it.
+dv_gfn <- function(k) if (!is.null(dv_gfsrc) && k %in% names(dv_gfsrc)) as.integer(dv_gfsrc[[k]]) else 0L
+dv_tree  <- sum(dv_hs$growth_form == "tree",  na.rm = TRUE)
+dv_shrub <- sum(dv_hs$growth_form == "shrub", na.rm = TRUE)
+write_values(dplyr::bind_rows(
+  value_row("host_species", "Native Canadian EcM host species", nrow(dv_hs)),
+  value_row("host_species_tree", "Native host species: trees", dv_tree),
+  value_row("host_species_shrub", "Native host species: shrubs", dv_shrub),
+  value_row("host_species_herb", "Native host species: neither tree nor shrub (herbaceous)",
+            nrow(dv_hs) - dv_tree - dv_shrub),
+  value_row("growth_form_from_bien", "Host species whose growth form came from BIEN", dv_gfn("bien")),
+  value_row("growth_form_from_gift", "Host species whose growth form came from GIFT", dv_gfn("gift")),
+  value_row("growth_form_from_congener", "Host species whose growth form came from congeners", dv_gfn("congener")),
+  value_row("growth_form_from_none", "Host species no source resolved", dv_gfn("none"))
+), "host_list")

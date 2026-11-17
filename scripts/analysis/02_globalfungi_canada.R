@@ -343,3 +343,29 @@ if (!file.exists(paths$gf_long_out)) {
 
 }
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# GlobalFungi sample-type composition (Methods) and the sample-type filter
+# (SM1), from the two tallies written above.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_gfst  <- readr::read_csv(paths$gf_sample_type_tally, show_col_types = FALSE)
+dv_gfstf <- readr::read_csv(paths$gf_sample_type_filter, show_col_types = FALSE)
+dv_pct <- function(scope, types)
+  sum(dv_gfst$pct[dv_gfst$scope == scope & dv_gfst$sample_type %in% types])
+write_values(dplyr::bind_rows(
+  value_row("gf_samples_world", "GlobalFungi v5 samples worldwide (all sample types)",
+            sum(dv_gfst$n_samples[dv_gfst$scope == "worldwide"])),
+  value_row("gf_pct_soil_world",
+            "% of GlobalFungi v5 samples worldwide that are soil, topsoil, rhizosphere soil, or root + rhizosphere soil",
+            dv_pct("worldwide", c("soil", "topsoil", "rhizosphere soil", "root + rhizosphere soil"))),
+  value_row("gf_pct_root_world", "% of GlobalFungi v5 samples worldwide that are root",
+            dv_pct("worldwide", "root")),
+  value_row("gf_pct_root_canada", "% of Canadian GlobalFungi v5 samples that are root",
+            dv_pct("canada", "root")),
+  value_row("gf_samples_dropped_sample_type",
+            "Canadian GlobalFungi samples dropped by the soil-and-root sample-type filter",
+            sum(dv_gfstf$n_samples[!dv_gfstf$kept]))
+), "globalfungi")

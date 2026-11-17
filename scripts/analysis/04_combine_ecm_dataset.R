@@ -215,3 +215,35 @@ if (!(file.exists(paths$emf_data))) {
 
   readr::write_csv(em_only, paths$emf_data)
 }
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# SM1: GenBank records kept and dropped by the location rule, and what the
+# EcM family rule admitted.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_gb_kept <- dplyr::filter(
+  readr::read_csv(paths$emf_combined, col_types = readr::cols(.default = "c")),
+  source == "GenBank")
+dv_gb_drop <- readr::read_csv(paths$genbank_excluded, show_col_types = FALSE)
+dv_loc <- function(df, ev) sum(df$location_evidence == ev, na.rm = TRUE)
+dv_fam <- dplyr::filter(read_emf_data(), ecm_basis == "family")
+write_values(dplyr::bind_rows(
+  value_row("gb_kept_location_field", "GenBank records kept: location field begins \"Canada\"",
+            dv_loc(dv_gb_kept, "location field: Canada")),
+  value_row("gb_kept_coordinates", "GenBank records kept: no location field, coordinates inside Canada",
+            dv_loc(dv_gb_kept, "no location field; coordinates inside Canada")),
+  value_row("gb_dropped_other_country", "GenBank records dropped: location field names another country",
+            dv_loc(dv_gb_drop, "location field: another country")),
+  value_row("gb_dropped_no_location", "GenBank records dropped: no location field or coordinates",
+            dv_loc(dv_gb_drop, "no location field or coordinates")),
+  value_row("gb_dropped_outside", "GenBank records dropped: no location field, coordinates outside Canada",
+            dv_loc(dv_gb_drop, "no location field; coordinates outside Canada")),
+  value_row("family_rule_sh", "SH codes admitted by the EcM family rule",
+            dplyr::n_distinct(dv_fam$sh_code, na.rm = TRUE)),
+  value_row("family_rule_records", "Records admitted by the EcM family rule", nrow(dv_fam)),
+  value_row("family_rule_families", "Families through which the EcM family rule admitted records",
+            dplyr::n_distinct(sub("_.*$", "", dv_fam$family)))
+), "dataset")

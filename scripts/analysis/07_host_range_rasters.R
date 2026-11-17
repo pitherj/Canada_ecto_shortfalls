@@ -158,3 +158,24 @@ if (file.exists(paths$bien_richness) && file.exists(paths$bien_species_stack)) {
   rich_vals <- rich_vals[!is.na(rich_vals)]
 }
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Host species with a BIEN2 range in the species stack (SM1), and those
+# mapped in Figure 4, by growth form (caption).
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_hs  <- readr::read_csv(paths$host_species, show_col_types = FALSE)
+dv_stk <- terra::rast(paths$bien_species_stack)
+dv_lay <- names(dv_stk)
+write_values(dplyr::bind_rows(
+  value_row("host_species_with_range", "Host species with a BIEN2 modelled range in the species stack",
+            terra::nlyr(dv_stk)),
+  value_row("host_species_without_range", "Host species without a BIEN2 modelled range in the species stack",
+            nrow(dv_hs) - terra::nlyr(dv_stk)),
+  value_row("host_species_mapped_tree", "Tree host species mapped in Figure 4",
+            sum(dv_hs$species[dv_hs$growth_form %in% "tree"] %in% dv_lay)),
+  value_row("host_species_mapped_nontree", "Non-tree host species mapped in Figure 4",
+            sum(dv_hs$species[!dv_hs$growth_form %in% "tree"] %in% dv_lay))
+), "host_ranges")

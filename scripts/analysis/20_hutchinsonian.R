@@ -824,3 +824,24 @@ if (!(file.exists(fig_out) && file.exists(fig_out_grey))) {
                   width = 15, height = 10, dpi = 300, bg = fig5_grey_bg)
 
 }
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Table S1 and its caption.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_ez <- readr::read_csv(file.path(paths$out_hutchinsonian, "hutchinsonian_ecozone_sample_counts.csv"),
+                         show_col_types = FALSE)
+write_table(dv_ez |>
+              dplyr::arrange(dplyr::desc(density_total)) |>
+              dplyr::select(ecozone, gf_locations, total_locations, area_km2, density_total),
+            "table_s1")
+write_values(dplyr::bind_rows(
+  value_row("ecozone_locations_total", "Table S1: combined sampling locations across ecozones",
+            sum(dv_ez$total_locations)),
+  value_row("ecozone_locations_gf", "Table S1: GlobalFungi sampling locations across ecozones",
+            sum(dv_ez$gf_locations)),
+  value_row("ecozones_n", "Table S1: ecozones", nrow(dv_ez))
+), "hutchinsonian")

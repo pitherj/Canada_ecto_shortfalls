@@ -872,3 +872,52 @@ for (i in seq_len(nrow(output6)))
 
 say("\n", strrep("=", 78))
 say("Done. Outputs written to ", out_dir)
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# The geographic-possibility numbers used in the text and SM1.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_geo <- readr::read_csv(file.path(out_dir, "geo_fill_statistics_by_grain.csv"), show_col_types = FALSE)
+dv_g <- function(grain, col) dv_geo[[col]][dv_geo$grain == grain][1]
+dv_full <- dv_g("full_matrix", "n_denominator_cells")
+dv_sum <- summary_value_rows(
+  readr::read_csv(file.path(out_dir, "geo_possibility_summary.csv"), show_col_types = FALSE), c(
+    geo_hosts_no_range = "Host species with no BIEN modelled range",
+    geo_fungi_no_georef = "Named fungal species with no georeferenced Canadian record",
+    geo_pct_removed_structural = "% of removed cells attributable to structurally empty rows/columns",
+    geo_pct_testable_impossible = "% of testable observed pairs flagged geographically impossible"))
+# The three host species most often involved in observed pairs that the filter
+# calls impossible (testable pairs only), as italic names for the prose.
+dv_imp <- readr::read_csv(file.path(out_dir, "geo_observed_pairs_flagged_impossible.csv"),
+                          show_col_types = FALSE)
+dv_h <- sort(table(dv_imp$host_species[dv_imp$reason == "range_or_coord_error"]), decreasing = TRUE)
+dv_h <- paste0("*", names(dv_h)[seq_len(min(3, length(dv_h)))], "*")
+dv_imp_hosts <- if (length(dv_h) > 1) paste0(paste(dv_h[-length(dv_h)], collapse = ", "), " and ", dv_h[length(dv_h)]) else dv_h
+write_values(dplyr::bind_rows(
+  value_row("geo_cells_full", "Full host x named-species matrix cells", dv_full),
+  value_row("geo_cells_point_in_range", "Geographically possible cells: a record inside the host range",
+            dv_g("a_point_in_range", "n_denominator_cells")),
+  value_row("geo_pct_point_in_range", "% of the full matrix possible: a record inside the host range",
+            100 * dv_g("a_point_in_range", "n_denominator_cells") / dv_full),
+  value_row("geo_pct_empty_point_in_range", "% of possible cells empty: a record inside the host range",
+            dv_g("a_point_in_range", "pct_empty_all")),
+  value_row("geo_cells_ecoregion", "Geographically possible cells: shared ecoregion",
+            dv_g("d_ecoregion", "n_denominator_cells")),
+  value_row("geo_pct_ecoregion", "% of the full matrix possible: shared ecoregion",
+            100 * dv_g("d_ecoregion", "n_denominator_cells") / dv_full),
+  value_row("geo_pct_empty_ecoregion", "% of possible cells empty: shared ecoregion",
+            dv_g("d_ecoregion", "pct_empty_all")),
+  value_row("geo_cells_ecozone", "Geographically possible cells: shared ecozone",
+            dv_g("e_ecozone", "n_denominator_cells")),
+  value_row("geo_pct_ecozone", "% of the full matrix possible: shared ecozone",
+            100 * dv_g("e_ecozone", "n_denominator_cells") / dv_full),
+  value_row("geo_pct_empty_ecozone", "% of possible cells empty: shared ecozone",
+            dv_g("e_ecozone", "pct_empty_all")),
+  dv_sum,
+  value_row("geo_top_impossible_hosts",
+            "The three host species most often in observed pairs flagged impossible (italic, for prose)",
+            dv_imp_hosts)
+), "geo_possibility")

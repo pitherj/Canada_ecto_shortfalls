@@ -274,3 +274,14 @@ if (!file.exists(out_fig_world)) {
 # not produced here. This script's sole figure output is the global density map
 # (Figure S2) built in Step 3 above.
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Figure S2 caption: worldwide GlobalFungi EcM samples that could be mapped.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+write_values(value_row("gf_world_samples_ecm_mapped",
+                       "GlobalFungi samples worldwide with >= 1 EcM taxon and usable coordinates (Figure S2)",
+                       nrow(readr::read_csv(paths$gf_global_ecm_sample_ids, show_col_types = FALSE))),
+             "density_map")

@@ -221,3 +221,51 @@ if (!(file.exists(out_volume))) {
   readr::write_csv(out, out_volume)
 }
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Table 1 (Canada and GlobalFungi-wide columns) and the worldwide SH count.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_gfw <- readr::read_csv(paths$gf_global_comparator_cheap, show_col_types = FALSE)
+dv_gfv <- readr::read_csv(paths$gf_global_comparator_volume, show_col_types = FALSE)
+dv_m <- function(df, m) {
+  x <- df$value[df$metric == m]
+  if (length(x) != 1L) stop("Metric not found exactly once: ", m, call. = FALSE)
+  as.numeric(x)
+}
+dv_gf <- dplyr::filter(emf, source == "GlobalFungi")
+dv_wall_loc <- readr::read_csv(file.path(paths$out_wallacean, "wallacean_location_summary.csv"),
+                               show_col_types = FALSE)
+dv_named_ok <- function(x) !is.na(x) & x != "" & !grepl("_sp$", x)
+dv_can <- c(
+  dplyr::n_distinct(readr::read_csv(paths$gf_meta_out, show_col_types = FALSE)$sample_ID),
+  dplyr::n_distinct(dv_gf$sample_ID),
+  dv_wall_loc$n_unique_locations[dv_wall_loc$dataset == "GlobalFungi"],
+  sum(dv_gf$abundance > 0, na.rm = TRUE),
+  sum(dv_gf$abundance, na.rm = TRUE),
+  dplyr::n_distinct(dv_gf$species[dv_named_ok(dv_gf$species)]),
+  dplyr::n_distinct(dv_gf$genus[dv_gf$genus != "" & !is.na(dv_gf$genus)]),
+  dplyr::n_distinct(dv_gf$sh_code[dv_gf$sh_code != "" & !is.na(dv_gf$sh_code)]))
+dv_glob <- c(
+  dv_m(dv_gfw, "GlobalFungi v5 samples worldwide (quality-filtered, all taxa)"),
+  dv_m(dv_gfv, "GlobalFungi v5 samples worldwide (quality-filtered, with EcM detection)"),
+  dv_m(dv_gfw, "EcM unique sampling locations (GlobalFungi-wide)"),
+  dv_m(dv_gfv, "EcM detection records (GlobalFungi-wide, quality-filtered samples)"),
+  dv_m(dv_gfv, "EcM total read abundance, Sigma reads (GlobalFungi-wide, quality-filtered samples)"),
+  dv_m(dv_gfw, "EcM named species detected (GlobalFungi-wide, matrix presence)"),
+  dv_m(dv_gfw, "EcM genera detected (GlobalFungi-wide, matrix presence)"),
+  dv_m(dv_gfw, "EcM SH codes detected (GlobalFungi-wide, matrix presence)"))
+write_table(tibble::tibble(
+  row = c("samples_all_taxa", "samples_with_ecm", "locations", "detection_records",
+          "read_abundance", "named_species", "genera", "sh_codes"),
+  canada = dv_can, globalfungi_wide = dv_glob,
+  pct_canada = 100 * dv_can / dv_glob), "table_1")
+dv_linn <- readr::read_csv(file.path(paths$out_linnean, "linnean_summary.csv"), show_col_types = FALSE)
+dv_sh_gf_can <- as.numeric(dv_linn$value[dv_linn$metric == "GlobalFungi: unique SH codes (Canadian dataset)"][1])
+write_values(dplyr::bind_rows(
+  value_row("sh_global", "EcM SH codes detected (GlobalFungi-wide, matrix presence)", dv_glob[8]),
+  value_row("gf_sh_canada_pct_of_world", "Canadian GlobalFungi SH codes as % of GlobalFungi-wide EcM SH codes",
+            100 * dv_sh_gf_can / dv_glob[8])
+), "global_comparator")

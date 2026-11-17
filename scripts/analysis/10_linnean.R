@@ -514,3 +514,72 @@ linnean_summary <- tibble::tibble(
 
 readr::write_csv(linnean_summary,
                  file.path(paths$out_linnean, "linnean_summary.csv"))
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Linnean numbers used in the text, the van Galen comparison, and Table S4.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_linn <- readr::read_csv(file.path(paths$out_linnean, "linnean_summary.csv"),
+                           show_col_types = FALSE)
+dv_rows <- summary_value_rows(dv_linn, c(
+    ecm_genera_absent_from_ft = "Canadian EcM genera absent from FungalTraits EcM list",
+    ft_ecm_genera_in_canada = "FungalTraits EcM genera observed in Canada",
+    gbif_genera_with_seq = "GBIF: EcM genera represented (genera with sequence data)",
+    gbif_genera_without_seq = "GBIF: EcM genera represented (genera without sequence data)",
+    gb_sh_named = "GenBank: SH codes with species-level UNITE name",
+    gb_records = "GenBank: total EcM sequence records",
+    gb_sh = "GenBank: unique SH codes (Canadian dataset)",
+    gf_sh_canada = "GlobalFungi: unique SH codes (Canadian dataset)",
+    ft_ecm_genera_global = "Known EcM genera globally (FungalTraits)",
+    named_sh_gb_only = "Named-species SH codes: GenBank only",
+    named_sh_gf_only = "Named-species SH codes: GlobalFungi only",
+    named_sh_shared = "Named-species SH codes: shared between GlobalFungi and GenBank",
+    sh_named = "Named-species SH codes: total unique across GF + GenBank (regardless of coords)",
+    ecm_genera = "Unique EcM genera (combined dataset)",
+    ecm_genera_named_species = "Unique EcM genera of the named species (combined dataset)",
+    sh_total = "Unique UNITE v10 SH codes (combined dataset, all records)",
+    sp_named = "Unique named species (UNITE taxonomy, excl. _sp; combined dataset)"
+  ))
+dv_v <- function(k) as.numeric(dv_rows$value[dv_rows$key == k])
+# van Galen et al. (2025) per-sample dark fraction: Canadian forest + tundra
+dv_vg <- readr::read_csv(paths$van_galen_per_sample, show_col_types = FALSE) |>
+  dplyr::filter(Country == "Canada", Biome %in% c("forest", "tundra"))
+# Table S4: genera checked by sequence, by category
+dv_s4_all <- readr::read_csv(paths$table_s4, show_col_types = FALSE)
+dv_s4_levels <- c("In our data under another name",
+                  "Canadian ITS sequences in GenBank, not in our dataset",
+                  "ITS sequences exist, none from Canada",
+                  "No ITS sequences found")
+dv_s4_cat <- table(factor(dv_s4_all$category, levels = dv_s4_levels))
+dv_s4 <- dplyr::filter(dv_s4_all, category != dv_s4_levels[1])
+write_values(dplyr::bind_rows(
+  dv_rows,
+  value_row("ft_ecm_genera_pct_in_canada", "% of FungalTraits EcM genera observed in Canada",
+            100 * dv_v("ft_ecm_genera_in_canada") / dv_v("ft_ecm_genera_global")),
+  value_row("sh_unnamed", "SH codes without a UNITE species-level name",
+            dv_v("sh_total") - dv_v("sh_named")),
+  value_row("sh_pct_unnamed", "% of SH codes without a UNITE species-level name",
+            100 * (dv_v("sh_total") - dv_v("sh_named")) / dv_v("sh_total")),
+  value_row("sh_pct_named", "% of SH codes with a UNITE species-level name",
+            100 * dv_v("sh_named") / dv_v("sh_total")),
+  value_row("gbif_genera_total", "EcM genera represented in GBIF specimens (with + without sequence data)",
+            dv_v("gbif_genera_with_seq") + dv_v("gbif_genera_without_seq")),
+  value_row("vangalen_n", "van Galen et al. (2025) Canadian forest and tundra samples", nrow(dv_vg)),
+  value_row("vangalen_pct", "Mean % of EcM OTUs unassigned in those samples (whole percent)",
+            round(100 * mean(dv_vg$Prop_EcM_OTUs_unassigned))),
+  value_row("s4_n_checked", "Table S4: genera checked by sequence", nrow(dv_s4_all)),
+  value_row("s4_n_other_name", "Table S4: genera in our data under another name", dv_s4_cat[[1]]),
+  value_row("s4_n_canadian_not_ours", "Table S4: genera with Canadian ITS sequences in GenBank, not in our dataset", dv_s4_cat[[2]]),
+  value_row("s4_n_elsewhere", "Table S4: genera with ITS sequences, none from Canada", dv_s4_cat[[3]]),
+  value_row("s4_n_none", "Table S4: genera with no ITS sequences", dv_s4_cat[[4]]),
+  value_row("s4_n_listed", "Table S4: genera listed", nrow(dv_s4)),
+  value_row("s4_no_canadian_its", "Table S4: genera with no Canadian ITS sequence anywhere in GenBank",
+            sum(dv_s4_all$category %in% c("ITS sequences exist, none from Canada", "No ITS sequences found"))),
+  value_row("s4_retrieved", "Table S4: date the GenBank genus records were retrieved",
+            format(as.Date(max(dv_s4_all$retrieved_on, na.rm = TRUE)), "%-d %B %Y"))
+), "linnean")
+write_table(dplyr::select(dv_s4, genus, gbif_records, gbif_species, n_genbank_hits,
+                          n_canadian, category), "table_s4")

@@ -40,7 +40,7 @@ source(here::here("scripts", "00_paths.R"))
 source(here::here("scripts", "00_helpers.R"))
 
 # ---- Create empty data_derived/ output sub-directories the first time --------
-for (d in c(paths$checkpoints, paths$figures,
+for (d in c(paths$checkpoints, paths$figures, paths$values_dir, paths$tables_dir,
             paths$out_linnean, paths$out_wallacean, paths$out_prestonian,
             paths$out_darwinian, paths$out_raunkiaeran, paths$out_hutchinsonian,
             paths$out_eltonian, paths$out_geo_possibility, paths$out_diagnostics,
@@ -51,15 +51,5 @@ for (d in c(paths$checkpoints, paths$figures,
 # ---- Load the primary EcM dataset if it exists ------------------------------
 # `emf` is the combined, EcM-filtered GlobalFungi + GenBank record table
 # produced by 04_combine_ecm_dataset.R. Group 0 scripts that build it run before
-# it exists, so loading is conditional. The na and col_types arguments below
-# suppress spurious readr parsing warnings (literal "NULL" year strings from
-# GenBank, and the rarely-populated secondary_lifestyle column).
-if (file.exists(paths$emf_data)) {
-  emf <- readr::read_csv(paths$emf_data, show_col_types = FALSE,
-                         na = c("", "NA", "NULL"),
-                         col_types = readr::cols(
-                           secondary_lifestyle = readr::col_character(),
-                           .default = readr::col_guess()
-                         )) |>
-    dplyr::filter(source %in% c("GenBank", "GlobalFungi"))
-}
+# it exists, so loading is conditional. See read_emf_data() in 00_helpers.R.
+if (file.exists(paths$emf_data)) emf <- read_emf_data()

@@ -49,6 +49,12 @@ paths <- list(
   mycocosm_its_lookup = here::here("data_raw", "mycocosm_its", "mycocosm_its_lookup.csv"),
   mycocosm_its_seqs   = here::here("data_raw", "mycocosm_its", "mycocosm_its_sequences.fasta"),
 
+  # ---- values and tables read by the manuscript, SM1 and SM2 ------------------
+  # Every number a document prints comes from one of these two folders (see
+  # write_values() and write_table() in 00_helpers.R, and manuscript/_values.R).
+  values_dir = here::here("data_derived", "values"),
+  tables_dir = here::here("data_derived", "tables"),
+
   # ---- per-shortfall output directories --------------------------------------
   out_linnean       = here::here("data_derived", "linnean"),
   out_wallacean     = here::here("data_derived", "wallacean"),

@@ -234,3 +234,17 @@ if (!need_gbif) {
                   width = 12, height = 9, dpi = MAP_DPI, bg = fig5_grey_bg)
 }
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Figure S5 caption: GBIF specimen records plotted.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_gpc <- readr::read_csv(paths$gbif_plotted_counts, show_col_types = FALSE)
+write_values(dplyr::bind_rows(
+  value_row("gbif_plotted_with_seq", "GBIF specimen records plotted: genera with sequence data in Canada",
+            dv_gpc$n_plotted[dv_gpc$category == "Genera with sequence data in Canada"][1]),
+  value_row("gbif_plotted_without_seq", "GBIF specimen records plotted: genera without sequence data in Canada",
+            dv_gpc$n_plotted[dv_gpc$category == "Genera without sequence data in Canada"][1])
+), "sampling_maps")

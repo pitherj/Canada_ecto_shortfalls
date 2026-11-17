@@ -374,3 +374,73 @@ if (!file.exists(paths$fig_wallacean_occ) &&
   save_fig_formats(paths$fig_wallacean_occ, fig2, width = 11, height = 8, dpi = 300)
 }
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Sampling locations, the Abstract's sampling intensity, Table 2 and Table 3.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_wall_loc <- readr::read_csv(file.path(paths$out_wallacean, "wallacean_location_summary.csv"),
+                               show_col_types = FALSE)
+dv_wall <- readr::read_csv(file.path(paths$out_wallacean, "wallacean_sampling_intensity.csv"),
+                           show_col_types = FALSE)
+dv_loc <- function(ds, col = "n_unique_locations") dv_wall_loc[[col]][dv_wall_loc$dataset == ds][1]
+dv_wv  <- function(ds, level, col) dv_wall[[col]][dv_wall$dataset == ds & dv_wall$taxonomic_level == level][1]
+
+# Table 3: occupancy of GlobalFungi-only georeferenced Canadian taxa. For each
+# taxonomic level, the quartiles of occupied 30-arc-second cells and the taxa
+# with fewer than 30, within Canada and across the worldwide GlobalFungi v5
+# dataset. Taxa absent from the global lookup are treated as < 30 (they occur
+# only in Canadian records).
+dv_occ <- function(can, glob, key) {
+  can  <- dplyr::filter(can, dataset == "GlobalFungi")
+  gmap <- stats::setNames(glob$n_locs_global, glob[[key]])
+  q    <- stats::quantile(can$n_locations, c(.25, .5, .75), names = FALSE)
+  gl   <- dplyr::coalesce(unname(gmap[can[[key]]]), 0L)
+  tibble::tibble(n = nrow(can), q1 = q[1], med = q[2], q3 = q[3],
+                 mx = max(can$n_locations), lt_can = sum(can$n_locations < 30),
+                 lt_glob = sum(gl < 30))
+}
+dv_rd <- function(f) readr::read_csv(file.path(paths$out_wallacean, f), show_col_types = FALSE)
+dv_occ_sh <- dv_occ(dv_rd("wallacean_locs_per_sh.csv"), dv_rd("wallacean_global_gf_locs_per_sh.csv"), "sh_code")
+dv_occ_sp <- dv_occ(dv_rd("wallacean_locs_per_species.csv"), dv_rd("wallacean_global_gf_locs_per_species.csv"), "species")
+dv_t3 <- dplyr::bind_rows(dplyr::mutate(dv_occ_sp, level = "species"),
+                          dplyr::mutate(dv_occ_sh, level = "sh_code")) |>
+  dplyr::mutate(pct_lt_can = 100 * lt_can / n, pct_lt_glob = 100 * lt_glob / n) |>
+  dplyr::relocate(level)
+write_table(dv_t3, "table_3")
+
+# Table 2: the Canadian GenBank dataset
+dv_linn <- readr::read_csv(file.path(paths$out_linnean, "linnean_summary.csv"), show_col_types = FALSE)
+dv_lv <- function(m) dv_linn$value[dv_linn$metric == m][1]
+dv_gb <- dplyr::filter(emf, source == "GenBank")
+dv_named_ok <- function(x) !is.na(x) & x != "" & !grepl("_sp$", x)
+write_table(tibble::tibble(
+  row = c("records", "records_with_coordinates", "sh_codes", "sh_codes_named",
+          "genera", "named_species", "locations"),
+  value = c(dv_lv("GenBank: total EcM sequence records"),
+            dv_loc("GenBank", "n_records_with_coords"),
+            dv_lv("GenBank: unique SH codes (Canadian dataset)"),
+            dv_lv("GenBank: SH codes with species-level UNITE name"),
+            dplyr::n_distinct(dv_gb$genus[dv_gb$genus != "" & !is.na(dv_gb$genus)]),
+            dplyr::n_distinct(dv_gb$species[dv_named_ok(dv_gb$species)]),
+            dv_loc("GenBank"))), "table_2")
+
+write_values(dplyr::bind_rows(
+  value_row("locations_globalfungi", "Unique sampling locations: GlobalFungi", dv_loc("GlobalFungi")),
+  value_row("locations_genbank", "Unique sampling locations: GenBank", dv_loc("GenBank")),
+  value_row("locations_combined", "Unique sampling locations: combined", dv_loc("Combined")),
+  value_row("wall_species_n", "GlobalFungi named species with georeferenced records",
+            dv_wv("GlobalFungi", "Species", "n_taxa")),
+  value_row("wall_species_median_locations", "Median sampling locations per GlobalFungi named species",
+            dv_wv("GlobalFungi", "Species", "median_locs")),
+  value_row("occ_sp_n", "Table 3: GlobalFungi named species", dv_occ_sp$n),
+  value_row("occ_sh_n", "Table 3: GlobalFungi SH codes", dv_occ_sh$n),
+  value_row("occ_sh_lt30_canada", "SH codes in fewer than 30 cells in Canada", dv_occ_sh$lt_can),
+  value_row("occ_sh_lt30_world", "SH codes in fewer than 30 cells worldwide", dv_occ_sh$lt_glob),
+  value_row("occ_sh_lt30_canada_pct", "% of SH codes in fewer than 30 cells in Canada",
+            100 * dv_occ_sh$lt_can / dv_occ_sh$n),
+  value_row("occ_sh_lt30_world_pct", "% of SH codes in fewer than 30 cells worldwide",
+            100 * dv_occ_sh$lt_glob / dv_occ_sh$n)
+), "wallacean")

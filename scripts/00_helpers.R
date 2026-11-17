@@ -422,6 +422,22 @@ classify_ecm <- function(genus, family, ref) {
     TRUE                       ~ "family rule: refused")
 }
 
+# ---- read_emf_data(): load the primary EcM dataset ---------------------------
+# The combined, EcM-filtered GlobalFungi + GenBank record table written by
+# 04_combine_ecm_dataset.R. 00_setup.R loads it as `emf` for every script once
+# it exists. The na and col_types arguments suppress spurious readr parsing
+# warnings (literal "NULL" year strings from GenBank, and the rarely-populated
+# secondary_lifestyle column).
+read_emf_data <- function() {
+  readr::read_csv(paths$emf_data, show_col_types = FALSE,
+                  na = c("", "NA", "NULL"),
+                  col_types = readr::cols(
+                    secondary_lifestyle = readr::col_character(),
+                    .default = readr::col_guess()
+                  )) |>
+    dplyr::filter(source %in% c("GenBank", "GlobalFungi"))
+}
+
 # ---- coords_in_canada(): is each point inside Canada? ------------------------
 # TRUE if the point lies inside the Canada boundary (paths$canada_bound, built
 # in 01_spatial_layers.R and simplified at 1 km) buffered by 2 km; FALSE if
@@ -566,3 +582,70 @@ read_big_tsv_subset <- function(path, cols) {
     stop("awk column subset failed for ", basename(path))
   data.table::fread(tmp, sep = "\t", quote = "")
 }
+
+# =============================================================================
+# Values and tables for the documents
+# =============================================================================
+# The manuscript, SM1 and SM2 compute nothing: every number they print is read
+# from a small file written here by the script that computes it. Two kinds:
+#
+#   data_derived/values/<topic>_values.csv   one row per number:
+#       key    a short fixed name the documents look the number up by
+#              (for example "sh_total"); never reworded once in use
+#       label  what the number is, in words
+#       value  the number itself (or, rarely, a short piece of text)
+#   data_derived/tables/<table>.csv          a table ready for display
+#
+# Because these are ordinary files in data_derived/, the reproducibility check
+# (99_verify_reproducibility.R) fingerprints every one of them.
+
+# value_row(): one keyed value. Use it to build the rows passed to write_values().
+# Whole numbers are written as they are (272, 1234567). Other numbers are
+# written with 17 significant digits, which is enough for the number read back
+# to be exactly the number computed, so rounding in the documents (to one
+# decimal place, say) gives the same digits as rounding here would.
+value_row <- function(key, label, value) {
+  if (length(value) != 1L)
+    stop("value_row(", key, "): expected one value, got ", length(value), call. = FALSE)
+  v <- if (is.numeric(value)) {
+    if (is.finite(value) && value == round(value) && abs(value) < 1e15)
+      format(value, scientific = FALSE, trim = TRUE) else sprintf("%.17g", value)
+  } else as.character(value)
+  tibble::tibble(key = key, label = label, value = v)
+}
+
+# summary_value_rows(): keyed copies of rows of a metric/value summary table.
+#   summary : a data frame with columns metric and value (a *_summary.csv)
+#   keys    : a named character vector, c(key = "exact metric label", ...)
+# Stops if a label is not found exactly once, so a reworded label cannot pass
+# unnoticed.
+summary_value_rows <- function(summary, keys) {
+  purrr::imap_dfr(keys, function(label, key) {
+    hit <- which(summary$metric == label)
+    if (length(hit) != 1L)
+      stop("summary_value_rows(): metric label found ", length(hit),
+           " times: \"", label, "\"", call. = FALSE)
+    value_row(key, label, summary$value[hit])
+  })
+}
+
+# write_values(): write one topic's values file. Stops if a key is repeated or
+# a value is missing, so a document can never read a blank number.
+write_values <- function(rows, topic) {
+  if (anyDuplicated(rows$key))
+    stop("write_values(", topic, "): duplicated key(s): ",
+         paste(unique(rows$key[duplicated(rows$key)]), collapse = ", "), call. = FALSE)
+  if (any(is.na(rows$value) | rows$value %in% c("", "NA", "NaN")))
+    stop("write_values(", topic, "): missing value for key(s): ",
+         paste(rows$key[is.na(rows$value) | rows$value %in% c("", "NA", "NaN")],
+               collapse = ", "), call. = FALSE)
+  dir.create(paths$values_dir, showWarnings = FALSE, recursive = TRUE)
+  readr::write_csv(rows, file.path(paths$values_dir, paste0(topic, "_values.csv")))
+}
+
+# write_table(): write one display table (data_derived/tables/<name>.csv).
+write_table <- function(tbl, name) {
+  dir.create(paths$tables_dir, showWarnings = FALSE, recursive = TRUE)
+  readr::write_csv(tbl, file.path(paths$tables_dir, paste0(name, ".csv")))
+}
+

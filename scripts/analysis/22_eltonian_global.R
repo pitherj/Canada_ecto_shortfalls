@@ -707,3 +707,50 @@ eltonian_summary <- tibble::tibble(
 
 readr::write_csv(eltonian_summary,
                  file.path(paths$out_eltonian, "eltonian_summary.csv"))
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Eltonian numbers used in the text, from eltonian_summary.csv, and the
+# shares of named species lacking a documented host.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_rows <- summary_value_rows(
+  readr::read_csv(file.path(paths$out_eltonian, "eltonian_summary.csv"), show_col_types = FALSE),
+  c(
+    elt_pct_empty_species = "% of full host x named-species matrix cells empty",
+    elt_pct_empty_genus = "% of full host-genus x fungal-genus matrix cells empty",
+    elt_pct_singleton_species = "% of observed host x named-species pairs supported by exactly 1 occurrence",
+    elt_pct_singleton_genus = "% of observed host-genus x fungal-genus pairs supported by exactly 1 occurrence",
+    elt_host_species = "Canadian EcM host plant species (denominator: BIEN-based native list)",
+    elt_filled_species = "Filled cells in full host x named-species matrix (observed host-species x fungal-species pairs)",
+    elt_filled_genus = "Filled cells in full host-genus x fungal-genus matrix (observed host-genus x fungal-genus pairs)",
+    elt_cells_species = "Full host x named-species matrix size (n_host_species x n_named_fungal_species)",
+    elt_cells_genus = "Full host-genus x fungal-genus matrix size (n_host_genera x n_fungal_genera_total)",
+    myco_can_max = "Max host species documented for any named EcM fungal species (Canada scope)",
+    myco_glob_max = "Max host species documented for any named EcM fungal species (global scope)",
+    n_named_fungi = "Named EcM fungal species detected anywhere in the Canadian dataset (full column denominator)",
+    myco_can_n = "Named EcM fungal species with >= 1 documented host species (Canada scope)",
+    myco_glob_n = "Named EcM fungal species with >= 1 documented host species (global scope; GlobalFungi root + GenBank worldwide)",
+    elt_singleton_species = "Observed host x named-species pairs supported by exactly 1 occurrence (sample/record)",
+    elt_singleton_genus = "Observed host-genus x fungal-genus pairs supported by exactly 1 occurrence (sample/record)"
+  ))
+dv_v <- function(k) as.numeric(dv_rows$value[dv_rows$key == k])
+dv_linn <- readr::read_csv(file.path(paths$out_linnean, "linnean_summary.csv"), show_col_types = FALSE)
+dv_sp_named <- as.numeric(dv_linn$value[dv_linn$metric ==
+  "Unique named species (UNITE taxonomy, excl. _sp; combined dataset)"][1])
+write_values(dplyr::bind_rows(
+  dv_rows,
+  value_row("myco_can_lacking", "Named EcM species without a documented host (Canada scope)",
+            dv_v("n_named_fungi") - dv_v("myco_can_n")),
+  value_row("myco_glob_lacking", "Named EcM species without a documented host (global scope)",
+            dv_v("n_named_fungi") - dv_v("myco_glob_n")),
+  value_row("myco_can_pct_lacking", "% of named EcM species without a documented host (Canada scope)",
+            100 * (dv_v("n_named_fungi") - dv_v("myco_can_n")) / dv_v("n_named_fungi")),
+  value_row("myco_glob_pct_lacking", "% of named EcM species without a documented host (global scope)",
+            100 * (dv_v("n_named_fungi") - dv_v("myco_glob_n")) / dv_v("n_named_fungi")),
+  value_row("host_unresolved_pct",
+            "% of named EcM species (Linnean count) without a documented Canadian host (Abstract)",
+            100 * (1 - dv_v("myco_can_n") / dv_sp_named))
+), "eltonian")

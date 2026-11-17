@@ -786,3 +786,116 @@ ELTONIAN_HANDOVER <- c(
   "species_pairs_canada"
 )
 saveRDS(mget(ELTONIAN_HANDOVER), paths$eltonian_canada_objects)
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Eltonian (Canada): sample provenance, GenBank tissue tallies, pair
+# confidence and sensitivity, host-name counts, and Tables S2 and S3.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_rd <- function(f) readr::read_csv(file.path(paths$out_eltonian, f), show_col_types = FALSE)
+dv_gf_samp  <- dplyr::n_distinct(dplyr::filter(emf, source == "GlobalFungi")$sample_ID)
+dv_st       <- dv_rd("eltonian_sample_type_tally_canada.csv")
+dv_gf_host  <- sum(dv_st$n_samples)
+dv_soil     <- dv_st$n_samples[dv_st$sample_type == "soil"][1]
+dv_root     <- dv_st$n_samples[dv_st$sample_type == "root"][1]
+dv_root_det <- nrow(dplyr::filter(emf, source == "GlobalFungi", sample_type == "root"))
+dv_gbt <- dv_rd("eltonian_genbank_tissue_tally_canada.csv")
+dv_gbv <- function(cat) { x <- dv_gbt$n[dv_gbt$category == cat]; if (length(x)) x[1] else NA_real_ }
+dv_gb_total   <- dv_gbv("Total EcM fungal records")
+dv_gb_host    <- dv_gbv("Records with host information")
+dv_gb_root    <- dv_gbv("Root-derived (retained for host associations)")
+dv_gb_unknown <- dv_gbv("Tissue provenance unknown (blank or habitat only)")
+dv_gb_nonroot <- dv_gbv("Demonstrably non-root (soil, rhizosphere, duff, other tissue)")
+dv_pc <- dv_rd("eltonian_pair_confidence.csv")
+dv_pcv <- function(conf, col = "n_pairs")
+  dv_pc[[col]][dv_pc$pair_set == "host x named fungal species" & dv_pc$pair_confidence == conf][1]
+dv_sens <- summary_value_rows(dv_rd("eltonian_sensitivity_confidence.csv"), c(
+  sens_hosts = "Canadian host species with >= 1 documented association (unambiguous evidence only)",
+  sens_hosts_short = "Eltonian host shortfall, hosts lacking any association (unambiguous evidence only)"))
+dv_st_all <- dv_rd("eltonian_sample_type_tally_canada_all.csv")
+
+# Host names in the metadata versus the native host list. A host name is a
+# species-level identification only if it has exactly two words and is not an
+# sp./cf./aff. epithet or an "unidentified" genus word.
+dv_is_sp <- function(x) {
+  toks <- strsplit(x, " ", fixed = TRUE)
+  vapply(toks, function(p) length(p) == 2L &&
+    !grepl("^(sp\\.?|spp\\.?|cf\\.?|aff\\.?|indet\\.?)$", p[2], ignore.case = TRUE) &&
+    !grepl("^(unidentified|indet|unknown)$", p[1], ignore.case = TRUE), logical(1))
+}
+# Every host name the metadata carries, whatever the tissue (metadata quality;
+# Tables S2 and S3), and the root-derived analysis table (evidence).
+dv_hn <- dv_rd("eltonian_host_names_metadata.csv")
+dv_hm <- readr::read_csv(paths$eltonian_host_matching, show_col_types = FALSE)
+dv_hs <- readr::read_csv(paths$host_species, show_col_types = FALSE)
+dv_recorded <- { r <- sort(unique(dv_hn$host_clean)); r[dv_is_sp(r)] }
+dv_root_rec <- { r <- sort(unique(dv_hm$host_clean)); r[dv_is_sp(r)] }
+dv_matched_root <- length(intersect(dv_hs$species, dv_root_rec))
+# Table S2: native host species named in the metadata, and whether any
+# root-derived record names them. Table S3: names not on the native list.
+dv_root_names <- unique(dv_hn$host_clean[dv_hn$root_evidence])
+dv_s2 <- sort(intersect(dv_hs$species, dv_recorded))
+dv_s3 <- sort(setdiff(dv_recorded, dv_hs$species))
+write_table(tibble::tibble(host_species = dv_s2, root_evidence = dv_s2 %in% dv_root_names), "table_s2")
+write_table(tibble::tibble(host_name = dv_s3), "table_s3")
+
+write_values(dplyr::bind_rows(
+  value_row("gf_samples_ecm", "Canadian GlobalFungi samples with >= 1 EcM SH", dv_gf_samp),
+  value_row("gf_samples_host", "Canadian GlobalFungi EcM samples with a dominant plant recorded", dv_gf_host),
+  value_row("gf_samples_no_host", "Canadian GlobalFungi EcM samples without a dominant plant recorded",
+            dv_gf_samp - dv_gf_host),
+  value_row("gf_samples_no_host_pct", "% of Canadian GlobalFungi EcM samples without a dominant plant recorded",
+            100 * (dv_gf_samp - dv_gf_host) / dv_gf_samp),
+  value_row("gf_host_samples_soil", "Of those with a plant recorded: soil samples", dv_soil),
+  value_row("gf_host_samples_root", "Of those with a plant recorded: root samples", dv_root),
+  value_row("gf_host_samples_soil_root", "Of those with a plant recorded: soil + root samples", dv_soil + dv_root),
+  value_row("gf_host_samples_pct_soil", "% soil among soil + root samples with a plant recorded",
+            100 * dv_soil / (dv_soil + dv_root)),
+  value_row("gf_host_samples_pct_root", "% root among soil + root samples with a plant recorded",
+            100 * dv_root / (dv_soil + dv_root)),
+  value_row("gf_root_detections", "SH-code detections contributed by Canadian GlobalFungi root samples", dv_root_det),
+  value_row("gf_pct_root_canada_ecm", "% root among Canadian GlobalFungi samples with EcM taxa",
+            dv_st_all$pct[dv_st_all$sample_type == "root"][1]),
+  value_row("gb_records_ecm", "Canadian GenBank EcM fungal records", dv_gb_total),
+  value_row("gb_records_host", "Canadian GenBank EcM records with host information", dv_gb_host),
+  value_row("gb_records_no_host", "Canadian GenBank EcM records without host information", dv_gb_total - dv_gb_host),
+  value_row("gb_pct_no_host", "% of Canadian GenBank EcM records without host information",
+            100 * (dv_gb_total - dv_gb_host) / dv_gb_total),
+  value_row("gb_tissue_not_recorded", "GenBank records with host information: tissue not recorded",
+            dv_gbv("Not recorded")),
+  value_row("gb_tissue_habitat_only", "GenBank records with host information: habitat description only",
+            dv_gbv("Habitat description only")),
+  value_row("gb_tissue_root", "GenBank records with host information: root-derived", dv_gb_root),
+  value_row("gb_tissue_unknown", "GenBank records with host information: tissue provenance unknown", dv_gb_unknown),
+  value_row("gb_tissue_nonroot", "GenBank records with host information: demonstrably non-root", dv_gb_nonroot),
+  value_row("gb_host_not_root", "GenBank records with host information that are not root-derived",
+            dv_gb_host - dv_gb_root),
+  value_row("gb_tissue_root_pct", "% root-derived among GenBank records with host information",
+            100 * dv_gb_root / dv_gb_host),
+  value_row("gb_tissue_unknown_pct", "% tissue unknown among GenBank records with host information",
+            100 * dv_gb_unknown / dv_gb_host),
+  value_row("gb_tissue_nonroot_pct", "% demonstrably non-root among GenBank records with host information",
+            100 * dv_gb_nonroot / dv_gb_host),
+  value_row("pairs_unambiguous", "Host x named-species pairs resting on single-plant evidence", dv_pcv("unambiguous")),
+  value_row("pairs_ambiguous", "Host x named-species pairs resting on multi-plant evidence only", dv_pcv("ambiguous")),
+  value_row("pairs_unambiguous_pct", "% of host x named-species pairs resting on single-plant evidence",
+            dv_pcv("unambiguous", col = "pct")),
+  dv_sens,
+  value_row("host_names_species_level", "Species-level host names in the Canadian metadata", length(dv_recorded)),
+  value_row("host_names_matched", "Of those, names on the native EcM host list",
+            length(intersect(dv_hs$species, dv_recorded))),
+  value_row("host_names_unmatched", "Of those, names not on the native EcM host list",
+            length(setdiff(dv_recorded, dv_hs$species))),
+  value_row("host_names_matched_root", "Native host species named by root-derived evidence", dv_matched_root),
+  value_row("hosts_without_root_data", "Native host species without root-derived evidence",
+            nrow(dv_hs) - dv_matched_root),
+  value_row("hosts_pct_without_root_data", "% of native host species without root-derived evidence",
+            100 * (nrow(dv_hs) - dv_matched_root) / nrow(dv_hs)),
+  value_row("s2_n", "Table S2: native host species named in the metadata", length(dv_s2)),
+  value_row("s2_n_root", "Table S2: of those, named by a root-derived record", sum(dv_s2 %in% dv_root_names)),
+  value_row("s2_n_not_root", "Table S2: of those, not named by a root-derived record", sum(!dv_s2 %in% dv_root_names)),
+  value_row("s3_n", "Table S3: species-level host names not on the native list", length(dv_s3))
+), "eltonian_canada")

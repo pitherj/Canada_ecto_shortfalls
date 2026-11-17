@@ -381,3 +381,34 @@ message("Step 6: ", g_sh, " of ", n_sh, " Canadian SHs have >= 1 genome (",
         g_named, " named, ", g_unnamed, " un-named). ",
         nrow(review), " genome(s) not assessed.")
 print(outcome_counts)
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Darwinian (sequence match) numbers used in the text, and the genomes not
+# matched to an SH, by reason.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_rows <- summary_value_rows(
+  readr::read_csv(paths$darwinian_sh_summary, show_col_types = FALSE),
+  c(
+    genome_pct_unnamed_without = "% of un-named SHs WITHOUT a genome",
+    genomes_not_assigned = "Genomes not assigned to an SH (see genomes_not_assessed file)",
+    genomes_in_canadian_genera = "MycoCosm genomes in EcM genera present in Canada",
+    unnamed_sh = "Un-named Canadian SHs",
+    unnamed_sh_with_genome = "Un-named SHs with >= 1 genome"
+  ))
+dv_v <- function(k) as.numeric(dv_rows$value[dv_rows$key == k])
+dv_gna <- readr::read_csv(paths$darwinian_not_assessed, show_col_types = FALSE)
+dv_no_its <- sum(grepl("^no_its_accession", dv_gna$outcome))
+dv_no_hit <- sum(dv_gna$outcome == "no_unite_hit_at_98.5")
+write_values(dplyr::bind_rows(
+  dv_rows,
+  value_row("unnamed_sh_without_genome", "Un-named Canadian SHs without a genome",
+            dv_v("unnamed_sh") - dv_v("unnamed_sh_with_genome")),
+  value_row("genomes_no_its_accession", "Genomes not assessed: no same-strain ITS accession", dv_no_its),
+  value_row("genomes_no_unite_hit", "Genomes not assessed: no UNITE hit at 98.5%", dv_no_hit),
+  value_row("genomes_other_reason", "Genomes not assessed: other reasons",
+            nrow(dv_gna) - dv_no_its - dv_no_hit)
+), "darwinian_sequence_match")

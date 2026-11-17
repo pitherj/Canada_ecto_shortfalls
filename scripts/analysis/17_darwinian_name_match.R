@@ -225,3 +225,18 @@ darwinian_summary <- tibble::tibble(
 
 readr::write_csv(darwinian_summary,
                  file.path(paths$out_darwinian, "darwinian_summary.csv"))
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Darwinian (name match) numbers used in the text.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+write_values(summary_value_rows(
+  readr::read_csv(file.path(paths$out_darwinian, "darwinian_summary.csv"), show_col_types = FALSE),
+  c(
+    mycocosm_pct_absent = "% of our EcM species absent from MycoCosm",
+    mycocosm_named_species = "EcM species (UNITE, named) in our Canadian dataset",
+    mycocosm_n_absent = "EcM species absent from MycoCosm"
+  )), "darwinian_name_match")

@@ -203,3 +203,16 @@ specific_hosts_df <- our_ft_matched |>
 readr::write_csv(specific_hosts_df,
                  file.path(paths$out_raunkiaeran, "raunkiaeran_specific_hosts.csv"))
 
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# Table 4 and its caption.
+# The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
+# they compute nothing themselves.
+dv_traits <- readr::read_csv(file.path(paths$out_raunkiaeran, "raunkiaeran_trait_coverage.csv"),
+                             show_col_types = FALSE)
+write_table(dplyr::select(dv_traits, trait_label, trait_class, n_documented, n_total,
+                          pct_documented), "table_4")
+write_values(value_row("trait_genera", "EcM fungal genera detected in Canada (Table 4)",
+                       dv_traits$n_total[1]), "raunkiaeran")
