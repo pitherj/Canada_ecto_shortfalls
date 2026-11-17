@@ -16,6 +16,17 @@ history (`git log`) holds the full record of every change.
   Canada's ~10 arc-minute grid cells. The main text now reports these numbers
   instead of calling the shortfall "enormous". Figure 3 is unchanged.
 
+- **Record identifiers and read counts in the host tables (C6, `21`). Changes
+  results.** `eltonian_host_matching.csv` and `eltonian_host_names_metadata.csv`
+  now carry `record_id` (`GF:<sample>` or `GB:<accession>`) and `abundance`
+  (GlobalFungi reads; NA for GenBank), so every host-fungus pair can be traced
+  to its records. An "occurrence" is now a distinct record rather than a table
+  row: before, one sample was counted several times when several of its SH
+  codes resolved to the same named species, or the same fungal genus. Pairs
+  supported by exactly one record: host x named species 532 -> 540 (48.1% ->
+  48.9%); host genus x fungal genus 49 -> 72 (18.1% -> 26.6%). Nothing else
+  changes.
+
 - **Host-list hygiene (C2; `05`, `06`, `21`, `00_helpers.R`). Changes results.**
   Named hybrids are now removed from the native flora before hosts are selected
   (`is_hybrid_name()`: "×", a separate "x", or an epithet starting with a joined

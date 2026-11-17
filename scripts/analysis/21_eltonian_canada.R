@@ -21,7 +21,9 @@
 # OUTPUTS (data_derived/eltonian/ unless shown)
 #   eltonian_host_list.csv
 #   eltonian_host_matching.csv — the ANALYSIS table: one
-#       row per (record x named plant), root-derived evidence only
+#       row per (record x named plant), root-derived evidence only; record_id
+#       ("GF:<sample>" or "GB:<accession>") and abundance (GlobalFungi reads;
+#       NA for GenBank) let every pair be traced to its records
 #   eltonian_host_names_metadata.csv — the DESCRIPTIVE
 #       inventory: the same rows without the root-evidence restriction, plus a
 #       `root_evidence` flag. Backs the host-name quality tables (S2, S3)
@@ -185,7 +187,12 @@ emf_gf_root <- dplyr::filter(emf,
                                source == "GlobalFungi",
                                sample_type == "root") |>
   dplyr::mutate(n_hosts_in_record = n_listed(dominant_plant_species) +
-                                    n_listed(other_plant_species))
+                                    n_listed(other_plant_species),
+                # record_id identifies the source record so every host-fungus
+                # pair can be traced back to it (Part C, task C6): the
+                # GlobalFungi sample, or the GenBank accession below. abundance
+                # is the SH's read count in that sample.
+                record_id = paste0("GF:", sample_ID))
 
 # host_long_all is the FULL inventory of host strings carried by the metadata:
 # every GlobalFungi root-sample plant field, and every GenBank host field
@@ -205,7 +212,7 @@ host_long_all <- dplyr::bind_rows(
   # dominant_plant_species: root samples only
   emf_gf_root |>
     dplyr::filter(!is.na(dominant_plant_species)) |>
-    dplyr::select(sh_code, genus, species, n_hosts_in_record,
+    dplyr::select(record_id, abundance, sh_code, genus, species, n_hosts_in_record,
                   dominant_plant_species) |>
     dplyr::rename(host_raw = dominant_plant_species) |>
     dplyr::mutate(host_field = "dominant_plant_species",
@@ -214,7 +221,7 @@ host_long_all <- dplyr::bind_rows(
   # other_plant_species: root samples only
   emf_gf_root |>
     dplyr::filter(!is.na(other_plant_species)) |>
-    dplyr::select(sh_code, genus, species, n_hosts_in_record,
+    dplyr::select(record_id, abundance, sh_code, genus, species, n_hosts_in_record,
                   other_plant_species) |>
     dplyr::rename(host_raw = other_plant_species) |>
     dplyr::mutate(host_field = "other_plant_species",
@@ -234,9 +241,12 @@ host_long_all <- dplyr::bind_rows(
     dplyr::filter(source == "GenBank", !is.na(host_taxon)) |>
     dplyr::mutate(n_hosts_in_record = n_listed(host_taxon),
                   root_evidence = grepl(root_kw, isolation_src,
-                                        ignore.case = TRUE)) |>
-    dplyr::select(sh_code, genus, species, n_hosts_in_record, root_evidence,
-                  host_taxon) |>
+                                        ignore.case = TRUE),
+                  # A GenBank record is one sequence, so it has no read count:
+                  # abundance is NA (not applicable), not zero.
+                  record_id = paste0("GB:", accession)) |>
+    dplyr::select(record_id, abundance, sh_code, genus, species, n_hosts_in_record,
+                  root_evidence, host_taxon) |>
     dplyr::rename(host_raw = host_taxon) |>
     dplyr::mutate(host_field = "host_taxon")
 )
@@ -593,8 +603,12 @@ species_occurrence_counts <- matched_interactions |>
   # thin the evidence is for a pair that is flagged unambiguous on one record.
   dplyr::group_by(host_species, fungal_species) |>
   dplyr::summarise(
-    n_occurrences        = dplyr::n(),
-    n_records_unambiguous = sum(pair_confidence == "unambiguous"),
+    # An occurrence is a distinct source record (Part C, task C6). Counting
+    # table rows instead would count one sample several times when several
+    # of its SH codes resolve to the same named species, or when both of its
+    # plant fields name the same plant.
+    n_occurrences        = dplyr::n_distinct(record_id),
+    n_records_unambiguous = dplyr::n_distinct(record_id[pair_confidence == "unambiguous"]),
     pair_confidence      = dplyr::if_else(n_records_unambiguous > 0L,
                                           "unambiguous", "ambiguous"),
     .groups = "drop"
@@ -744,7 +758,9 @@ pct_cells_empty_genus  <- round(100 * n_cells_empty_genus  / n_matrix_cells_genu
 # directly (preserves occurrence multiplicity), mirroring
 # eltonian_species_occurrence_counts.csv above.
 genus_occurrence_counts <- matched_interactions |>
-  dplyr::count(host_genus, genus, name = "n_occurrences") |>
+  # One occurrence = one distinct source record (see the species-level note).
+  dplyr::group_by(host_genus, genus) |>
+  dplyr::summarise(n_occurrences = dplyr::n_distinct(record_id), .groups = "drop") |>
   dplyr::rename(fungal_genus = genus) |>
   dplyr::arrange(dplyr::desc(n_occurrences))
 
