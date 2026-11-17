@@ -11,8 +11,8 @@ history (`git log`) holds the full record of every change.
 - **Hutchinsonian summary numbers (C5, `20`). Adds numbers.** The
   climate-coverage calculation ran only when Figure 3 was missing; it now
   always runs and writes `hutchinsonian_climate_summary.csv`. Of 800 climate
-  zones present in Canada, 746 (93%) were never sampled by GlobalFungi and 612
-  (77%) by GlobalFungi and GenBank combined; they contain 86% and 59% of
+  zones present in Canada, 746 (93.25%) were never sampled by GlobalFungi and 612
+  (76.5%; printed as 76% because R rounds halves to the even digit) by GlobalFungi and GenBank combined; they contain 86% and 59% of
   Canada's ~10 arc-minute grid cells. The main text now reports these numbers
   instead of calling the shortfall "enormous". Figure 3 is unchanged.
 
@@ -88,6 +88,10 @@ history (`git log`) holds the full record of every change.
   warnings no longer appear. The rebuild returned the same 4,580 native species
   and identical BIEN growth-form records, and the host list is byte-for-byte
   identical (272 species), so nothing downstream was re-run.
+
+- **Figure 4 caption (C8). Text only.** The caption now says that a host's
+  "has data" status comes from any root-derived record in Canada and is drawn
+  across its whole modelled range, so the maps are not a map of sampling.
 
 - **Study concentration numbers (C8, `04`). Adds numbers.** `04` now saves the
   number of GlobalFungi studies behind the Canadian samples (19) and the share
