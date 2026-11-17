@@ -68,6 +68,7 @@ existing_rds <- list.files(biotime_dir, pattern = "\\.rds$",
 if (length(existing_rds) > 0L) {
   biotime_data <- readRDS(existing_rds[1L])
 } else {
+  stop_if_offline("BioTIME raw data (.rds)", biotime_rds_path, BIOTIME_RDS_URL)
   dl <- tryCatch(
     httr::GET(
       BIOTIME_RDS_URL,
@@ -98,6 +99,7 @@ existing_csv <- list.files(biotime_dir, pattern = "\\.csv$",
 if (length(existing_csv) > 0L) {
   biotime_meta <- readr::read_csv(existing_csv[1L], show_col_types = FALSE)
 } else {
+  stop_if_offline("BioTIME study metadata (.csv)", biotime_csv_path, BIOTIME_META_URL)
   dl_meta <- tryCatch(
     httr::GET(
       BIOTIME_META_URL,

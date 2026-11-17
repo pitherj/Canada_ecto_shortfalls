@@ -249,6 +249,9 @@ if (file.exists(gbif_ckpt)) {
 
 } else {
 
+  stop_if_offline("GBIF occurrence download of Canadian fungal specimens",
+                  here::here("data_raw", "gbif", "<GBIF key>.zip"),
+                  "GBIF (doi:10.15468/dl.92rns5)")
   gbif_user  <- Sys.getenv("GBIF_USER")
   gbif_pwd   <- Sys.getenv("GBIF_PWD")
   gbif_email <- Sys.getenv("GBIF_EMAIL")
@@ -417,6 +420,9 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
 
   to_query <- setdiff(candidate_genera, qlog$genus)
   if (length(to_query) > 0L) {
+    stop_if_offline(paste0("GenBank ITS records for ", length(to_query),
+                           " Table S4 candidate genera (e.g. ", to_query[1], ")"),
+                    c(log_path, rec_path, seq_path), "NCBI GenBank (Entrez)")
     if (Sys.getenv("ENTREZ_KEY") == "")
       stop("NCBI API key not found. Set ENTREZ_KEY in your .Renviron file.")
     rentrez::set_entrez_key(Sys.getenv("ENTREZ_KEY"))

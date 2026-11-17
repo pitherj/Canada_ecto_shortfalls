@@ -301,6 +301,9 @@ search_one <- function(g) {
 to_search <- genomes |> dplyr::filter(!taxon_name %in% lookup$taxon_name)
 
 if (nrow(to_search) > 0L) {
+  stop_if_offline(paste0("GenBank ITS links for ", nrow(to_search),
+                         " MycoCosm genomes (e.g. ", to_search$taxon_name[1], ")"),
+                  lookup_path, "NCBI GenBank (Entrez)")
   if (Sys.getenv("ENTREZ_KEY") == "") {
     stop(nrow(to_search), " genome(s) are not yet in ", lookup_path,
          " and need a GenBank search, but no NCBI API key was found.\n",
@@ -334,6 +337,8 @@ cache  <- read_fasta_tbl(seq_cache_path) |>
 missing_acc <- setdiff(wanted, cache$accession)
 
 if (length(missing_acc) > 0L) {
+  stop_if_offline(paste0(length(missing_acc), " genome ITS sequences (e.g. ",
+                         missing_acc[1], ")"), seq_cache_path, "NCBI GenBank (Entrez)")
   if (Sys.getenv("ENTREZ_KEY") == "") stop("ENTREZ_KEY needed to download ITS sequences.")
   rentrez::set_entrez_key(Sys.getenv("ENTREZ_KEY"))
   fetched <- character(0)

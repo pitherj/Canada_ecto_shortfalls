@@ -337,6 +337,44 @@ write_checkpoint_atomically <- function(path, write_fun) {
   invisible(path)
 }
 
+# =============================================================================
+# Strict offline setting: downloads are OFF unless switched on
+# =============================================================================
+# The files in data_raw/ (including the live-query snapshots in
+# data_raw/snapshots/) are the data of record. If one of them is missing, the
+# pipeline used to query the live service quietly and carry on with whatever
+# came back, which is different data from a different day, with no error.
+#
+# Now every step that would go to the internet first calls stop_if_offline().
+# Unless downloads have been switched on, that stops the run with a message
+# naming the missing file and where it comes from. Nothing is downloaded, and
+# nothing is written into data_raw/.
+#
+# To switch downloads on (only when you deliberately want to re-acquire data
+# from the live services), set the environment variable before starting R:
+#     ECM_ALLOW_DOWNLOADS=true
+ALLOW_DOWNLOADS <- tolower(Sys.getenv("ECM_ALLOW_DOWNLOADS", "false")) %in%
+  c("true", "1", "yes")
+
+# stop_if_offline(): call immediately before any request to an external service.
+#   what    : short description of the data the step needs
+#   missing : the file(s) in data_raw/ that would have held it
+#   source  : the service or web address it comes from
+# Returns quietly when downloads are allowed; otherwise stops the run.
+stop_if_offline <- function(what, missing, source) {
+  if (ALLOW_DOWNLOADS) return(invisible(TRUE))
+  stop(paste0(
+    "Downloads are switched off, but this step needs data that is not on disk.\n",
+    "  Data needed  : ", what, "\n",
+    "  Missing file : ", paste(missing, collapse = ", "), "\n",
+    "  Comes from   : ", source, "\n",
+    "  The files in data_raw/ are the data of record. Restore the missing file\n",
+    "  from the project archive (see data_raw/DATA-DICTIONARY.md). Only if you\n",
+    "  deliberately want new data from the live service (it will differ from the\n",
+    "  published results), set ECM_ALLOW_DOWNLOADS=true and re-run."),
+    call. = FALSE)
+}
+
 # ---- EcM definition: classify_ecm() and its reference tables ---------------
 # One definition of "ectomycorrhizal" (EcM), used by 04_combine_ecm_dataset.R
 # for our sequence records and by 09_linnean.R for GBIF specimen genera.

@@ -1411,6 +1411,10 @@ if (!is.null(gb_global_cached) && length(genera_to_query) == 0L) {
             " EcM genera are missing and will be queried and appended (",
             paste(genera_to_query, collapse = ", "), ").")
 
+  stop_if_offline(paste0("worldwide GenBank host metadata for ",
+                         length(genera_to_query), " EcM genera (e.g. ",
+                         genera_to_query[1], ")"),
+                  c(global_gb_ckpt, global_gb_queried_ckpt), "NCBI GenBank (Entrez)")
   if (Sys.getenv("ENTREZ_KEY") == "")
     warning("ENTREZ_KEY not set in .Renviron — the GenBank global step will be ",
             "rate-limited. Set ENTREZ_KEY for faster fetching.", call. = FALSE)

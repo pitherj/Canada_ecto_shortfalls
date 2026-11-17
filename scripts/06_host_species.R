@@ -168,6 +168,8 @@ if (file.exists(native_ckpt)) {
 
 } else {
 
+  stop_if_offline("BIEN Canadian plant list and NSR native status", native_ckpt,
+                  "BIEN and the Native Species Resolver (NSR)")
   bien_canada <- BIEN::BIEN_list_country("Canada", new.world = TRUE,
                                           cultivated = FALSE)
   bien_canada_species <- unique(bien_canada$scrubbed_species_binomial)
@@ -277,6 +279,8 @@ if (file.exists(growthform_ckpt)) {
 
 } else {
 
+  stop_if_offline("BIEN growth-form traits for the host species",
+                  c(growthform_ckpt, growthform_queried_ckpt), "BIEN")
   # Batch to avoid timeouts; BIEN_trait_traitbyspecies handles a vector but
   # large vectors can time out.
   TRAIT_BATCH <- 200L
@@ -360,6 +364,7 @@ if (n_na_gf > 0L) {
   if (file.exists(gift_gf_ckpt)) {
     gift_gf <- readr::read_csv(gift_gf_ckpt, show_col_types = FALSE)
   } else {
+    stop_if_offline("GIFT growth-form traits", gift_gf_ckpt, "GIFT database")
     # Retried rather than abandoned: if a failed GIFT query were skipped, every
     # species GIFT would have resolved would fall to the coarser congener-modal
     # fallback (Step 7b), changing growth_form provenance with nothing in the

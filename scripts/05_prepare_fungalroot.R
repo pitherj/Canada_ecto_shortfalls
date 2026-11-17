@@ -224,6 +224,8 @@ existing_zip  <- existing_zips[grepl("\\.zip$", existing_zips)]
 
 if (length(existing_zip) == 0L) {
 
+  stop_if_offline("FungalRoot Darwin Core archive", file.path(fr_dir, "<GBIF key>.zip"),
+                  "GBIF dataset 744edc21-8dd2-474e-8a0b-b8c3d56a3c2d")
   gbif_user  <- Sys.getenv("GBIF_USER")
   gbif_pwd   <- Sys.getenv("GBIF_PWD")
   gbif_email <- Sys.getenv("GBIF_EMAIL")
@@ -402,6 +404,8 @@ demonstrated_binomials <- sort(unique(positive_raw$BinomialClean))
 if (file.exists(ckpt_species_backbone)) {
   backbone_sp <- readr::read_csv(ckpt_species_backbone, show_col_types = FALSE)
 } else {
+  stop_if_offline("GBIF name-backbone matches for FungalRoot species",
+                  ckpt_species_backbone, "GBIF species API (rgbif)")
   backbone_sp <- backbone_standardize(demonstrated_binomials)
   readr::write_csv(backbone_sp, ckpt_species_backbone)
 }

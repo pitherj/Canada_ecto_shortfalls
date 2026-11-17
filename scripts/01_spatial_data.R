@@ -58,6 +58,8 @@ admin_dir <- file.path(paths$data_raw, "admin_boundaries")
 dir.create(admin_dir, showWarnings = FALSE, recursive = TRUE)
 
 if (!file.exists(paths$canada_bound_raw)) {
+  stop_if_offline("GADM level-1 boundaries for Canada", paths$canada_bound_raw,
+                  "GADM, via geodata::gadm()")
   temp <- file.path(paths$temp_dir, "gadm_download")
   dir.create(temp, showWarnings = FALSE, recursive = TRUE)
   terra::writeVector(geodata::gadm("CAN", 1, path = temp), paths$canada_bound_raw, overwrite = TRUE)
@@ -68,6 +70,8 @@ ecor_dir <- file.path(paths$data_raw, "ecoregions")
 dir.create(ecor_dir, showWarnings = FALSE, recursive = TRUE)
 
 if (!(length(list.files(ecor_dir, pattern = "\\.shp$", recursive = TRUE)) > 0)) {
+  stop_if_offline("Canadian ecoregion shapefile and ecozone names", ecor_dir,
+                  "https://sis.agr.gc.ca/cansis/nsdb/ecostrat/")
   zip_path <- file.path(paths$temp_dir, "ecoregions.zip")
   download.file("https://sis.agr.gc.ca/cansis/nsdb/ecostrat/region/ecoregion_shp.zip",
                 destfile = zip_path, mode = "wb")
@@ -86,6 +90,9 @@ ne_dir <- file.path(paths$data_raw, "natural_earth")
 dir.create(ne_dir, showWarnings = FALSE, recursive = TRUE)
 
 if (!(all(file.exists(paths$ne_canada_raw, paths$ne_lakes_raw)))) {
+  stop_if_offline("Natural Earth Canada outline and lakes",
+                  c(paths$ne_canada_raw, paths$ne_lakes_raw),
+                  "Natural Earth, via rnaturalearth")
   canada_sf <- rnaturalearth::ne_countries(scale = "medium", country = "Canada", returnclass = "sf")
   terra::writeVector(terra::vect(canada_sf), paths$ne_canada_raw, overwrite = TRUE)
   lakes_sf <- rnaturalearth::ne_download(scale = "medium", type = "lakes",

@@ -118,6 +118,8 @@ n_todo     <- length(to_process)
 
 if (n_todo > 0) {
 
+  stop_if_offline(paste0("BIEN2 modelled ranges for ", n_todo, " host species (e.g. ",
+                         to_process[[1]], ")"), out_dir, BASE_URL)
   dl_results <- lapply(seq_along(to_process), function(i) {
 
     sp     <- to_process[[i]]
@@ -224,6 +226,8 @@ if (n_todo > 0) {
 
 # ---- Assemble and write log --------------------------------------------------
 
+# The log is rewritten only when this run attempted a download. A run with
+# nothing to download leaves data_raw/ untouched.
 download_log <- dplyr::bind_rows(skip_results, settled_results, dl_results)
-readr::write_csv(download_log, log_path)
+if (n_todo > 0) readr::write_csv(download_log, log_path)
 

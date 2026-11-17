@@ -77,7 +77,7 @@
 source(here::here("scripts", "00_setup.R"))
 library(rentrez)
 
-if (Sys.getenv("ENTREZ_KEY") == "") {
+if (ALLOW_DOWNLOADS && Sys.getenv("ENTREZ_KEY") == "") {
   stop("NCBI API key not found. Set ENTREZ_KEY in your .Renviron file.\n",
        "  Free key: https://www.ncbi.nlm.nih.gov/account/")
 }
@@ -205,6 +205,9 @@ gb_fasta_accessions <- function(path) {
 # the count to gb_assert_fetch_complete(), which stops the script. A batch is
 # never silently dropped.
 gb_fetch_batch <- function(fetch_fun, ids, what, batch_i, n_batches) {
+  stop_if_offline(paste("GenBank", what, "(Canadian ITS records)"),
+                  c(paths$snap_gb_ids, paths$snap_gb_fasta, paths$snap_gb_meta),
+                  "NCBI GenBank (Entrez)")
   for (attempt in seq_len(GB_FETCH_MAX_ATTEMPTS)) {
     result <- tryCatch(fetch_fun(ids), error = function(e) e)
     if (!inherits(result, "error")) return(result)
@@ -414,6 +417,8 @@ search_query <- paste(
 
 if (!file.exists(gb_ids_path)) {
 
+  stop_if_offline("GenBank search for Canadian fungal ITS records", gb_ids_path,
+                  "NCBI GenBank (Entrez)")
   initial <- rentrez::entrez_search(
     db = "nuccore", term = search_query, retmax = 0L, use_history = TRUE
   )
