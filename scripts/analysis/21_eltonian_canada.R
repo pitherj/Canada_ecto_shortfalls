@@ -862,7 +862,10 @@ dv_root_rec <- { r <- sort(unique(dv_hm$host_clean)); r[dv_is_sp(r)] }
 dv_matched_root <- length(intersect(dv_hs$species, dv_root_rec))
 # Table S2: native host species named in the metadata, and whether any
 # root-derived record names them. Table S3: names not on the native list.
-dv_root_names <- unique(dv_hn$host_clean[dv_hn$root_evidence])
+# "Root-derived evidence" uses the same definition as the manuscript's count
+# (host_names_matched_root): the species-level names in the root-only analysis
+# table (eltonian_host_matching.csv), so the two can never disagree.
+dv_root_names <- dv_root_rec
 dv_s2 <- sort(intersect(dv_hs$species, dv_recorded))
 dv_s3 <- sort(setdiff(dv_recorded, dv_hs$species))
 write_table(tibble::tibble(host_species = dv_s2, root_evidence = dv_s2 %in% dv_root_names), "table_s2")
