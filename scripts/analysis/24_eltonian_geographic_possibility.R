@@ -58,14 +58,14 @@
 #     quantifies that rate and so bounds the reliability of the whole exercise.
 #
 # OUTPUTS (all to data_derived/geo_possibility/)
-#   output1_possible_pairs_grain_a.csv    Output 1 - the possibility matrix
-#   output2_grain_sensitivity.csv         Output 2 - possibility by spatial grain
-#   output3_effort_by_species.csv         Output 3 - set size vs sampling effort
-#   output3_rarefaction.csv               Output 3 - rarefaction curves
-#   output3_effort_limitation.png         Output 3 - figure
-#   output4_observed_but_impossible.csv   Output 4 - sanity check vs observed
-#   output5_fill_statistics.csv           Output 5 - recomputed Eltonian numbers
-#   output6_summary.csv                   Output 6 - headline numbers as a
+#   geo_possible_pairs_point_in_range.csv        Output 1 - the possibility matrix
+#   geo_possibility_by_grain.csv                 Output 2 - possibility by spatial grain
+#   geo_host_set_size_by_effort.csv              Output 3 - set size vs sampling effort
+#   geo_host_set_size_rarefaction.csv            Output 3 - rarefaction curves
+#   geo_host_set_size_effort.png                 Output 3 - figure
+#   geo_observed_pairs_flagged_impossible.csv    Output 4 - sanity check vs observed
+#   geo_fill_statistics_by_grain.csv             Output 5 - recomputed Eltonian numbers
+#   geo_possibility_summary.csv                  Output 6 - headline numbers as a
 #                                         metric/value table, read directly by
 #                                         the manuscript and SM1
 #   run_log.txt                           console summary of this run
@@ -114,7 +114,7 @@ dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 # ---- The random seed --------------------------------------------------------
 # Output 3 rarefies occurrence records, which is a random subsampling step.
 # The seed is fixed here, printed to the run log, and stored as a column in
-# output3_rarefaction.csv so the exact draws can always be reproduced.
+# geo_host_set_size_rarefaction.csv so the exact draws can always be reproduced.
 SEED <- 20260805L
 set.seed(SEED)
 
@@ -187,10 +187,10 @@ occ_counts <- readr::read_csv(
 n_cells_filled      <- nrow(occ_counts)
 n_pairs_singleton   <- sum(occ_counts$n_occurrences == 1L)
 
-# ---- 1d. Verify the denominators against the submitted numbers --------------
+# ---- 1d. Verify the denominators against the full-matrix numbers -------------
 # The whole point of this exercise is a number that is directly comparable to
 # what is already in the manuscript. If our denominator does not reproduce the
-# submitted one, everything downstream is incomparable, so we STOP rather than
+# full-matrix one in eltonian_summary.csv, everything downstream is incomparable, so we STOP rather than
 # quietly proceed with a different denominator.
 eltonian_summary <- readr::read_csv(
   file.path(paths$out_eltonian, "eltonian_summary.csv"), show_col_types = FALSE)
@@ -202,7 +202,7 @@ get_metric <- function(pattern) {
   as.numeric(hit)
 }
 
-submitted <- list(
+full_matrix <- list(
   n_hosts   = get_metric("Canadian EcM host plant species (denominator"),
   n_fungi   = get_metric("Named EcM fungal species detected anywhere in the Canadian dataset (full column denominator)"),
   n_cells   = get_metric("Full host x named-species matrix size"),
@@ -213,16 +213,16 @@ submitted <- list(
 )
 
 mismatches <- c(
-  if (n_host_species         != submitted$n_hosts)  sprintf("hosts: recomputed %d vs submitted %d",  n_host_species, submitted$n_hosts),
-  if (n_named_fungal_species != submitted$n_fungi)  sprintf("fungi: recomputed %d vs submitted %d",  n_named_fungal_species, submitted$n_fungi),
-  if (n_matrix_cells         != submitted$n_cells)  sprintf("cells: recomputed %d vs submitted %d",  n_matrix_cells, submitted$n_cells),
-  if (n_cells_filled         != submitted$n_filled) sprintf("filled: recomputed %d vs submitted %d", n_cells_filled, submitted$n_filled),
-  if (n_pairs_singleton      != submitted$n_single) sprintf("singletons: recomputed %d vs submitted %d", n_pairs_singleton, submitted$n_single)
+  if (n_host_species         != full_matrix$n_hosts)  sprintf("hosts: recomputed %d vs full matrix %d",  n_host_species, full_matrix$n_hosts),
+  if (n_named_fungal_species != full_matrix$n_fungi)  sprintf("fungi: recomputed %d vs full matrix %d",  n_named_fungal_species, full_matrix$n_fungi),
+  if (n_matrix_cells         != full_matrix$n_cells)  sprintf("cells: recomputed %d vs full matrix %d",  n_matrix_cells, full_matrix$n_cells),
+  if (n_cells_filled         != full_matrix$n_filled) sprintf("filled: recomputed %d vs full matrix %d", n_cells_filled, full_matrix$n_filled),
+  if (n_pairs_singleton      != full_matrix$n_single) sprintf("singletons: recomputed %d vs full matrix %d", n_pairs_singleton, full_matrix$n_single)
 )
 if (length(mismatches)) {
   stop("Denominator does NOT match scripts/21_eltonian_canada.R section A3c:\n  ",
        paste(mismatches, collapse = "\n  "),
-       "\nStopping: results would not be comparable to the submitted numbers.")
+       "\nStopping: results would not be comparable to the full-matrix numbers.")
 }
 
 say("    host species (matrix rows)      : ", n_host_species)
@@ -465,7 +465,7 @@ output1 <- purrr::imap_dfr(pts_by_fungus_dup, function(pids, fsp) {
 })
 output1 <- dplyr::arrange(output1, fungal_species, host_species)
 
-readr::write_csv(output1, file.path(out_dir, "output1_possible_pairs_grain_a.csv"))
+readr::write_csv(output1, file.path(out_dir, "geo_possible_pairs_point_in_range.csv"))
 say("    possible cells at grain (a): ", format(nrow(output1), big.mark = ","),
     " of ", format(n_matrix_cells, big.mark = ","),
     "  (", round(100 * nrow(output1) / n_matrix_cells, 2), "%)")
@@ -507,7 +507,7 @@ output2 <- purrr::imap_dfr(poss_by_grain, function(poss, grain) {
 })
 output2 <- output2[match(names(grain_labels), output2$grain), ]
 
-readr::write_csv(output2, file.path(out_dir, "output2_grain_sensitivity.csv"))
+readr::write_csv(output2, file.path(out_dir, "geo_possibility_by_grain.csv"))
 for (i in seq_len(nrow(output2)))
   say(sprintf("    %-40s %9s cells possible (%5.2f%% of matrix)",
               output2$grain_description[i],
@@ -546,7 +546,7 @@ output3_effort <- tibble::tibble(
 ) |>
   dplyr::arrange(dplyr::desc(n_records))
 
-readr::write_csv(output3_effort, file.path(out_dir, "output3_effort_by_species.csv"))
+readr::write_csv(output3_effort, file.path(out_dir, "geo_host_set_size_by_effort.csv"))
 
 # Spearman correlation: a rank correlation, because the relationship is very
 # unlikely to be linear and record counts are heavily right-skewed.
@@ -617,7 +617,7 @@ output3_rare <- dplyr::bind_rows(
   dplyr::mutate(seed = SEED, n_reps = RAREFY_REPS) |>
   dplyr::relocate(species_set, .before = k)
 
-readr::write_csv(output3_rare, file.path(out_dir, "output3_rarefaction.csv"))
+readr::write_csv(output3_rare, file.path(out_dir, "geo_host_set_size_rarefaction.csv"))
 
 # Saturation summary: the proportional gain in mean set size from k=10 to k=20,
 # for the constant species set. A curve that has saturated shows a small gain.
@@ -678,7 +678,7 @@ p_right <- ggplot2::ggplot(output3_rare,
   ggplot2::theme(legend.position = "bottom")
 
 fig <- patchwork::wrap_plots(p_left, p_right, nrow = 1)
-ggplot2::ggsave(file.path(out_dir, "output3_effort_limitation.png"), fig,
+ggplot2::ggsave(file.path(out_dir, "geo_host_set_size_effort.png"), fig,
                 width = 11, height = 5, dpi = 200, bg = "white")
 
 
@@ -719,7 +719,7 @@ output4 <- occ_counts |>
     ))
 
 readr::write_csv(dplyr::filter(output4, !geo_possible),
-                 file.path(out_dir, "output4_observed_but_impossible.csv"))
+                 file.path(out_dir, "geo_observed_pairs_flagged_impossible.csv"))
 
 n_obs             <- nrow(output4)
 n_obs_impossible  <- sum(!output4$geo_possible)
@@ -747,10 +747,10 @@ say("    of those, geographically impossible: ", n_testable_fail,
 # SECTION 9.  OUTPUT 5 - recomputed fill statistics
 # =============================================================================
 # The headline Eltonian numbers, recomputed against the geographically-possible
-# denominator at each grain, alongside the submitted full-matrix values.
+# denominator at each grain, alongside the full-matrix values.
 #
 # TWO NUMERATORS ARE REPORTED, and the difference matters:
-#   numerator_all      - all 739 observed pairs, matching the submitted
+#   numerator_all      - all 739 observed pairs, matching the full-matrix
 #                        analysis. Some of these are NOT in the possible set
 #                        (Output 4), so the fill rate can in principle exceed
 #                        what the possible set alone would allow. Directly
@@ -787,8 +787,8 @@ fill_row <- function(label, description, denom, numer_all, numer_poss,
   )
 }
 
-# The submitted, full-matrix baseline.
-output5 <- fill_row("full_matrix", "Full matrix (as submitted)",
+# The full-matrix baseline.
+output5 <- fill_row("full_matrix", "Full matrix",
                     n_matrix_cells, n_cells_filled, n_cells_filled,
                     n_pairs_singleton, n_pairs_singleton)
 
@@ -811,7 +811,7 @@ for (g in names(poss_by_grain)) {
              n_pairs_singleton, sum(is_poss & occ_counts$n_occurrences == 1L)))
 }
 
-readr::write_csv(output5, file.path(out_dir, "output5_fill_statistics.csv"))
+readr::write_csv(output5, file.path(out_dir, "geo_fill_statistics_by_grain.csv"))
 for (i in seq_len(nrow(output5)))
   say(sprintf("    %-40s denom %9s   %% empty (all obs) %7.3f   %% empty (possible obs only) %7.3f",
               output5$grain_description[i],
@@ -866,7 +866,7 @@ output6 <- tibble::tibble(
   )
 )
 
-readr::write_csv(output6, file.path(out_dir, "output6_summary.csv"))
+readr::write_csv(output6, file.path(out_dir, "geo_possibility_summary.csv"))
 for (i in seq_len(nrow(output6)))
   say(sprintf("    %-70s %10s", output6$metric[i], format(output6$value[i])))
 
