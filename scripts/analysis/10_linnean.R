@@ -55,6 +55,7 @@ OUTPUTS <- c(
   "data_derived/checkpoints/gbif_ecm_canada_raw.csv",
   "data_derived/checkpoints/table_s4_input.fasta",
   "data_derived/checkpoints/table_s4_itsx.ITS2.fasta",
+  "data_derived/checkpoints/table_s4_sh_assignment.rds",
   "data_derived/checkpoints/table_s4_itsx.chimeric.fasta",
   "data_derived/checkpoints/table_s4_itsx.full.fasta",
   "data_derived/checkpoints/table_s4_itsx.positions.txt",
@@ -390,11 +391,33 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
     dplyr::inner_join(seq_tbl, by = "accession") |>
     dplyr::mutate(key = paste0("s", dplyr::row_number()))
 
-  sh_result <- if (nrow(cand_recs) > 0L)
-    assign_its2_to_sh(dplyr::select(cand_recs, key, seq),
-                      file.path(paths$checkpoints, "table_s4")) else
-    tibble::tibble(key = character(0), outcome = character(0),
-                   sh_codes = character(0), best_identity = numeric(0))
+  # ---- SH assignment, reused while its inputs are unchanged ------------------
+  # ITSx and vsearch take 15-50 minutes here. Their result depends only on the
+  # candidate sequences and the pinned UNITE reference file, so it is saved
+  # together with a fingerprint (MD5 hash) of each. A later run reuses the
+  # saved result only while both fingerprints match; any change to the
+  # sequences or to UNITE recomputes it. Forcing step 10 (ECM_FORCE) deletes
+  # the saved result as well.
+  s4_cache <- file.path(paths$checkpoints, "table_s4_sh_assignment.rds")
+  s4_input <- dplyr::select(cand_recs, key, seq)
+  s4_tmp   <- tempfile(fileext = ".csv")
+  readr::write_csv(s4_input, s4_tmp)
+  s4_fingerprint <- c(sequences = unname(tools::md5sum(s4_tmp)),
+                      unite     = unname(tools::md5sum(paths$unite_fasta)))
+  unlink(s4_tmp)
+  s4_saved <- if (file.exists(s4_cache)) readRDS(s4_cache) else NULL
+
+  if (!is.null(s4_saved) && identical(s4_saved$fingerprint, s4_fingerprint)) {
+    message("Table S4: candidate sequences and UNITE unchanged; ",
+            "reusing the saved SH assignment.")
+    sh_result <- s4_saved$sh_result
+  } else {
+    sh_result <- if (nrow(cand_recs) > 0L)
+      assign_its2_to_sh(s4_input, file.path(paths$checkpoints, "table_s4")) else
+      tibble::tibble(key = character(0), outcome = character(0),
+                     sh_codes = character(0), best_identity = numeric(0))
+    saveRDS(list(fingerprint = s4_fingerprint, sh_result = sh_result), s4_cache)
+  }
 
   # SHs in our Canadian dataset, with the genus label each carries there.
   our_sh <- emf |>
