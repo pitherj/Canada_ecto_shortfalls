@@ -9,10 +9,8 @@
 #   with OR. Rules and data-quality notes: METHOD NOTES below.
 #
 # INPUTS
-#   data_raw/fungalroot/744edc21-...zip  GBIF DwC-A archive of the FungalRoot
-#       occurrences (GBIF dataset 744edc21-8dd2-474e-8a0b-b8c3d56a3c2d; found by
-#       prefix; if absent, acquire/A03_fungalroot.R requests it (downloads on), or from
-#       https://www.gbif.org/occurrence/download?dataset_key=744edc21-...)
+#   paths$fungalroot_dwca  FungalRoot's published Darwin Core archive (GBIF dataset
+#       744edc21-8dd2-474e-8a0b-b8c3d56a3c2d, version 232; named in 00_paths.R)
 #   data_raw/fungalroot/*.xlsx  FungalRoot Supplementary Tables S1-S4
 #       (Soudzilovskaia et al. 2020, New Phytologist); exactly one .xlsx;
 #       sheet "Table S2" is used
@@ -156,7 +154,6 @@ library(readxl)
 fr_dir   <- paths$fungalroot_dir
 temp_dir <- paths$checkpoints
 
-DWCA_ZIP_PATTERN <- "744edc21"  # prefix to locate existing zip
 
 OUT_SPECIES <- paths$fungalroot_sp
 OUT_GENERA  <- paths$fungalroot_genera
@@ -194,15 +191,14 @@ extract_updated_name <- function(backbone_df) {
 # Step 1: Locate or download DwC-A zip
 # =============================================================================
 
-existing_zips <- list.files(fr_dir, pattern = DWCA_ZIP_PATTERN, full.names = TRUE)
-existing_zip  <- existing_zips[grepl("\\.zip$", existing_zips)]
+# The archive is named in 00_paths.R (paths$fungalroot_dwca), so the run never
+# depends on which matching file a folder listing returns first.
+existing_zip <- paths$fungalroot_dwca
 
-if (length(existing_zip) == 0L) {
+if (!file.exists(existing_zip)) {
 
   source(here::here("scripts", "acquire", "A03_fungalroot.R"), local = TRUE)
   existing_zip <- acquire_fungalroot_archive(fr_dir)
-} else {
-  existing_zip <- existing_zip[1L]
 }
 
 # =============================================================================

@@ -120,6 +120,10 @@ paths <- list(
   # ---- raw: downloaded source archives ---------------------------------------
   # FungalRoot Darwin Core archive and Tedersoo-lab Table S2 (05)
   fungalroot_dir = here::here("data_raw", "fungalroot"),
+  # FungalRoot's published Darwin Core archive (GBIF dataset 744edc21-...,
+  # version 232, 21 March 2023)
+  fungalroot_dwca = here::here("data_raw", "fungalroot",
+                               "744edc21-8dd2-474e-8a0b-b8c3d56a3c2d.232.zip"),
   # GBIF occurrence download of Canadian fungal specimens (10)
   gbif_dir       = here::here("data_raw", "gbif"),
   # The archived GBIF download (doi:10.15468/dl.92rns5); file named by its GBIF key
