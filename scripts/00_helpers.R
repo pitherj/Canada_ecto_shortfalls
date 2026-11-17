@@ -671,3 +671,30 @@ write_table <- function(tbl, name) {
   readr::write_csv(tbl, file.path(paths$tables_dir, paste0(name, ".csv")))
 }
 
+
+# ---- Hybrid plant names --------------------------------------------------------
+# is_hybrid_name() returns TRUE for each plant name that is written as a named
+# hybrid, and FALSE otherwise. Hybrids are removed from the native host list
+# (06), because a hybrid is a cross between two species, not a species in its
+# own right, and two spellings of one hybrid can appear as two "species".
+#
+# A name counts as a hybrid if any one of these holds:
+#   1. it contains the multiplication sign "×" (the formal hybrid marker);
+#   2. it contains a separate word "x" or "X" (e.g. "Betula x sargentii");
+#   3. its second word starts with "x" joined to the epithet (e.g.
+#      "Betula xsargentii", "Betula xutahensis"), UNLESS that word starts with
+#      one of six roots used by genuine Latin epithets: xanth-, xant- (both
+#      "yellow", and the place name in "xanti"), xyl- ("wood"), xer- ("dry"),
+#      xiph- ("sword") or xala- (Xalapa, Mexico). Tested against all 15,605
+#      names in the BIEN/NSR Canadian flora snapshot (Part C, task C2): the
+#      roots spare exactly the 21 genuine species there (e.g. Carex
+#      xanthocarpa, Carex xerantica, Lonicera xylosteum) and nothing else.
+# The roots are a rule about Latin word-forms, not a list of species, so the
+# test works unchanged on a future download.
+is_hybrid_name <- function(x) {
+  marker_sign  <- grepl("×", x)
+  marker_word  <- grepl("(^|\\s)[xX](\\s|$)", x)
+  joined_x     <- grepl("^\\S+\\s+x[a-z]", x)
+  latin_root   <- grepl("^\\S+\\s+x(anth|ant|yl|er|iph|ala)", x)
+  marker_sign | marker_word | (joined_x & !latin_root)
+}

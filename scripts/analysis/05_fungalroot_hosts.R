@@ -25,6 +25,8 @@
 #       fungalroot_table_s2.csv (parsed Table S2, before filtering)
 #   data_derived/clean_fungalroot_species.csv         species rule
 #   data_derived/clean_fungalroot_genera_table_s2.csv genus rule
+#   data_derived/fungalroot_genus_calls_all.csv       Table S2's call for EVERY
+#       genus (not only qualifying ones); 06 uses it for host_confidence
 #   (fields below)
 #
 # MANUSCRIPT ITEMS IT FEEDS
@@ -145,7 +147,8 @@ OUTPUTS <- c(
   "data_derived/checkpoints/fungalroot_species_raw.csv",
   "data_derived/checkpoints/fungalroot_table_s2.csv",
   "data_derived/clean_fungalroot_genera_table_s2.csv",
-  "data_derived/clean_fungalroot_species.csv"
+  "data_derived/clean_fungalroot_species.csv",
+  "data_derived/fungalroot_genus_calls_all.csv"
 )
 library(readxl)
 
@@ -411,6 +414,25 @@ genus_table_out <- table_s2 |>
   dplyr::mutate(evidence_source = "table_s2")
 
 readr::write_csv(genus_table_out, OUT_GENERA)
+
+# =============================================================================
+# Step 7c: Save Table S2's call for EVERY genus
+# =============================================================================
+# The genus-rule table above keeps only the qualifying genera. 06 also needs
+# FungalRoot's call for the genera that do NOT qualify, so it can flag a host
+# that entered the list only through an occurrence record while FungalRoot
+# itself classes its genus as something other than EcM or EcM-AM (the
+# host_confidence column; Part C, task C2). Table S2 repeats six genera with
+# identical calls; distinct() keeps one row of each. A genus listed twice
+# with two DIFFERENT calls would make the flag ambiguous, so that stops the run.
+genus_calls_all <- table_s2 |>
+  dplyr::distinct(Genus, MycorrhizalTypeGenus) |>
+  dplyr::rename(mycorrhizal_type = MycorrhizalTypeGenus)
+if (anyDuplicated(genus_calls_all$Genus))
+  stop("Table S2 gives two different calls for: ",
+       paste(unique(genus_calls_all$Genus[duplicated(genus_calls_all$Genus)]),
+             collapse = ", "))
+readr::write_csv(genus_calls_all, paths$fungalroot_genus_all)
 
 # =============================================================================
 # Summary

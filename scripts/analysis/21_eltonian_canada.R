@@ -878,10 +878,23 @@ dv_s2_full <- dv_hs |>
   dplyr::transmute(host_species    = species,
                    growth_form,
                    evidence_source,
+                   host_confidence,
                    has_bien2_range = species %in% dv_stack_species,
                    named_in_any_record = species %in% dv_recorded,
                    named_in_root_record = species %in% dv_root_names)
 write_table(dv_s2_full, "table_s2")
+
+# Host-side results for the higher-confidence hosts only (Part C, task C2).
+# 06 marks a host "lower" confidence when it qualified only through a
+# FungalRoot occurrence record and FungalRoot classes its genus as something
+# other than EcM or EcM-AM. The same results are reported here with those
+# hosts left out, so a reader can see how much they matter: the number of
+# hosts lacking root-derived evidence, and the share of the full host x
+# named-fungal-species matrix that is empty.
+dv_hc <- dv_hs$species[dv_hs$host_confidence == "higher"]
+dv_hc_root <- length(intersect(dv_hc, dv_root_rec))
+dv_hc_filled <- sum(species_pairs_canada$host_species %in% dv_hc)
+dv_hc_cells  <- length(dv_hc) * n_named_fungal_species
 write_table(tibble::tibble(host_name = dv_s3), "table_s3")
 
 write_values(dplyr::bind_rows(
@@ -936,6 +949,16 @@ write_values(dplyr::bind_rows(
             nrow(dv_hs) - dv_matched_root),
   value_row("hosts_pct_without_root_data", "% of native host species without root-derived evidence",
             100 * (nrow(dv_hs) - dv_matched_root) / nrow(dv_hs)),
+  value_row("host_species_hc", "Higher-confidence native host species", length(dv_hc)),
+  value_row("hosts_without_root_data_hc",
+            "Higher-confidence native host species without root-derived evidence",
+            length(dv_hc) - dv_hc_root),
+  value_row("hosts_pct_without_root_data_hc",
+            "% of higher-confidence native host species without root-derived evidence",
+            100 * (length(dv_hc) - dv_hc_root) / length(dv_hc)),
+  value_row("elt_pct_empty_species_hc",
+            "% of host x named-species matrix cells empty (higher-confidence hosts only)",
+            100 * (dv_hc_cells - dv_hc_filled) / dv_hc_cells),
   value_row("s2_n", "Table S2: native host species named in the metadata", length(dv_s2)),
   value_row("s2_n_hosts", "Table S2: native host species listed (the full host list)", nrow(dv_s2_full)),
   value_row("s2_n_with_range", "Table S2: host species with a BIEN2 modelled range in the species stack",

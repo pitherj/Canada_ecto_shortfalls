@@ -16,6 +16,35 @@ history (`git log`) holds the full record of every change.
   Canada's ~10 arc-minute grid cells. The main text now reports these numbers
   instead of calling the shortfall "enormous". Figure 3 is unchanged.
 
+- **Host-list hygiene (C2; `05`, `06`, `21`, `00_helpers.R`). Changes results.**
+  Named hybrids are now removed from the native flora before hosts are selected
+  (`is_hybrid_name()`: "×", a separate "x", or an epithet starting with a joined
+  "x" unless it starts with *xanth-*, *xant-*, *xyl-*, *xer-*, *xiph-* or
+  *xala-*; the roots were tested against all 15,605 names in the BIEN/NSR flora
+  and spare only genuine species). 148 native names are hybrids; 33 of them were
+  hosts, so the host list falls from 272 to 239 species. That removes the four
+  spelling duplicates (e.g. *Betula x sargentii* / *Betula xsargentii*); 06 now
+  stops if two host names differ only in spacing or case. `05` writes
+  FungalRoot's Table S2 call for every genus (`fungalroot_genus_calls_all.csv`),
+  and `06` adds `genus_call_table_s2` and `host_confidence` ("lower" for the 38
+  hosts that qualified only by an occurrence record in a genus FungalRoot
+  classes as other than EcM or EcM-AM; 201 "higher"). Table S2 gains a
+  confidence column, and `21` reports the host-side shortfall for the
+  higher-confidence hosts too. Downstream (07, 21-24 re-run): hosts without
+  root-derived evidence 254 (93.4%) -> 221 (92.5%), and 183 of 201 (91.0%) for
+  higher-confidence hosts; hosts with a BIEN2 range 227 -> 220 (Figure 4: trees
+  91 -> 86, non-trees 136 -> 134); hosts without a range 45 -> 19; the full
+  host x named-species matrix 367,200 -> 322,650 cells, 99.70% -> 99.66%
+  empty (99.59% for higher-confidence hosts); geographic-possibility results
+  in 24 change accordingly. No hybrid was named in any record, so the
+  association counts are unchanged.
+
+- **Richness-estimator paragraph (C7). Text only.** Rewritten (draft for
+  Jason): drops the claim that the EcM filter by itself violates the
+  estimators' assumptions, and gives three data reasons instead (few EcM reads
+  per sample, Figure S3; 19 pooled studies, one supplying 35%; sparse,
+  clustered sampling, Figure 1). No new analysis.
+
 - **BIEN/NSR snapshots rebuilt (C3, `06`). No change to results.** The two
   legacy snapshot files (`bien_nsr_native_species.csv` in the natives-only
   format, and `bien_ecm_growthforms.csv` without its list of species queried)

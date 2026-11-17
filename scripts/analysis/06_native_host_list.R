@@ -14,6 +14,7 @@
 # INPUTS
 #   data_derived/clean_fungalroot_species.csv          species route (05)
 #   data_derived/clean_fungalroot_genera_table_s2.csv  genus route (05)
+#   data_derived/fungalroot_genus_calls_all.csv        every Table S2 genus call (05)
 #   BIEN (BIEN::BIEN_list_country(), BIEN_trait_traitbyspecies()), NSR
 #   (NSR::NSR_simple(), 500 species per request), GIFT (GIFT::GIFT_traits(),
 #   trait 1.2.1): queried on a first run only; results are raw snapshots
@@ -36,7 +37,9 @@
 #                                     (used only for species lacking BIEN data)
 #   data_derived/ecm_native_canada_host_species.csv
 #     Columns: species, evidence_source
-#     ("occurrence" | "table_s2" | "both"), growth_form, growth_form_source
+#     ("occurrence" | "table_s2" | "both"), genus_call_table_s2 (Table S2's
+#     call for the genus, NA if unlisted), host_confidence ("higher" |
+#     "lower"; Step 4b), growth_form, growth_form_source
 #     ("bien" | "gift" | "congener" | "none" — which stage of the Step 5-7c
 #     chain supplied the growth form; "none" means growth_form is "unknown")
 #
@@ -55,9 +58,11 @@
 #       Table S2 genus-level table (genus route) — see NOTE
 #   2.  Query BIEN for all plant species with distributions in Canada
 #   3.  Filter to native Canadian species using NSR (batched, 500 spp/request)
+#   3b. Remove named hybrids (is_hybrid_name() in 00_helpers.R)
 #   4.  Select hosts: native species satisfying the species rule directly,
 #       OR whose genus qualifies under the Table S2 genus rule (always
 #       recomputed fresh — see NOTE)
+#   4b. Flag host_confidence (occurrence-only hosts in non-EcM genera = lower)
 #   5.  Retrieve growth forms from BIEN trait database
 #   6.  Join growth forms to host species table
 #   7a. Impute missing growth_form from GIFT trait 1.2.1
@@ -80,10 +85,7 @@
 #       even if that species has no occurrence-level record of its own.
 # A native Canadian species is selected into this script's output if EITHER
 # route applies. `evidence_source` records which route(s) actually applied
-# ("occurrence", "table_s2", or "both"); `host_demonstrated` is TRUE for
-# every row by construction (kept, rather than omitted, purely for
-# self-documentation, mirroring the `ecm_demonstrated` convention in
-# clean_fungalroot_species.csv).
+# ("occurrence", "table_s2", or "both").
 #
 # DOWNLOAD COMPLETENESS (Steps 3, 5, 7a)
 #   A failed batch would cost ~500 species (NSR) or ~200 species (BIEN), and
@@ -182,6 +184,16 @@ if (file.exists(native_ckpt)) {
   ]
 }
 
+# ---- Step 3b: Remove hybrids from the native flora ---------------------------
+# A named hybrid (e.g. "Betula x sargentii") is a cross between two species, not
+# a species, and the same hybrid can appear under two spellings ("Betula
+# xsargentii"), counting twice. Hybrids are therefore removed before hosts are
+# selected (Part C, task C2). The test is is_hybrid_name() in 00_helpers.R,
+# which explains the rule. The numbers removed are saved as values below.
+native_is_hybrid <- is_hybrid_name(native_species)
+native_hybrids   <- native_species[native_is_hybrid]
+native_species   <- native_species[!native_is_hybrid]
+
 # ---- Step 4: Select EcM hosts — species rule OR Table S2 genus rule --------
 # Always recomputed fresh (cheap; no API calls) so the selection reflects
 # whatever clean_fungalroot_species.csv and clean_fungalroot_genera_table_s2.csv
@@ -194,6 +206,21 @@ species_via_genus      <- native_species[native_genus %in% genus_qualifying_s2]
 
 em_canada_species <- sort(union(species_via_occurrence, species_via_genus))
 
+# How many hybrids would have been hosts had they been kept (same two routes).
+hybrid_hosts_dropped <- sort(union(
+  intersect(native_hybrids, demonstrated_species),
+  native_hybrids[sub(" .*", "", native_hybrids) %in% genus_qualifying_s2]))
+
+# Spelling duplicates: two names that become identical once spaces and case
+# are ignored would be one species counted twice. With hybrids removed none
+# are expected; if a future download brings one, the run stops so it can be
+# examined rather than counted twice.
+spelling_key <- tolower(gsub("\\s+", "", em_canada_species))
+if (anyDuplicated(spelling_key))
+  stop("Host names that differ only in spacing or case: ",
+       paste(em_canada_species[spelling_key %in% spelling_key[duplicated(spelling_key)]],
+             collapse = ", "))
+
 evidence_lookup <- data.frame(species = em_canada_species) |>
   dplyr::mutate(
     via_occurrence = species %in% species_via_occurrence,
@@ -205,6 +232,26 @@ evidence_lookup <- data.frame(species = em_canada_species) |>
     )
   ) |>
   dplyr::select(species, evidence_source)
+
+# ---- Step 4b: Host confidence -----------------------------------------------
+# host_confidence is "lower" for a species that entered the list ONLY through a
+# FungalRoot occurrence record (evidence_source "occurrence") while FungalRoot's
+# own genus table (Table S2) classes its genus as something other than EcM or
+# EcM-AM (e.g. AM, ErM, NM-AM). Every other species is "higher". The genus call
+# is kept in genus_call_table_s2 (NA if Table S2 does not list the genus; such
+# a genus is not "classed as something other", so its species stay "higher").
+# Results that use the host list are reported for all hosts and for the
+# higher-confidence hosts (21, 22; Part C, task C2).
+genus_calls_all <- readr::read_csv(paths$fungalroot_genus_all, show_col_types = FALSE)
+evidence_lookup <- evidence_lookup |>
+  dplyr::mutate(Genus = sub(" .*", "", species)) |>
+  dplyr::left_join(genus_calls_all, by = "Genus") |>
+  dplyr::rename(genus_call_table_s2 = mycorrhizal_type) |>
+  dplyr::mutate(host_confidence = dplyr::if_else(
+    evidence_source == "occurrence" & !is.na(genus_call_table_s2) &
+      !genus_call_table_s2 %in% c("EcM", "EcM-AM"),
+    "lower", "higher")) |>
+  dplyr::select(species, evidence_source, genus_call_table_s2, host_confidence)
 
 # ---- Step 5: BIEN growth form trait data ------------------------------------
 # BIEN_trait_traitbyspecies() returns one row per trait record; multiple
@@ -430,8 +477,32 @@ dv_dual_list   <- if (length(dv_dual_list) > 1)
   paste0(paste(dv_dual_list[-length(dv_dual_list)], collapse = ", "), " and ",
          dv_dual_list[length(dv_dual_list)]) else dv_dual_list
 dv_shrub <- sum(dv_hs$growth_form == "shrub", na.rm = TRUE)
+# The three genera with the most lower-confidence host species (ties broken
+# alphabetically), written as italic prose for the main text's examples.
+dv_low_gen <- dv_hs |>
+  dplyr::filter(host_confidence == "lower") |>
+  dplyr::count(genus = sub(" .*", "", species)) |>
+  dplyr::arrange(dplyr::desc(n), genus) |>
+  dplyr::slice_head(n = 3) |>
+  dplyr::pull(genus)
+dv_low_gen <- paste0("*", dv_low_gen, "*")
+dv_low_gen <- paste0(paste(dv_low_gen[-length(dv_low_gen)], collapse = ", "), " and ",
+                     dv_low_gen[length(dv_low_gen)])
 write_values(dplyr::bind_rows(
   value_row("host_species", "Native Canadian EcM host species", nrow(dv_hs)),
+  value_row("native_hybrids_dropped", "Native Canadian plant names removed as hybrids",
+            length(native_hybrids)),
+  value_row("host_hybrids_dropped", "Hybrids that would otherwise have been hosts",
+            length(hybrid_hosts_dropped)),
+  value_row("host_species_higher_conf", "Native host species: higher confidence",
+            sum(dv_hs$host_confidence == "higher")),
+  value_row("host_species_lower_conf", "Native host species: lower confidence",
+            sum(dv_hs$host_confidence == "lower")),
+  value_row("host_lower_conf_genera_top3",
+            "The three genera with the most lower-confidence host species (italic, for prose)",
+            dv_low_gen),
+  value_row("host_species_occurrence_only", "Native host species qualifying only by an occurrence record",
+            sum(dv_hs$evidence_source == "occurrence")),
   value_row("host_species_tree", "Native host species: trees", dv_tree),
   value_row("host_species_shrub", "Native host species: shrubs", dv_shrub),
   value_row("host_species_herb", "Native host species: herbaceous",

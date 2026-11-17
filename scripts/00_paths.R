@@ -170,6 +170,7 @@ paths <- list(
   # ---- derived: host reference (from 05_fungalroot_hosts.R) ----------------
   fungalroot_sp     = here::here("data_derived", "clean_fungalroot_species.csv"),
   fungalroot_genera = here::here("data_derived", "clean_fungalroot_genera_table_s2.csv"),
+  fungalroot_genus_all = here::here("data_derived", "fungalroot_genus_calls_all.csv"),
   host_species      = here::here("data_derived", "ecm_native_canada_host_species.csv"),
 
   # ---- derived: BIEN2 host rasters (from 07_host_range_rasters.R) -------------------
