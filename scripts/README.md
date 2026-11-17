@@ -1,136 +1,162 @@
 # `scripts/` — Pipeline Overview
 
-The analysis runs as an ordered sequence of numbered R scripts. Every script
-begins with `source(here::here("scripts", "00_setup.R"))`, which loads packages,
-the canonical `paths` list, shared helper functions, and (once it exists) the
-primary dataset `emf`. Run the scripts in numerical order; each is
-checkpoint-guarded, so re-running skips any step whose output already exists
-(delete an output to force regeneration).
+The analysis runs as an ordered sequence of R scripts in `analysis/`,
+numbered in the order the manuscript presents the results. Every script
+begins with `source(here::here("scripts", "00_setup.R"))`, which loads the
+always-on packages, the `paths` list (`00_paths.R`), the shared helpers and
+the offline setting (`00_helpers.R`), and, once it exists, the primary dataset
+`emf`.
 
-**Checkpoints that are checked rather than simply trusted.** For most steps
-"the output exists" is taken to mean "the step is done". Four are stricter,
-because a checkpoint built from a batched download or keyed to the EcM dataset
-can exist and still be wrong:
+Scripts communicate only through files. Each is checkpoint-guarded, so
+re-running skips any step whose output already exists. To recompute a step,
+force it (see "Running" below) rather than deleting files by hand.
 
-| Step | What is checked | What happens if the check fails |
+## Two kinds of script: getting the data, and analysing it
+
+- **`acquire/`** holds every line of code that queries an external service
+  (NCBI GenBank, GBIF, BIEN, NSR, GIFT, biendata.org, BioTIME, the federal
+  ecoregion server, GADM, Natural Earth). These files only define functions;
+  sourcing one runs nothing.
+- **`analysis/`** never contacts the internet itself. When a step needs raw
+  data, it calls the matching `acquire/` function at that point. This is
+  necessary because several queries need a list the analysis has just built
+  (for example, BIEN is asked about the host species that `06` selects).
+
+**Downloads are off by default** (`ECM_ALLOW_DOWNLOADS`, in `00_helpers.R`).
+With downloads off, an `acquire/` function only checks that its raw files are
+present and complete; if one is missing, the run stops with a message naming
+the file and where it comes from. Nothing is downloaded and nothing is written
+into `data_raw/`. The files in `data_raw/` (including `data_raw/snapshots/`)
+are the data of record.
+
+| File | Fetches | Called by |
 |---|---|---|
-| `03_genbank.R` | Sequence and metadata checkpoints must account for every UID in the frozen search list | Only the missing records are fetched and appended (Steps 2, 3 and 3b) |
-| `06_host_species.R` | Whether the NSR and BIEN checkpoints record which species were queried | Older files without that record are used, with a warning that their completeness cannot be verified |
-| `18_eltonian.R` (B2) | Whether the cached global SH subset still matches the EcM dataset's SH codes | Rebuilt from the GlobalFungi matrix — local and deterministic, so rebuilding is safe |
-| `18_eltonian.R` (B4) | Whether the cached global GenBank metadata covers every EcM genus | Only the uncovered genera are queried and appended; cached genera keep their original retrieval date |
+| `acquire/A01_spatial.R` | GADM boundaries, Canadian ecoregions, Natural Earth | `01` |
+| `acquire/A02_genbank_canada.R` | Canadian GenBank ITS records (search, sequences, metadata) | `03` |
+| `acquire/A03_fungalroot.R` | FungalRoot archive; GBIF name-backbone matches | `05` |
+| `acquire/A04_native_hosts.R` | BIEN plant list + NSR native status; BIEN and GIFT growth forms | `06` |
+| `acquire/A05_bien2_ranges.R` | BIEN2 modelled host ranges | `07` |
+| `acquire/A06_gbif_specimens.R` | GBIF specimen download | `10` |
+| `acquire/A07_biotime.R` | BioTIME data and metadata | `16` |
+| `acquire/A08_genome_its.R` | Same-strain GenBank ITS for MycoCosm genomes | `18` |
+| `acquire/A09_genbank_global.R` | Worldwide GenBank host metadata per EcM genus | `22` |
+| `acquire/A10_genbank_genus_queries.R` | GenBank ITS records of Table S4 candidate genera | `10` |
 
-So for these four, deleting an output is not the only way to force work: a
-checkpoint that is incomplete or out of date is repaired in place on the next
-run. A batch that fails every retry stops the script rather than being skipped,
-and no checkpoint is written until its check has passed. This behaviour was
-added in 2026-08 after a silent download fault cost 3,001 GenBank records — see
-`repro/silent_batch_loss_audit.md`.
+**Checks that are made rather than trusted.** For most steps "the file exists"
+means "the step is done". These are stricter, because a file built from a
+batched download, or keyed to the EcM dataset, can exist and still be wrong:
 
-To run the whole pipeline, use the master runner, which sources `01`–`20` in
-order and records per-script status and timing to `data_derived/run_log.csv`:
+| Where | What is checked | If the check fails |
+|---|---|---|
+| `acquire/A02` (called by `03`) | Sequence and metadata snapshots account for every UID in the frozen search list | Missing records are fetched and appended (downloads on) or the run stops (downloads off) |
+| `06_native_host_list.R` | Whether the NSR and BIEN snapshots record which species were queried | Older files without that record are used, with a warning |
+| `22_eltonian_global.R` (B2) | Whether the cached global SH subset still matches the EcM dataset's SH codes | Rebuilt from the GlobalFungi matrix (local, so rebuilding is safe) |
+| `22_eltonian_global.R` (B4) | Whether the global GenBank snapshot covers every EcM genus | Uncovered genera are queried and appended by `acquire/A09` (downloads on) or the run stops |
 
-```r
-source(here::here("scripts", "run_all.R"))
-```
+A batch that fails every retry stops the script rather than being skipped, and
+no snapshot is written until its check has passed (see
+`repro/silent_batch_loss_audit.md`).
 
-`run_all.R` has two settings (editable at the top of the file, or via
-environment variables): `SKIP_HEAVY` (`ECM_SKIP_HEAVY=true`) skips the two
-on-demand steps that scan the ~13 GB GlobalFungi matrix
-(`12_wallacean_density_map.R`, `13_wallacean_global_comparator.R`); and
-`STOP_ON_ERROR` (`ECM_STOP_ON_ERROR=false`) controls whether a failing script
-aborts the run or is logged so the run continues.
+## Running
 
-You can also run scripts individually in numeric order — each is
-checkpoint-guarded, so completed steps are skipped on re-run (with the four
-exceptions noted above, which verify their checkpoints and repair them if
-necessary).
+All commands are run from the project root.
 
-The manuscript and Supplemental Materials sources in `manuscript/` read from
-`data_derived/` to report in-text statistics and tables, so the pipeline must
-run before they can be rendered (see `manuscript/README.md`).
+| Command | What it does |
+|---|---|
+| `Rscript scripts/preflight_check.R` | Checks R and package versions, ITSx/hmmscan/vsearch/awk, every raw input, disk space; ends `READY` or `NOT READY` |
+| `Rscript scripts/run_all.R` | Runs every step in `analysis/` in order, downloads off; writes `data_derived/run_log.csv` |
+| `Rscript scripts/run_acquire.R` | The same run with downloads on (re-acquisition; results will differ from the published ones) |
+| `Rscript scripts/99_verify_reproducibility.R baseline` / `verify` | Fingerprints every output and compares a rerun with the baseline in `repro/` |
+| `Rscript scripts/render_all.R` | Renders the manuscript, SM1 and SM2 and checks them for missing values |
 
-After a run, `scripts/99_verify_reproducibility.R` fingerprints the outputs and
-compares a later rerun against that baseline; it is excluded from `run_all.R`
-and invoked directly.
+Settings for `run_all.R` (environment variables):
+
+- `ECM_SKIP_HEAVY=true` skips the two steps that scan the ~13 GB GlobalFungi
+  matrix (`14_wallacean_density_map.R`, `15_wallacean_global_comparator.R`).
+- `ECM_STOP_ON_ERROR=false` logs a failing step and carries on.
+- `ECM_FORCE="10,13"` recomputes the named steps (by number or file name).
+  Every analysis script lists the files it writes in `OUTPUTS` at its top;
+  for a forced step those files are deleted just before it runs. Later steps
+  reuse their existing outputs unless they are forced too. Forcing `03` or
+  `22` repeats their slowest work.
+
+## How the documents get their numbers
+
+The manuscript, SM1 and SM2 compute nothing. Each script that computes a
+number they print writes it to `data_derived/values/<topic>_values.csv`
+(columns `key`, `label`, `value`), and each table to `data_derived/tables/`
+(see `write_values()` and `write_table()` in `00_helpers.R`). The documents
+read them through `manuscript/_values.R`, by key; a missing file or key stops
+the render. Because these are ordinary output files,
+`99_verify_reproducibility.R` checks every printed number.
 
 ## External requirements
 
 | Requirement | Needed by | Notes |
 |---|---|---|
-| `ITSx` (≥ 1.1; developed under v1.1.3) | `03_genbank.R`, `15b_darwinian_sh_match.R` | Extracts the ITS1/ITS2 sub-regions; the script stops with an install hint if it is not on `PATH` |
-| `HMMER` (3.x) | `03_genbank.R`, `15b_darwinian_sh_match.R` | ITSx's backend — ITSx will not run without it |
-| `vsearch` (≥ 2.x) | `03_genbank.R`, `15b_darwinian_sh_match.R` | SH assignment of GenBank sequences and of MycoCosm genome ITS sequences |
-| `awk` | `00_setup.R` helper, `02_globalfungi.R`, `12_wallacean_density_map.R`, `13_wallacean_global_comparator.R` | column/row subsetting of the multi-gigabyte GlobalFungi matrices |
-| Internet + NCBI Entrez | `03_genbank.R`, `09_linnean.R` (only for Table S4 candidate genera not yet downloaded), `15b_darwinian_sh_match.R` (only when the MycoCosm list has genomes not yet in its lookup table), `18_eltonian.R` | GenBank fetches (an NCBI API key is recommended) |
-| Internet + GBIF credentials | `09_linnean.R` | only if the archived GBIF ZIP in `data_raw/gbif/` is absent (see root `README.md`) |
-| Internet (biendata.org) | `07_bien2_ranges.R` | BIEN2 range downloads |
-| Internet (BIEN) | `06_host_species.R` | native-flora query |
+| `ITSx` (≥ 1.1; developed under v1.1.3) | `03`, `10`, `18` | Extracts the ITS2 sub-region; stops with an install hint if not on `PATH` |
+| `HMMER` (3.x) | `03`, `10`, `18` | ITSx's backend |
+| `vsearch` (≥ 2.x) | `03`, `10`, `18` | SH assignment against the pinned UNITE build |
+| `awk` | `00_helpers.R`, `02`, `14`, `15` | Column/row subsetting of the multi-gigabyte GlobalFungi matrices |
+| Internet, `ENTREZ_KEY` | `acquire/A02`, `A08`, `A09`, `A10` | Only with downloads on |
+| Internet, GBIF credentials | `acquire/A03`, `A06` | Only with downloads on, and only if the archived zips are absent |
+| Internet (biendata.org; BIEN, NSR, GIFT) | `acquire/A04`, `A05` | Only with downloads on |
 
-## Script sequence
+## Script sequence (`analysis/`)
 
-Scripts 01–08 assemble the dataset and reference layers; 09–20 run the seven
-shortfall analyses (in manuscript order) and the sampling maps.
+| # | Script | Purpose | Manuscript items |
+|---|---|---|---|
+| 01 | `01_spatial_layers.R` | Canada boundary (simplified at 1 km), ecoregions, ecozone names, lakes | every map; the "inside Canada" test |
+| 02 | `02_globalfungi_canada.R` | Canadian GlobalFungi records; sample-type tallies | dataset; Methods |
+| 03 | `03_genbank_sh_assignment.R` | ITS2 extraction (ITSx) and UNITE SH assignment (vsearch, 98.5%) of the Canadian GenBank records | dataset |
+| 04 | `04_combine_ecm_dataset.R` | Combine sources; GenBank location rule; EcM genus and family rules | primary dataset; SM1 |
+| 05 | `05_fungalroot_hosts.R` | EcM-demonstrated plant species (species route) and EcM genera (genus route) | host list input |
+| 06 | `06_native_host_list.R` | Native Canadian EcM host list, with growth forms | Eltonian denominator |
+| 07 | `07_host_range_rasters.R` | BIEN2 host ranges rasterized: richness and per-species stack | Figure 4 inputs |
+| 10 | `10_linnean.R` | Taxonomic accounting, GBIF specimens, Table S4 by sequence match | Table S4, in-text Linnean |
+| 11 | `11_linnean_dark_diversity_map.R` | Dark (undescribed) EcM taxa map | Figure S1 |
+| 12 | `12_linnean_depth_discard.R` | Sequencing depth discarded by EcM-genus filtering | Figure S3 |
+| 13 | `13_wallacean.R` | Occurrence and occupancy; Tables 2 and 3 | Tables 2, 3; Figure 2 |
+| 14 | `14_wallacean_density_map.R` | Worldwide GlobalFungi EcM sampling density | Figure S2 |
+| 15 | `15_wallacean_global_comparator.R` | GlobalFungi-wide comparator metrics; Table 1 | Table 1 |
+| 16 | `16_prestonian.R` | Temporal coverage against BioTIME | in-text Prestonian |
+| 17 | `17_darwinian_name_match.R` | Genome availability (MycoCosm) by species name | in-text Darwinian |
+| 18 | `18_darwinian_sequence_match.R` | Genome availability per SH, by sequence | in-text Darwinian |
+| 19 | `19_raunkiaeran.R` | Trait coverage (FungalTraits) | Table 4 |
+| 20 | `20_hutchinsonian.R` | Climate-space and ecozone coverage | Figures 3, S4; Table S1 |
+| 21 | `21_eltonian_canada.R` | Host names and Canadian host–fungus interactions (root-derived evidence) | Tables S2, S3; in-text Eltonian |
+| 22 | `22_eltonian_global.R` | Global host associations; `eltonian_summary.csv` | in-text Eltonian |
+| 23 | `23_eltonian_host_maps.R` | Host-coverage rasters and bivariate map | Figure 4 |
+| 24 | `24_eltonian_geographic_possibility.R` | Sensitivity of the Eltonian matrix denominator to geographic possibility | in-text Eltonian; SM1 |
+| 25 | `25_sampling_maps.R` | Whole-Canada sampling maps | Figures 1, S5 |
 
-| # | Script | Purpose | Key inputs | Key outputs | Manuscript items |
-|---|---|---|---|---|---|
-| 01 | `01_spatial_data.R` | Download + process boundaries, ecoregions, lakes | GADM, Natural Earth, ecoregions (auto) | `data_derived/spatial/*` | basemaps for all maps |
-| 02 | `02_globalfungi.R` | Assemble Canadian GlobalFungi records | GlobalFungi metadata + SH matrix, UNITE FASTA | `globalfungi_canada_long.csv` (+ checkpoints, UNITE taxonomy) | dataset |
-| 03 | `03_genbank.R` | Fetch + SH-assign Canadian GenBank ITS records | NCBI GenBank, UNITE FASTA | `genbank_emf_canada_long.csv` (+ checkpoints) | dataset, Table 2 |
-| 04 | `04_combine_ecm_dataset.R` | Combine sources, validate coords, EcM-filter via FungalTraits | 02 + 03 outputs, FungalTraits | `emf_canada_em_only.csv`, `emf_canada_combined.csv` | primary dataset |
-| 05 | `05_prepare_fungalroot.R` | Classify EcM-demonstrated plant species | FungalRoot DwC-A | `clean_fungalroot_species.csv` | host list input |
-| 06 | `06_host_species.R` | Native Canadian EcM host species list | 05 output, BIEN native flora | `ecm_native_canada_host_species.csv` | Eltonian denominator |
-| 07 | `07_bien2_ranges.R` | Download BIEN2 modelled host ranges | 06 output, biendata.org | `data_raw/bien2_ranges/*` | host rasters input |
-| 08 | `08_host_rasters.R` | Rasterize host richness + data coverage | 06 + 07 outputs, `emf` | `bien_host_*` rasters | Figure 4, Eltonian |
-| 09 | `09_linnean.R` | Taxonomic accounting, dark fraction, GBIF specimens; Table S4: EcM genera with Canadian specimens but absent from our data, checked by sequence (their GenBank ITS sequences are assigned to UNITE SHs and compared with ours) | `emf`, FungalTraits, UNITE, GBIF, van Galen CSV, NCBI GenBank (new candidate genera only) | `linnean_*` outputs (incl. `linnean_table_s4.csv`, `linnean_table_s4_sequence_matches.csv`, `linnean_gbif_ecm_nosequence_confirmed_canada.csv`); `data_raw/genbank_genus_queries/` | Table 1, Table 2, Table S4, Figure S5, in-text Linnean |
-| 10 | `10_dark_diversity.R` | Dark ("undescribed") EcM taxa map | van Galen raster, Canada boundary | `Figure-S1_dark_diversity.png` (+ `..._grey.png`) | Figure S1 |
-| 11 | `11_wallacean.R` | Occurrence/occupancy + SDM sufficiency | `emf`, global GF SH matrix | `wallacean_*` | Table 3, Figure 2 |
-| 12 | `12_wallacean_density_map.R` | Global GF EcM sampling-density map | global GF matrix + metadata | `Figure-S2_gf_sampling_density_world.png` | Figure S2 |
-| 13 | `13_wallacean_global_comparator.R` | Global GF comparator metrics | global GF SH matrix | `gf_global_comparator_*.csv` | Table 1 (GlobalFungi-wide column) |
-| 14 | `14_prestonian.R` | Temporal coverage vs. BioTIME | BioTIME, `emf` | `prestonian_*` | in-text Prestonian |
-| 15 | `15_darwinian.R` | Genome availability vs. MycoCosm, matched by species name | MycoCosm list, `emf` | `darwinian_summary.csv`, `darwinian_mycocosm_matches.csv`, `darwinian_species_matches.csv`, `darwinian_genus_summary.csv` | in-text Darwinian |
-| 15b | `15b_darwinian_sh_match.R` | Genome availability per UNITE SH, matched by sequence: links each MycoCosm genome to a same-strain GenBank ITS sequence, then assigns it to an SH (ITSx + vsearch at 98.5%, as in 03). Covers un-named SHs, which name matching cannot | MycoCosm list, NCBI GenBank, UNITE FASTA, `emf`, `data_raw/mycocosm_its/` | `data_raw/mycocosm_its/*` (lookup + sequences), `darwinian_sh_summary.csv`, `darwinian_sh_coverage.csv`, `darwinian_genome_sh_assignments.csv`, `darwinian_genomes_not_assessed.csv` | reviewer response on un-named SHs (not yet cited in the manuscript) |
-| 16 | `16_raunkiaeran.R` | Trait coverage from FungalTraits | FungalTraits, `emf` | `raunkiaeran_*` | Table 4 |
-| 17 | `17_hutchinsonian.R` | Climate-space coverage, per-ecozone coverage, ecozone sampling map | `emf`, WorldClim, ecoregions (used to build ecozone polygons) | `hutchinsonian_*` (incl. `hutchinsonian_ecozone_sample_counts.csv`), `Figure-03_climate_gap.png` (+ `..._grey.png`), `Figure-S4_ecozone_sampling_map.png` (+ `..._grey.png`) | Figure 3, Figure S4, Table S1 |
-| 18 | `18_eltonian.R` | Host–fungus interaction coverage (Canada + global; root-derived evidence only), host habitat coverage, host bivariate map | `emf`, host list, host rasters (08), global GF/GenBank | `eltonian_*` (incl. `eltonian_host_raster_summary.csv`, `eltonian_pair_confidence.csv`, `eltonian_sensitivity_confidence.csv`, `eltonian_sample_type_tally_canada_all.csv`), `bien_host_data_richness_0.5deg.tif`, `bien_host_data_proportion_0.5deg.tif`, `Figure-04_host_bivariate_map.png` (+ `..._grey.png`) | Figure 4, Tables S2 and S3, in-text Eltonian |
-| 19 | `19_sampling_maps.R` | Whole-Canada sampling maps | `emf`, GBIF specimens (09) | `Figure-01_sampling_map.png` (+ `..._grey.png`), `Figure-S5_gbif_specimens.png` (+ `..._grey.png`), `linnean_gbif_plotted_counts.csv` | Figure 1, Figure S5 |
-| 20 | `20_depth_discard.R` | % sequencing depth discarded by EcM-genus filtering | GF metadata (02), `emf` | `Figure-S3_depth_discard.png` | Figure S3 |
-| 21 | `21_geographic_possibility.R` | Sensitivity check on the Eltonian matrix denominator: how much of the host × fungus grid is geographically possible, at six spatial grains | `emf`, host list, BIEN ranges (07/08), ecoregions (01), Eltonian outputs (18) | `geo_possibility/output1`–`output5*`, `run_log.txt` | in-text Eltonian sensitivity sentence, SM1 |
+The numbers jump from 07 to 10 so that the shortfall analyses start at 10.
+Each script's header lists its inputs, outputs and when to re-run it.
 
 ## Cross-step dependencies to note
 
-- `07_bien2_ranges.R` needs the host list from `06_host_species.R`; the strict
-  order across the block is `05 → 06 → 07 → 08`.
-- `12`/`13` (global GlobalFungi comparators) require a full scan of the ~13 GB
-  SH matrix and are the most compute-intensive steps; run them deliberately.
-- `19_sampling_maps.R` reads the GBIF specimen tables written by `09_linnean.R`.
-  Delete the Figure S5 files and `linnean_gbif_plotted_counts.csv` to force
-  Figure S5 to rebuild after `09` changes.
-- `run_all.R` picks up lettered follow-on scripts automatically:
-  `15b_darwinian_sh_match.R` runs straight after `15_darwinian.R`.
-- `15b_darwinian_sh_match.R` does not read any output of `15_darwinian.R`,
-  but both start from the same MycoCosm list. After refreshing
-  `data_raw/mycocosm/mycocosm_organism_list.csv`, re-run both. `15b` then
-  searches GenBank only for the newly added genomes, and lists any it cannot
-  link to an SH, with the reason, in
-  `data_derived/darwinian/darwinian_genomes_not_assessed.csv`. These are
-  reported as not assessed; nothing is resolved by hand.
-- `21_geographic_possibility.R` reads `eltonian_summary.csv` and
-  `eltonian_species_occurrence_counts.csv` and **stops** unless its own
-  recomputed denominator reproduces them exactly, so it must run after
-  `18_eltonian.R` and be re-run whenever `18_eltonian.R` changes.
+- `05 → 06 → 07`: the host list must exist before its BIEN2 ranges are
+  checked and rasterized.
+- `13` writes Table 2 from `10`'s summary; `15` writes Table 1 using `13`'s
+  location counts.
+- `21` saves the objects `22` and `23` need in
+  `data_derived/checkpoints/eltonian_canada_objects.rds`; re-run `22` and
+  `23` whenever `21` changes.
+- `24` stops unless its recomputed denominator reproduces `22`'s
+  `eltonian_summary.csv` exactly, so it runs after `22`.
+- `25` reads the GBIF tables and Table S4 written by `10`, which is why the
+  Figure 1 script runs last rather than first.
+- `14` and `15` scan the ~13 GB matrix; run them deliberately.
 
 ## Conventions
 
-- **Paths**: always via `here::here()` / the `paths` list in `00_setup.R` — no
-  absolute or relative paths in analysis code.
+- **Paths**: always via the `paths` list in `00_paths.R` — no absolute or
+  relative paths in analysis code.
 - **Figure 5 grey-background variants**: Figure 5 (`Figure-05_shortfalls_summary.png`)
-  is a hand-assembled schematic composite manually built from panels taken
-  from Figures 1, 3, 4, S1, and S4, placed on a light-grey (`fig5_grey_bg`,
-  `#F2F2F2` in `00_setup.R`) backdrop. Scripts `10`, `17`, `18`, and `19`
-  therefore each save two versions of their figure(s): the normal
-  white-background copy (`paths$fig_*`, used in the manuscript/SI) and an
-  additional grey copy (`paths$fig_*_grey`, filename suffixed `_grey`) used
-  only when manually assembling Figure 5. Both are written to `figures/`.
+  is a hand-assembled schematic composite built from panels of Figures 1, 3,
+  4, S1 and S4 on a light-grey (`fig5_grey_bg`, `#F2F2F2`) backdrop. Scripts
+  `11`, `20`, `23` and `25` therefore each save a second, `_grey` copy of
+  their figure(s), used only when assembling Figure 5. Both go to `figures/`.
 - **Namespacing**: package functions are called explicitly (`dplyr::filter()`,
   `sf::st_read()`, …); only `here`, `dplyr`, `tidyr`, `readr`, `ggplot2` are
   attached in `00_setup.R`.

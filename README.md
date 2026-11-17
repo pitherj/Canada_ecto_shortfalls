@@ -24,67 +24,96 @@ Galen et al. (2025) dark-taxa dataset.
 
 **NOTE**: This repo holds code, manuscript sources and figures. It does not
 hold the raw inputs (~16 GB) or the derived data (~1.4 GB); those live in the
-Borealis archive (see Archiving below). The pipeline regenerates every derived
-file from the raw inputs.
+Borealis archive (see Archiving below).
 
-```r
-# 1. From the project root (where ECM_manuscript.Rproj lives):
-#    place the raw inputs in data_raw/ (see data_raw/DATA-DICTIONARY.md).
+There are three ways to use this project. All commands are run in a terminal,
+from the project root (the folder containing `ECM_manuscript.Rproj`). Before
+any of them, install the R packages once: in R, run `renv::restore()`.
 
-# 2. Run the full pipeline in order (each script is checkpoint-guarded):
-source(here::here("scripts", "run_all.R"))
-#    (set ECM_SKIP_HEAVY=true to skip the two ~13 GB global-matrix steps)
-```
+### Route 1 — Render the documents from the archived outputs (minutes)
 
-This regenerates every file in `data_derived/` and `figures/` from the raw
-inputs. The manuscript (`manuscript/manuscript.qmd`) and Supplemental
-Materials documents (`manuscript/supplemental_SM1.qmd`,
-`manuscript/supplemental_SM2.qmd`)
-read from these `data_derived/` outputs to report in-text statistics and
-supplemental tables/figures. Rendering them therefore requires either running
-the pipeline first or obtaining `data_derived/` from the Borealis archive.
+Prerequisites: `data_derived/` (from the archive) and `figures/`; Quarto, and
+a LaTeX installation for the PDF (`quarto install tinytex`).
 
-See `scripts/README.md` for the per-script inputs, outputs, and the manuscript
-items each script supports.
+1. `Rscript scripts/render_all.R` — renders the manuscript, SM1 and SM2 into
+   `manuscript/_output/<document>/`. The documents compute nothing: every
+   number is read from `data_derived/values/` and `data_derived/tables/`.
+   Success: the last line reads "no missing values found"; a missing number
+   stops the render with a message naming it.
+
+### Route 2 — Re-run the analysis from the archived raw data (hours)
+
+Prerequisites: `data_raw/` from the archive (including `data_raw/snapshots/`),
+and the external programs listed under Prerequisites. Downloads stay off, so
+nothing is fetched from the internet and nothing is written into `data_raw/`.
+This route is expected to reproduce the published results exactly.
+
+1. `Rscript scripts/preflight_check.R` — checks R and package versions, the
+   external programs, every raw input and free disk space. Success: it ends
+   with `READY`.
+2. `Rscript scripts/run_all.R` — runs every analysis step in order (about
+   3.6 hours, most of it in `03_genbank_sh_assignment.R`). Success: every row
+   of `data_derived/run_log.csv` has status `ok`.
+3. `Rscript scripts/99_verify_reproducibility.R verify` — compares the new
+   outputs with the reference baseline in `repro/`. Success: `PASS`.
+4. Then Route 1 to render the documents.
+
+### Route 3 — Re-acquire the data from the live services (not expected to match)
+
+Prerequisites: internet access, API keys in `~/.Renviron` (see API keys
+below), and a writable `data_raw/`. The live services (GenBank, BIEN, NSR,
+GIFT, GBIF) change over time and have no versioned releases, so the results
+will differ from the published ones. Use this only to build a new dataset.
+
+1. Delete (or move away) the raw files you want fetched again.
+2. `Rscript scripts/run_acquire.R` — the same run as Route 2, with downloads
+   switched on: each missing raw file is fetched by the code in
+   `scripts/acquire/` at the point the analysis needs it. Success: as Route 2,
+   step 2.
+
+To recompute particular steps after a code change, name them in `ECM_FORCE`
+(for example `ECM_FORCE="10,13" Rscript scripts/run_all.R`); see
+`scripts/README.md`.
 
 ### Pipeline workflow
 
+All code that talks to the internet is in `scripts/acquire/`; each analysis
+script calls the acquisition function it needs (some queries need a list the
+analysis has just built). Scripts communicate only through files.
+
+#### Phase 1 — Build the dataset and reference layers
+
 ```mermaid
 flowchart TD
-    R1["GlobalFungi v5\nmetadata + SH matrix"] --> S02["02_globalfungi.R"]
-    R2["GenBank (NCBI)\nITS sequences"] --> S03["03_genbank.R"]
+    R1["GlobalFungi v5\nmetadata + SH matrix"] --> S02["02_globalfungi_canada.R"]
+    R2["GenBank snapshot\n(acquire/A02)"] --> S03["03_genbank_sh_assignment.R\nITSx + vsearch"]
     R3["UNITE FASTA\nSH reference"] --> S02
     R3 --> S03
-    S02 --> GF["globalfungi_canada_long.csv"]
-    S03 --> GB["genbank_emf_canada_long.csv"]
-    GF --> S04["04_combine_ecm_dataset.R\ncombine + EcM filter"]
-    GB --> S04
+    S01["01_spatial_layers.R\n(acquire/A01)"] --> S04
+    S02 --> S04["04_combine_ecm_dataset.R\ncombine + EcM filter"]
+    S03 --> S04
     R4["FungalTraits"] --> S04
     S04 --> EMF["emf_canada_em_only.csv\nprimary dataset"]
-
-    R5["FungalRoot"] --> S05["05_prepare_fungalroot.R"] --> S06["06_host_species.R"]
-    R6["BIEN native flora"] --> S06
+    R5["FungalRoot\n(acquire/A03)"] --> S05["05_fungalroot_hosts.R"] --> S06["06_native_host_list.R\n(acquire/A04: BIEN, NSR, GIFT)"]
     S06 --> HOST["ecm_native_canada_host_species.csv"]
-    HOST --> S07["07_bien2_ranges.R"] --> S08["08_host_rasters.R"]
+    HOST --> S07["07_host_range_rasters.R\n(acquire/A05: BIEN2 ranges)"]
+```
 
-    EMF --> S09["09_linnean.R"] --> T12["Tables 1, 2, S3"]
-    RVG["van Galen dark-taxa raster"] --> S10["10_dark_diversity.R"] --> FS1["Figure S1"]
-    EMF --> S11["11_wallacean.R"] --> F2["Table 3, Figure 2"]
-    S11 --> S12["12_wallacean_density_map.R"] --> FS2["Figure S2"]
-    EMF --> S20["20_depth_discard.R"] --> FS3["Figure S3"]
-    EMF --> S14["14_prestonian.R"]
-    EMF --> S15["15_darwinian.R"]
-    EMF --> S15b["15b_darwinian_sh_match.R\nSH-level genome coverage"]
-    R2 --> S15b
-    R3 --> S15b
-    EMF --> S16["16_raunkiaeran.R"] --> T4["Table 4"]
-    EMF --> S17["17_hutchinsonian.R"] --> F3["Figure 3, S4, Table S1"]
-    EMF --> S18["18_eltonian.R"] --> TS2["Figure 4, Table S2"]
-    S08 --> S18
-    HOST --> S18
-    EMF --> S19["19_sampling_maps.R"] --> F1["Figure 1, S5"]
-    S09 --> TS4["Table S4"]
-    S09 --> S19
+#### Phase 2 — The seven shortfalls, in manuscript order
+
+```mermaid
+flowchart LR
+    EMF["emf_canada_em_only.csv"] --> L["10 Linnean (acquire/A06, A10)\n11 dark diversity map\n12 depth discard"]
+    EMF --> W["13 Wallacean\n14 global density map\n15 global comparator"]
+    EMF --> P["16 Prestonian (acquire/A07)"]
+    EMF --> D["17 Darwinian, by name\n18 Darwinian, by sequence (acquire/A08)"]
+    EMF --> R["19 Raunkiaeran"]
+    EMF --> H["20 Hutchinsonian"]
+    EMF --> E["21 Eltonian, Canada\n22 Eltonian, global (acquire/A09)\n23 host maps\n24 geographic possibility"]
+    HOST["host list (06)\nhost rasters (07)"] --> E
+    L --> M["25 sampling maps\nFigures 1, S5"]
+    L & W & P & D & R & H & E & M --> V["data_derived/values/\ndata_derived/tables/"]
+    V --> DOCS["manuscript, SM1, SM2\n(render_all.R)"]
 ```
 
 ## Prerequisites
@@ -94,13 +123,13 @@ flowchart TD
 - **R** (developed under v4.5.2).
 - **[Quarto](https://quarto.org)** — only needed to render the manuscript or
   Supplemental Materials documents; not required to run the `scripts/` pipeline.
-- **`ITSx`** (≥ 1.1; developed under v1.1.3) — required by `03_genbank.R` and `15b_darwinian_sh_match.R` to detect and extract the
+- **`ITSx`** (≥ 1.1; developed under v1.1.3) — required by `03_genbank_sh_assignment.R`, `10_linnean.R` and `18_darwinian_sequence_match.R` to detect and extract the
   ITS1/ITS2 sub-regions from GenBank sequences. Download from
   <https://microbiology.se/software/itsx/> and put the `ITSx` script *and its
   bundled HMM-profile directory* on `PATH`.
 - **`HMMER`** (3.x) — ITSx's backend; ITSx will not run without it.
   `brew install hmmer` (macOS) / `sudo apt install hmmer` (Ubuntu).
-- **`vsearch`** (≥ 2.x) — required by `03_genbank.R` and `15b_darwinian_sh_match.R` for SH assignment.
+- **`vsearch`** (≥ 2.x) — required by `03_genbank_sh_assignment.R`, `10_linnean.R` and `18_darwinian_sequence_match.R` for SH assignment.
   `brew install vsearch` (macOS) / `sudo apt install vsearch` (Ubuntu).
 - **`awk`** — used by a shared helper in `00_setup.R` and by
   `02_globalfungi.R`, `12_wallacean_density_map.R` and
@@ -152,11 +181,11 @@ Some acquisition steps call external services. Store keys in `~/.Renviron`
 
 | Key | Service | How to obtain | Needed for |
 |---|---|---|---|
-| `ENTREZ_KEY` | NCBI / Entrez | register at ncbi.nlm.nih.gov | `03_genbank.R`, `15b_darwinian_sh_match.R`, `18_eltonian.R` (recommended; raises the rate limit) |
-| `GBIF_USER`, `GBIF_PWD`, `GBIF_EMAIL` | GBIF downloads | register at gbif.org | `09_linnean.R` — **only** if the provided GBIF specimen ZIP in `data_raw/gbif/` is absent |
+| `ENTREZ_KEY` | NCBI / Entrez | register at ncbi.nlm.nih.gov | Route 3 only: `acquire/A02`, `A08`, `A09`, `A10` (recommended; raises the rate limit) |
+| `GBIF_USER`, `GBIF_PWD`, `GBIF_EMAIL` | GBIF downloads | register at gbif.org | Route 3 only: `acquire/A03`, `A06` — **only** if the archived GBIF ZIPs in `data_raw/` are absent |
 
-`07_bien2_ranges.R` (biendata.org) and `06_host_species.R` (BIEN) require
-internet access but no key.
+`acquire/A05_bien2_ranges.R` (biendata.org) and `acquire/A04_native_hosts.R` (BIEN,
+NSR, GIFT) require internet access but no key (Route 3 only).
 
 ## Project structure
 
@@ -164,16 +193,27 @@ internet access but no key.
 ECM_manuscript/
 ├── README.md                     # this file
 ├── ECM_manuscript.Rproj          # RStudio project root (anchors here::here())
-├── renv.lock                     # renv: pinned package versions (created by renv::init)
+├── renv.lock                     # renv: pinned package versions
 ├── renv/                         # renv: private project library + settings
 ├── scripts/
-│   ├── 00_setup.R                # shared paths, helpers, constants (sourced everywhere)
-│   ├── 01_…_20_….R               # ordered pipeline (see scripts/README.md)
-│   ├── run_all.R                 # master runner (sources 01–20 in order)
-│   └── README.md                 # per-script inputs/outputs
+│   ├── 00_setup.R                # sourced by every script: packages, then 00_paths.R and 00_helpers.R
+│   ├── 00_paths.R                # every file location, in one list (`paths`)
+│   ├── 00_helpers.R              # shared rules and helpers; the offline setting; write_values()
+│   ├── acquire/                  # ALL code that queries an external service (A01–A10);
+│   │                             #   functions only, called by the analysis scripts
+│   ├── analysis/                 # the pipeline, numbered in manuscript order (01–25)
+│   ├── run_all.R                 # runs analysis/ in order, downloads OFF (Route 2)
+│   ├── run_acquire.R             # the same run with downloads ON (Route 3)
+│   ├── preflight_check.R         # checks everything is in place before a run
+│   ├── render_all.R              # renders the manuscript, SM1 and SM2
+│   ├── 99_verify_reproducibility.R  # fingerprints outputs; compares with repro/ baseline
+│   ├── diagnostics/              # stand-alone checks, not part of the run
+│   └── README.md                 # per-script inputs, outputs, manuscript items
 ├── data_raw/                     # READ-ONLY external inputs — NOT in this repo
 │   └── DATA-DICTIONARY.md        #   (the dictionary IS tracked: how to obtain each input)
 ├── data_derived/                 # pipeline outputs — NOT in this repo
+│   ├── values/                   #   every number the documents print (key, label, value)
+│   ├── tables/                   #   every table the documents print
 │   └── DATA-DICTIONARY.md        #   (the dictionary IS tracked)
 ├── figures/                      # tracked, except the high-resolution .tif versions
 ├── repro/                        # reproducibility baseline (99_verify_reproducibility.R)
@@ -182,6 +222,7 @@ ECM_manuscript/
     ├── manuscript.qmd
     ├── supplemental_SM1.qmd
     ├── supplemental_SM2.qmd
+    ├── _values.R                 # what the documents use to read values and tables
     ├── references.bib            # shared bibliography
     └── facets.csl                # FACETS citation style
 ```
@@ -194,26 +235,27 @@ stored here.
 
 ## Key outputs
 
-| Manuscript item | File | Produced by |
+| Manuscript item | File | Produced by (`scripts/analysis/`) |
 |---|---|---|
-| Figure 1 | `figures/Figure-01_sampling_map.png` (+ grey variant, see below) | `19_sampling_maps.R` |
-| Figure 2 | `figures/Figure-02_wallacean_occupancy.png` | `11_wallacean.R` |
-| Figure 3 | `figures/Figure-03_climate_gap.png` (+ grey variant, see below) | `17_hutchinsonian.R` |
-| Figure 4 | `figures/Figure-04_host_bivariate_map.png` (+ grey variant, see below) | `18_eltonian.R` |
+| Figure 1 | `figures/Figure-01_sampling_map.png` (+ grey variant, see below) | `25_sampling_maps.R` |
+| Figure 2 | `figures/Figure-02_wallacean_occupancy.png` | `13_wallacean.R` |
+| Figure 3 | `figures/Figure-03_climate_gap.png` (+ grey variant, see below) | `20_hutchinsonian.R` |
+| Figure 4 | `figures/Figure-04_host_bivariate_map.png` (+ grey variant, see below) | `23_eltonian_host_maps.R` |
 | Figure 5 | `figures/Figure-05_shortfalls_summary.png` — hand-assembled schematic, not scripted (see below) | manual |
-| Figure S1 | `figures/Figure-S1_dark_diversity.png` (+ grey variant, see below) | `10_dark_diversity.R` |
-| Figure S2 | `figures/Figure-S2_gf_sampling_density_world.png` | `12_wallacean_density_map.R` |
-| Figure S3 | `figures/Figure-S3_depth_discard.png` | `20_depth_discard.R` |
-| Figure S4 | `figures/Figure-S4_ecozone_sampling_map.png` (+ grey variant, see below) | `17_hutchinsonian.R` |
-| Figure S5 | `figures/Figure-S5_gbif_specimens.png` (+ grey variant, see below) | `19_sampling_maps.R` |
-| Tables 1–4 | `data_derived/` CSVs, rendered into tables by `manuscript/manuscript.qmd` | 09, 11, 16, 18 |
-| Tables S1–S4 | `data_derived/` CSVs, rendered into tables by `manuscript/supplemental_SM1.qmd` | 09, 17, 18 |
+| Figure S1 | `figures/Figure-S1_dark_diversity.png` (+ grey variant, see below) | `11_linnean_dark_diversity_map.R` |
+| Figure S2 | `figures/Figure-S2_gf_sampling_density_world.png` | `14_wallacean_density_map.R` |
+| Figure S3 | `figures/Figure-S3_depth_discard.png` | `12_linnean_depth_discard.R` |
+| Figure S4 | `figures/Figure-S4_ecozone_sampling_map.png` (+ grey variant, see below) | `20_hutchinsonian.R` |
+| Figure S5 | `figures/Figure-S5_gbif_specimens.png` (+ grey variant, see below) | `25_sampling_maps.R` |
+| Tables 1–4 | `data_derived/tables/table_1.csv` … `table_4.csv` | 15, 13, 13, 19 |
+| Tables S1–S4 | `data_derived/tables/table_s1.csv` … `table_s4.csv` | 20, 21, 21, 10 |
+| Every number in the text | `data_derived/values/<topic>_values.csv` | the script that computes it |
 
 Figure 5 is a manually assembled schematic composite built from panels taken
-from Figures 1, 3, 4, S1, and S4. To support that, scripts `10`, `17`,
-`18`, and `19` each save a second, `_grey`-suffixed copy of their figure(s) on
+from Figures 1, 3, 4, S1, and S4. To support that, scripts `11`, `20`,
+`23`, and `25` each save a second, `_grey`-suffixed copy of their figure(s) on
 a `#F2F2F2` background (e.g. `Figure-03_climate_gap_grey.png`), alongside the
-normal white-background copy used in the manuscript/SI. `19_sampling_maps.R`
+normal white-background copy used in the manuscript/SI. `25_sampling_maps.R`
 also saves a grey variant of Figure S5, but it is not used in Figure 5. Both
 land in `figures/`; only the white versions are referenced by the manuscript and the
 Supplemental Materials documents.
@@ -265,7 +307,7 @@ does not make them retrievable:
 - **The GBIF occurrence download.** GBIF deletes download files six months
   after creation; the DOI then resolves to a record of the query, not the
   data. Re-running the query later returns a different result set.
-- **Live-query snapshots** (`data_derived/checkpoints/`) from BIEN, NSR, GIFT,
+- **Live-query snapshots** (`data_raw/snapshots/`) from BIEN, NSR, GIFT,
   MycoCosm and GenBank. These query moving targets with no versioning, so the
   exact result cannot be re-obtained.
 
