@@ -46,7 +46,7 @@ library(data.table)
 
 # ---- Output paths ------------------------------------------------------------
 
-out_sample_ids <- here::here("data_derived", "checkpoints", "gf_global_ecm_sample_ids.csv")
+out_sample_ids <- paths$gf_global_ecm_sample_ids
 out_fig_world  <- paths$fig_density_world
 
 # ---- Projection strings ------------------------------------------------------

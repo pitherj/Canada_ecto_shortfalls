@@ -48,7 +48,7 @@
 source(here::here("scripts", "00_setup.R"))
 library(rgbif)
 
-gbif_ckpt <- file.path(paths$temp_dir, "gbif_ecm_canada_raw.csv")
+gbif_ckpt <- file.path(paths$checkpoints, "gbif_ecm_canada_raw.csv")
 
 # ---- Step 1: Taxonomic richness counts ---------------------------------------
 
@@ -234,13 +234,13 @@ if (file.exists(gbif_ckpt)) {
     )
   )
 
-} else if (length(list.files(here::here("data_raw", "gbif"), pattern = "\\.zip$")) > 0) {
+} else if (length(list.files(paths$gbif_dir, pattern = "\\.zip$")) > 0) {
 
   # A GBIF download ZIP is already provided in data_raw/gbif/. Import it directly
   # instead of submitting a fresh (slow, credential-gated) download.
   # occ_download_import(key, path) reads a local "<key>.zip" from `path`, where
   # the key is the file name without its extension.
-  gbif_zip_dir  <- here::here("data_raw", "gbif")
+  gbif_zip_dir  <- paths$gbif_dir
   gbif_zip_file <- list.files(gbif_zip_dir, pattern = "\\.zip$", full.names = TRUE)[1]
   gbif_key      <- sub("\\.zip$", "", basename(gbif_zip_file))
   gbif_raw <- rgbif::occ_download_import(key = gbif_key, path = gbif_zip_dir) |>
@@ -250,7 +250,7 @@ if (file.exists(gbif_ckpt)) {
 } else {
 
   stop_if_offline("GBIF occurrence download of Canadian fungal specimens",
-                  here::here("data_raw", "gbif", "<GBIF key>.zip"),
+                  file.path(paths$gbif_dir, "<GBIF key>.zip"),
                   "GBIF (doi:10.15468/dl.92rns5)")
   gbif_user  <- Sys.getenv("GBIF_USER")
   gbif_pwd   <- Sys.getenv("GBIF_PWD")
@@ -287,7 +287,7 @@ if (file.exists(gbif_ckpt)) {
     if (!is.null(gbif_dl)) {
       rgbif::occ_download_wait(gbif_dl)
 
-      gbif_zip_dir <- here::here("data_raw", "gbif")
+      gbif_zip_dir <- paths$gbif_dir
       dir.create(gbif_zip_dir, showWarnings = FALSE, recursive = TRUE)
       gbif_zip <- rgbif::occ_download_get(gbif_dl,
                                            path      = gbif_zip_dir,
@@ -487,7 +487,7 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
 
   sh_result <- if (nrow(cand_recs) > 0L)
     assign_its2_to_sh(dplyr::select(cand_recs, key, seq),
-                      file.path(paths$temp_dir, "table_s4")) else
+                      file.path(paths$checkpoints, "table_s4")) else
     tibble::tibble(key = character(0), outcome = character(0),
                    sh_codes = character(0), best_identity = numeric(0))
 

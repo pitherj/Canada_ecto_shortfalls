@@ -48,7 +48,8 @@ scripts <- sort(list.files(script_dir, pattern = "^[0-9]{2}[a-z]?_.*\\.R$"),
 # itself, so exclude it from the run list (it would otherwise appear as a
 # no-op "[1/N]" step). 99_verify_reproducibility.R is a stand-alone verification
 # tool, run manually before and after a pipeline run, not a pipeline step.
-scripts <- setdiff(scripts, c("00_setup.R", "99_verify_reproducibility.R"))
+scripts <- setdiff(scripts, c("00_setup.R", "00_paths.R", "00_helpers.R",
+                                "99_verify_reproducibility.R"))
 
 if (SKIP_HEAVY) scripts <- setdiff(scripts, HEAVY_SCRIPTS)
 

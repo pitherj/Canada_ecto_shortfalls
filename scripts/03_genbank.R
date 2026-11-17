@@ -153,13 +153,13 @@ GB_MAX_MISSING_FRAC   <- 0.001
 gb_ids_path      <- paths$snap_gb_ids       # raw snapshot (data_raw/snapshots)
 gb_fasta_path    <- paths$snap_gb_fasta     # raw snapshot
 gb_meta_path     <- paths$snap_gb_meta      # raw snapshot
-gb_itsx_prefix   <- file.path(paths$temp_dir, "genbank_itsx")
+gb_itsx_prefix   <- file.path(paths$checkpoints, "genbank_itsx")
 gb_itsx_its1     <- paste0(gb_itsx_prefix, ".ITS1.fasta")
 gb_itsx_its2     <- paste0(gb_itsx_prefix, ".ITS2.fasta")
-gb_vsearch_query <- file.path(paths$temp_dir, "genbank_vsearch_query.fasta")
-gb_vsearch_path  <- file.path(paths$temp_dir, "genbank_vsearch_hits.txt")
-gb_ambiguous_path <- file.path(paths$temp_dir, "genbank_ambiguous_species_excluded.csv")
-gb_its1_diag_path <- file.path(paths$temp_dir, "genbank_its1_resolution_crosstab.csv")
+gb_vsearch_query <- file.path(paths$checkpoints, "genbank_vsearch_query.fasta")
+gb_vsearch_path  <- file.path(paths$checkpoints, "genbank_vsearch_hits.txt")
+gb_ambiguous_path <- file.path(paths$checkpoints, "genbank_ambiguous_species_excluded.csv")
+gb_its1_diag_path <- file.path(paths$checkpoints, "genbank_its1_resolution_crosstab.csv")
 gb_fetch_log     <- paths$snap_gb_fetch_log # raw snapshot
 gb_nosequence_path <- paths$snap_gb_nosequence # raw snapshot
 
@@ -831,7 +831,7 @@ if (!file.exists(gb_itsx_its2) || !file.exists(gb_itsx_its1)) {
   # (see the constant's comment above for why this is necessary and harmless).
   raw_seqs <- read_fasta_tbl(gb_fasta_path)
   itsx_input <- raw_seqs |> dplyr::filter(nchar(seq) <= ITSX_MAX_INPUT_LENGTH)
-  itsx_input_path <- file.path(paths$temp_dir, "genbank_itsx_input.fasta")
+  itsx_input_path <- file.path(paths$checkpoints, "genbank_itsx_input.fasta")
   readr::write_lines(paste0(">", itsx_input$header, "\n", itsx_input$seq), itsx_input_path)
 
   # -t F           : restrict HMM profile search to the Fungi profile set.

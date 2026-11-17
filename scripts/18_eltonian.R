@@ -1054,14 +1054,12 @@ ggplot2::ggsave(paths$fig_host_bivariate_grey, build_bivariate_figure(fig5_grey_
 # PART B: Global scope
 # =============================================================================
 # Paths to full GlobalFungi data (not just Canadian subset)
-gf_meta_path <- file.path(here::here("data_raw"), "GlobalFungi",
-                            "GlobalFungi_5_sample_metadata.txt")
-gf_sh_path   <- file.path(here::here("data_raw"), "GlobalFungi",
-                            "GlobalFungi_5_SH_abundance_ITS1_ITS2.txt")
+gf_meta_path <- paths$gf_metadata
+gf_sh_path   <- paths$gf_sh_abundance
 
 # Checkpoints for slow operations
-global_meta_ckpt <- file.path(paths$temp_dir, "gf_global_root_metadata.csv")
-global_sh_ckpt   <- file.path(paths$temp_dir, "gf_global_ecm_sh_subset.rds")
+global_meta_ckpt <- paths$gf_global_root_meta
+global_sh_ckpt   <- paths$gf_global_sh_subset
 global_gb_ckpt   <- paths$snap_gb_global_meta  # raw snapshot (data_raw/snapshots)
 
 # ---- B1. GlobalFungi: global root-sample metadata ---------------------------

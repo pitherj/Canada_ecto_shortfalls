@@ -387,7 +387,7 @@ matched <- lookup_now |>
 
 per_genome <- if (nrow(matched) > 0L)
   assign_its2_to_sh(dplyr::select(matched, key, seq),
-                    file.path(paths$temp_dir, "darwinian"),
+                    file.path(paths$checkpoints, "darwinian"),
                     identity = SH_IDENTITY, min_len = ITS2_MIN_LENGTH) else
   tibble::tibble(key = character(0), outcome = character(0), sh_codes = character(0),
                  unite_names = character(0), best_identity = numeric(0))

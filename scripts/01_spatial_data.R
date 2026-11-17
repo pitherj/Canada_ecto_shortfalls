@@ -60,7 +60,7 @@ dir.create(admin_dir, showWarnings = FALSE, recursive = TRUE)
 if (!file.exists(paths$canada_bound_raw)) {
   stop_if_offline("GADM level-1 boundaries for Canada", paths$canada_bound_raw,
                   "GADM, via geodata::gadm()")
-  temp <- file.path(paths$temp_dir, "gadm_download")
+  temp <- file.path(paths$checkpoints, "gadm_download")
   dir.create(temp, showWarnings = FALSE, recursive = TRUE)
   terra::writeVector(geodata::gadm("CAN", 1, path = temp), paths$canada_bound_raw, overwrite = TRUE)
 }
@@ -72,7 +72,7 @@ dir.create(ecor_dir, showWarnings = FALSE, recursive = TRUE)
 if (!(length(list.files(ecor_dir, pattern = "\\.shp$", recursive = TRUE)) > 0)) {
   stop_if_offline("Canadian ecoregion shapefile and ecozone names", ecor_dir,
                   "https://sis.agr.gc.ca/cansis/nsdb/ecostrat/")
-  zip_path <- file.path(paths$temp_dir, "ecoregions.zip")
+  zip_path <- file.path(paths$checkpoints, "ecoregions.zip")
   download.file("https://sis.agr.gc.ca/cansis/nsdb/ecostrat/region/ecoregion_shp.zip",
                 destfile = zip_path, mode = "wb")
   unzip(zip_path, exdir = ecor_dir, overwrite = TRUE)

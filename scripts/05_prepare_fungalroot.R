@@ -131,24 +131,19 @@
 #   genus-level synonymy is not resolved by this script.
 # =============================================================================
 
-library(here)
-library(dplyr)
-library(tidyr)
-library(readr)
+source(here::here("scripts", "00_setup.R"))
 library(rgbif)
 library(readxl)
 
 # ---- Paths -------------------------------------------------------------------
 
-source(here::here("scripts", "00_setup.R"))
-fr_dir   <- here("data_raw", "fungalroot")
-out_dir  <- here("data_derived")
-temp_dir <- paths$temp_dir  # alias for data_derived/checkpoints (see 00_setup.R)
+fr_dir   <- paths$fungalroot_dir
+temp_dir <- paths$checkpoints
 
 DWCA_ZIP_PATTERN <- "744edc21"  # prefix to locate existing zip
 
-OUT_SPECIES <- file.path(out_dir, "clean_fungalroot_species.csv")
-OUT_GENERA  <- file.path(out_dir, "clean_fungalroot_genera_table_s2.csv")
+OUT_SPECIES <- paths$fungalroot_sp
+OUT_GENERA  <- paths$fungalroot_genera
 
 ckpt_species_raw      <- file.path(temp_dir, "fungalroot_species_raw.csv")
 ckpt_species_backbone <- paths$snap_fr_backbone  # raw snapshot (GBIF name matching)

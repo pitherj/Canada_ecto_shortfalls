@@ -49,7 +49,7 @@
 source(here::here("scripts", "00_setup.R"))
 library(httr)
 
-biotime_dir      <- here::here("data_raw", "biotime")
+biotime_dir      <- paths$biotime_db
 biotime_rds_path <- file.path(biotime_dir, "biotime_raw.rds")
 biotime_csv_path <- file.path(biotime_dir, "biotime_metadata.csv")
 

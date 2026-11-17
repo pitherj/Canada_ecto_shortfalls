@@ -55,8 +55,8 @@
 source(here::here("scripts", "00_setup.R"))
 library(data.table)
 
-out_cheap  <- here::here("data_derived", "checkpoints", "gf_global_comparator_cheap.csv")
-out_volume <- here::here("data_derived", "checkpoints", "gf_global_comparator_volume.csv")
+out_cheap  <- paths$gf_global_comparator_cheap
+out_volume <- paths$gf_global_comparator_volume
 
 # A small helper used by both stages to identify which UNITE SH codes belong
 # to EcM genera, and which of those are present as columns in the abundance
@@ -134,7 +134,7 @@ if (!(file.exists(out_cheap))) {
   n_samples_global_raw      <- nrow(filt$meta)
   n_samples_global_filtered <- length(filt$filtered_ids)
 
-  ecm_sample_ids_path <- here::here("data_derived", "checkpoints", "gf_global_ecm_sample_ids.csv")
+  ecm_sample_ids_path <- paths$gf_global_ecm_sample_ids
   if (!file.exists(ecm_sample_ids_path)) {
     stop(
       "Prerequisite checkpoint missing: data_derived/checkpoints/gf_global_ecm_sample_ids.csv. ",
