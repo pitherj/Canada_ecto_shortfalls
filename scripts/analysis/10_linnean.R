@@ -263,14 +263,14 @@ if (file.exists(gbif_ckpt)) {
     )
   )
 
-} else if (length(list.files(paths$gbif_dir, pattern = "\\.zip$")) > 0) {
+} else if (file.exists(paths$gbif_zip)) {
 
   # A GBIF download ZIP is already provided in data_raw/gbif/. Import it directly
   # instead of submitting a fresh (slow, credential-gated) download.
   # occ_download_import(key, path) reads a local "<key>.zip" from `path`, where
   # the key is the file name without its extension.
   gbif_zip_dir  <- paths$gbif_dir
-  gbif_zip_file <- list.files(gbif_zip_dir, pattern = "\\.zip$", full.names = TRUE)[1]
+  gbif_zip_file <- paths$gbif_zip   # named in 00_paths.R, not "the first zip found"
   gbif_key      <- sub("\\.zip$", "", basename(gbif_zip_file))
   gbif_raw <- rgbif::occ_download_import(key = gbif_key, path = gbif_zip_dir) |>
     as.data.frame()

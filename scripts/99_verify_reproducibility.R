@@ -79,7 +79,7 @@ fingerprint_files <- function() {
     if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE) else character(0)))
 
   drop <- grepl("(^|/)\\.DS_Store$", files) |
-          grepl("(^|/)run_log\\.csv$", files) |
+          grepl("(^|/)run_log\\.(csv|txt)$", files) |   # run records (time-stamped)
           grepl("(^|/)DATA-DICTIONARY\\.md$", files) |   # documentation, not output
           grepl("/repro/", files)
   if (!INCLUDE_CHECKPOINTS) drop <- drop | grepl("/checkpoints/", files)

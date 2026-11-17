@@ -35,7 +35,7 @@
 #   gift_growthforms.csv            — growth form trait data from GIFT
 #                                     (used only for species lacking BIEN data)
 #   data_derived/ecm_native_canada_host_species.csv
-#     Columns: species, host_demonstrated (always TRUE), evidence_source
+#     Columns: species, evidence_source
 #     ("occurrence" | "table_s2" | "both"), growth_form, growth_form_source
 #     ("bien" | "gift" | "congener" | "none" — which stage of the Step 5-7c
 #     chain supplied the growth form; "none" means growth_form is "unknown")
@@ -259,15 +259,10 @@ ecm_species_with_growthform <- growthforms_raw |>
   dplyr::select(species = scrubbed_species_binomial, growth_form = trait_value)
 
 # ---- Step 7: Join to host species table -------------------------------------
-# host_demonstrated is TRUE for every row by construction (selection in
-# Step 4 already required the species rule OR the Table S2 genus rule to
-# apply); it is computed explicitly here rather than just hard-coded, as a
-# self-documenting sanity check (mirrors the `ecm_demonstrated` convention in
-# clean_fungalroot_species.csv). evidence_source (from Step 4) records which
-# route(s) actually applied for each species.
+# Every species here met the species rule OR the Table S2 genus rule (Step 4);
+# evidence_source (from Step 4) records which route(s) applied.
 
 host_species_table <- data.frame(species = em_canada_species) |>
-  dplyr::mutate(host_demonstrated = species %in% em_canada_species) |>
   dplyr::left_join(evidence_lookup, by = "species") |>
   dplyr::left_join(ecm_species_with_growthform, by = "species") |>
   # growth_form_source records WHICH of the three stages below supplied the

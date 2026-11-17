@@ -82,7 +82,10 @@ search_one <- function(g) {
               'AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields])')
   row$query <- q
 
-  res <- rentrez::entrez_search(db = "nuccore", term = q, retmax = MAX_HITS_PER_QUERY)
+  res <- fetch_with_retry(function() rentrez::entrez_search(
+             db = "nuccore", term = q, retmax = MAX_HITS_PER_QUERY),
+           paste("GenBank search for", g$taxon_name))
+  if (is.null(res)) stop("GenBank search for ", g$taxon_name, " failed on every attempt; nothing saved.")
   Sys.sleep(0.15)  # stay under NCBI's request-rate limit
   row$query_translation <- res$QueryTranslation
   row$n_hits <- as.character(res$count)
@@ -97,7 +100,10 @@ search_one <- function(g) {
   }
 
   # Fetch summaries and read each record's length and strain-type fields.
-  s <- rentrez::entrez_summary(db = "nuccore", id = res$ids, always_return_list = TRUE)
+  s <- fetch_with_retry(function() rentrez::entrez_summary(
+           db = "nuccore", id = res$ids, always_return_list = TRUE),
+         paste("GenBank summaries for", g$taxon_name))
+  if (is.null(s)) stop("GenBank summaries for ", g$taxon_name, " failed on every attempt; nothing saved.")
   Sys.sleep(0.15)
   cand <- purrr::map_dfr(res$ids, function(id) {
     rec <- s[[id]]
@@ -153,7 +159,10 @@ acquire_genome_its_links <- function(to_search, lookup, lookup_path) {
                              function(i) search_one(to_search[i, ]))
   lookup <- dplyr::bind_rows(lookup, new_rows) |>
     dplyr::arrange(taxon_name)
-  readr::write_csv(lookup, lookup_path, na = "")
+  # Written to a temporary file and moved into place only once complete, so a
+  # failed run cannot leave a half-written lookup table behind.
+  write_checkpoint_atomically(lookup_path,
+                              function(tmp) readr::write_csv(lookup, tmp, na = ""))
   lookup
 }
 

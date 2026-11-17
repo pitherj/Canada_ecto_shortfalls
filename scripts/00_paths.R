@@ -100,6 +100,9 @@ paths <- list(
   mycocosm_list  = here::here("data_raw", "mycocosm", "mycocosm_organism_list.csv"),
   climate_raster = here::here("data_raw", "climate", "wc2.1_country", "CAN_wc2.1_30s_bio.tif"),
   biotime_db     = here::here("data_raw", "biotime"),
+  # BioTIME files used (downloaded 5 March 2026; see data_raw/DATA-DICTIONARY.md)
+  biotime_rds    = here::here("data_raw", "biotime", "biotime_v2_rawdata_2025.rds"),
+  biotime_meta   = here::here("data_raw", "biotime", "biotime_metadata.csv"),
   # van Galen et al. (2025) per-sample proportion of unassigned EcM OTUs.
   # Only this small CSV is needed (for the Linnean per-sample dark-fraction
   # comparison); the large dark-taxa GeoTIFFs are NOT part of this project.
@@ -116,6 +119,8 @@ paths <- list(
   fungalroot_dir = here::here("data_raw", "fungalroot"),
   # GBIF occurrence download of Canadian fungal specimens (10)
   gbif_dir       = here::here("data_raw", "gbif"),
+  # The archived GBIF download (doi:10.15468/dl.92rns5); file named by its GBIF key
+  gbif_zip       = here::here("data_raw", "gbif", "0017649-260226173443078.zip"),
 
   # ---- raw: BIEN2 modelled range shapefiles (from A05_bien2_ranges.R) ---------
   bien2_ranges_dir = here::here("data_raw", "bien2_ranges"),

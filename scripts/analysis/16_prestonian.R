@@ -11,12 +11,12 @@
 #
 # INPUTS
 #   emf (04)
-#   data_raw/biotime/*.rds  BioTIME raw data (found by extension; acquire/A07 downloads it
-#       as biotime_raw.rds if absent, from
-#       https://biotime.st-andrews.ac.uk/dl_request.php?dl=raw_rds)
-#   data_raw/biotime/*.csv  BioTIME study metadata, REQUIRED (acquire/A07 downloads it as
-#       biotime_metadata.csv if absent, from
-#       https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata_csv)
+#   paths$biotime_rds   BioTIME raw data (data_raw/biotime/biotime_v2_rawdata_2025.rds);
+#       if absent, acquire/A07 downloads it to that name (downloads on), from
+#       https://biotime.st-andrews.ac.uk/dl_request.php?dl=raw_rds
+#   paths$biotime_meta  BioTIME study metadata, REQUIRED (data_raw/biotime/biotime_metadata.csv);
+#       if absent, acquire/A07 downloads it (downloads on), from
+#       https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata_csv
 #
 # OUTPUTS (data_derived/prestonian/)
 #   prestonian_biotime_matches.csv      — BioTIME records for matched EcM taxa
@@ -62,8 +62,8 @@ OUTPUTS <- c(
 )
 
 biotime_dir      <- paths$biotime_db
-biotime_rds_path <- file.path(biotime_dir, "biotime_raw.rds")
-biotime_csv_path <- file.path(biotime_dir, "biotime_metadata.csv")
+biotime_rds_path <- paths$biotime_rds
+biotime_csv_path <- paths$biotime_meta
 
 BIOTIME_RDS_URL  <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=raw_rds"
 BIOTIME_META_URL <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata_csv"
@@ -71,14 +71,11 @@ BIOTIME_META_URL <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata
 dir.create(biotime_dir, showWarnings = FALSE, recursive = TRUE)
 
 # ---- Step 1: Load or download BioTIME RDS ------------------------------------
-# Scan data_raw/biotime/ for any .rds file (catches user-downloaded files with
-# names differing from the default, e.g. biotime_v2_data_raw_2025.rds).
+# The file is named in 00_paths.R (paths$biotime_rds), so the run never
+# depends on which .rds file happens to be listed first.
 
-existing_rds <- list.files(biotime_dir, pattern = "\\.rds$",
-                            full.names = TRUE, ignore.case = TRUE)
-
-if (length(existing_rds) > 0L) {
-  biotime_data <- readRDS(existing_rds[1L])
+if (file.exists(biotime_rds_path)) {
+  biotime_data <- readRDS(biotime_rds_path)
 } else {
   source(here::here("scripts", "acquire", "A07_biotime.R"), local = TRUE)
   biotime_data <- acquire_biotime_rds(biotime_rds_path, BIOTIME_RDS_URL)
@@ -86,11 +83,8 @@ if (length(existing_rds) > 0L) {
 
 # ---- Load or download BioTIME metadata CSV -----------------------------------
 
-existing_csv <- list.files(biotime_dir, pattern = "\\.csv$",
-                            full.names = TRUE, ignore.case = TRUE)
-
-if (length(existing_csv) > 0L) {
-  biotime_meta <- readr::read_csv(existing_csv[1L], show_col_types = FALSE)
+if (file.exists(biotime_csv_path)) {
+  biotime_meta <- readr::read_csv(biotime_csv_path, show_col_types = FALSE)
 } else {
   source(here::here("scripts", "acquire", "A07_biotime.R"), local = TRUE)
   biotime_meta <- acquire_biotime_meta(biotime_csv_path, BIOTIME_META_URL)

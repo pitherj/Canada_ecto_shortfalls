@@ -101,7 +101,7 @@ if (need_g0 || need_gbif) {
       sf::st_transform(crs_albers) |> sf::st_make_valid() |> sf::st_buffer(0)
     sf::st_agr(lakes_raw) <- "constant"
     sf::st_intersection(lakes_raw, sf::st_buffer(sf::st_make_valid(canada_albers), 0))
-  }, error = function(e) { ts("  Lakes not found — skipping."); NULL })
+  }, error = function(e) { warning("Lakes not found — skipping the lakes layer."); NULL })
 
   # Common plot extent (Canada bbox + a small margin)
   bbox_can <- sf::st_bbox(canada_albers)
@@ -130,7 +130,7 @@ map_theme_fn <- function(bg) {
 # =============================================================================
 # Figure 1 — EcM sequence sampling locations (GlobalFungi + GenBank)
 # =============================================================================
-if (!(!need_g0)) {
+if (need_g0) {
   # One point per unique coordinate per source (coordinates pre-validated)
   locs_g0 <- dplyr::bind_rows(
     dplyr::filter(emf, source == "GenBank",     coord_in_canada == TRUE) |>

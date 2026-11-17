@@ -111,7 +111,6 @@ fields.
 | Field | Type | Description |
 |---|---|---|
 | `species` | character | Accepted binomial of the native Canadian EcM host species. |
-| `host_demonstrated` | logical | Always `TRUE` by construction (a species is only written here if it qualified). Kept explicit for self-documentation. |
 | `evidence_source` | character | Which FungalRoot route qualified the species: `occurrence` (its own species-level record), `table_s2` (its genus is an EcM/EcM-AM genus in FungalRoot Table S2), or `both`. |
 | `growth_form` | character | Growth form used for the tree / shrub / herbaceous split (`tree`, `shrub`, `herb`, `herb*`, `forb`), or `unknown` when no source resolves it (counted as non-tree). |
 | `growth_form_source` | character | Which stage of the growth-form chain supplied the value: `bien` (BIEN trait database), `gift` (GIFT trait 1.2.1), `congener` (modal growth form of congeners in this list), or `none` (no stage resolved it; `growth_form` is then `unknown`). Lets the provenance of every growth form be audited. |

@@ -30,7 +30,8 @@
 #
 # RE-RUN BEHAVIOUR
 #   - Species with an unzipped .shp are skipped.
-#   - Species logged as not_available / unzip_error / network_error are skipped.
+#   - Species logged as not_available are skipped.
+#   - Species logged as unzip_error or network_error ARE retried on the next run.
 #   - Species logged as rate_limited ARE retried on the next run.
 #   - Species with a .zip but no .shp are unzipped without re-downloading.
 #   - HTTP 429 triggers a wait of RATE_LIMIT_WAIT_SEC, then retries (up to
@@ -93,14 +94,15 @@ acquire_bien2_ranges <- function() {
   to_process <- species_list[!already_shp]
 
   # ---- Pre-filter 2: species already settled in the log -----------------------
-  # Statuses considered settled (will NOT be retried): not_available, unzip_error,
-  # network_error.  rate_limited IS retried.
+  # Only "not_available" (the server has no range for the species) is settled
+  # and not retried. A network or unzip error is a failure of this attempt, so
+  # the species is tried again on the next run, as is rate_limited.
 
   settled_results <- list()
 
   if (file.exists(log_path)) {
     log_prev      <- readr::read_csv(log_path, show_col_types = FALSE)
-    settled_stats <- c("not_available", "unzip_error", "network_error")
+    settled_stats <- "not_available"
     settled_rows  <- log_prev[log_prev$species %in% to_process &
                                 log_prev$status %in% settled_stats, ]
     if (nrow(settled_rows) > 0) {
