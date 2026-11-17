@@ -48,6 +48,23 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/gf_global_ecm_sh_subset.rds",
+  "data_derived/checkpoints/gf_global_root_metadata.csv",
+  "data_derived/eltonian/eltonian_global_fungi_to_hosts.csv",
+  "data_derived/eltonian/eltonian_global_gb_fungi_to_hosts.csv",
+  "data_derived/eltonian/eltonian_global_host_coverage.csv",
+  "data_derived/eltonian/eltonian_global_host_to_fungi.csv",
+  "data_derived/eltonian/eltonian_interactions.rds",
+  "data_derived/eltonian/eltonian_sample_type_tally_global.csv",
+  "data_derived/eltonian/eltonian_summary.csv",
+  "data_derived/values/eltonian_values.csv"
+)
 library(data.table)
 library(sf)
 library(terra)

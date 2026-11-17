@@ -132,6 +132,23 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/fungalroot_dwca_extracted/dna_data.csv",
+  "data_derived/checkpoints/fungalroot_dwca_extracted/eml.xml",
+  "data_derived/checkpoints/fungalroot_dwca_extracted/measurements.csv",
+  "data_derived/checkpoints/fungalroot_dwca_extracted/media.csv",
+  "data_derived/checkpoints/fungalroot_dwca_extracted/meta.xml",
+  "data_derived/checkpoints/fungalroot_dwca_extracted/occurrences.csv",
+  "data_derived/checkpoints/fungalroot_species_raw.csv",
+  "data_derived/checkpoints/fungalroot_table_s2.csv",
+  "data_derived/clean_fungalroot_genera_table_s2.csv",
+  "data_derived/clean_fungalroot_species.csv"
+)
 library(readxl)
 
 # ---- Paths -------------------------------------------------------------------

@@ -102,6 +102,23 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/geo_possibility/geo_fill_statistics_by_grain.csv",
+  "data_derived/geo_possibility/geo_host_set_size_by_effort.csv",
+  "data_derived/geo_possibility/geo_host_set_size_effort.png",
+  "data_derived/geo_possibility/geo_host_set_size_rarefaction.csv",
+  "data_derived/geo_possibility/geo_observed_pairs_flagged_impossible.csv",
+  "data_derived/geo_possibility/geo_possibility_by_grain.csv",
+  "data_derived/geo_possibility/geo_possibility_summary.csv",
+  "data_derived/geo_possibility/geo_possible_pairs_point_in_range.csv",
+  "data_derived/geo_possibility/run_log.txt",
+  "data_derived/values/geo_possibility_values.csv"
+)
+
 suppressPackageStartupMessages({
   library(sf)
   library(terra)

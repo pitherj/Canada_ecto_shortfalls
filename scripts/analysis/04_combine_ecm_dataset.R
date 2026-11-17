@@ -35,6 +35,18 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/ecm_family_rule_table.csv",
+  "data_derived/emf_canada_combined.csv",
+  "data_derived/emf_canada_em_only.csv",
+  "data_derived/genbank_excluded_non_canadian.csv",
+  "data_derived/values/dataset_values.csv"
+)
 library(sf)
 
 # ---- Step 1: Combine GlobalFungi and GenBank --------------------------------

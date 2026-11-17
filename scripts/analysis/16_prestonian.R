@@ -48,6 +48,19 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/prestonian/prestonian_biotime_matches.csv",
+  "data_derived/prestonian/prestonian_location_timeseries.csv",
+  "data_derived/prestonian/prestonian_study_metadata.csv",
+  "data_derived/prestonian/prestonian_summary.csv",
+  "data_derived/prestonian/prestonian_taxon_summary.csv",
+  "data_derived/values/prestonian_values.csv"
+)
+
 biotime_dir      <- paths$biotime_db
 biotime_rds_path <- file.path(biotime_dir, "biotime_raw.rds")
 biotime_csv_path <- file.path(biotime_dir, "biotime_metadata.csv")

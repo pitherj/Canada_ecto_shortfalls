@@ -32,6 +32,20 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/eltonian/eltonian_host_raster_summary.csv",
+  "data_derived/spatial/bien_host_data_proportion_0.5deg.tif",
+  "data_derived/spatial/bien_host_data_richness_0.5deg.tif",
+  "figures/Figure-04_host_bivariate_map.jpg",
+  "figures/Figure-04_host_bivariate_map.png",
+  "figures/Figure-04_host_bivariate_map.tif",
+  "figures/Figure-04_host_bivariate_map_grey.png"
+)
 library(data.table)
 library(sf)
 library(terra)

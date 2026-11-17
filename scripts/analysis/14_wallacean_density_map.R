@@ -35,6 +35,18 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/gf_global_ecm_sample_ids.csv",
+  "data_derived/values/density_map_values.csv",
+  "figures/Figure-S2_gf_sampling_density_world.jpg",
+  "figures/Figure-S2_gf_sampling_density_world.png",
+  "figures/Figure-S2_gf_sampling_density_world.tif"
+)
+
 # ---- Packages ----------------------------------------------------------------
 # data.table  : fast large-file reading (fread with column selection)
 # sf          : vector geometry (points, grid, spatial joins)

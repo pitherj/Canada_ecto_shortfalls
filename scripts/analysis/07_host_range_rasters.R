@@ -32,6 +32,17 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/bien2_ecm_host_ranges.gpkg",
+  "data_derived/spatial/bien_host_richness_0.5deg.tif",
+  "data_derived/spatial/bien_host_species_stack.tif",
+  "data_derived/values/host_ranges_values.csv"
+)
 library(sf)
 library(terra)
 

@@ -88,6 +88,25 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/hutchinsonian/hutchinsonian_ecozone_sample_counts.csv",
+  "data_derived/hutchinsonian/hutchinsonian_ecozone_summary.csv",
+  "data_derived/tables/table_s1.csv",
+  "data_derived/values/hutchinsonian_values.csv",
+  "figures/Figure-03_climate_gap.jpg",
+  "figures/Figure-03_climate_gap.png",
+  "figures/Figure-03_climate_gap.tif",
+  "figures/Figure-03_climate_gap_grey.png",
+  "figures/Figure-S4_ecozone_sampling_map.jpg",
+  "figures/Figure-S4_ecozone_sampling_map.png",
+  "figures/Figure-S4_ecozone_sampling_map.tif",
+  "figures/Figure-S4_ecozone_sampling_map_grey.png"
+)
 library(sf)
 library(terra)
 library(ggplot2)

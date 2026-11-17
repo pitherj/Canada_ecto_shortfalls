@@ -50,6 +50,26 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/tables/table_2.csv",
+  "data_derived/tables/table_3.csv",
+  "data_derived/values/wallacean_values.csv",
+  "data_derived/wallacean/wallacean_global_gf_locs_per_sh.csv",
+  "data_derived/wallacean/wallacean_global_gf_locs_per_species.csv",
+  "data_derived/wallacean/wallacean_location_summary.csv",
+  "data_derived/wallacean/wallacean_locs_per_genus.csv",
+  "data_derived/wallacean/wallacean_locs_per_sh.csv",
+  "data_derived/wallacean/wallacean_locs_per_species.csv",
+  "data_derived/wallacean/wallacean_sampling_intensity.csv",
+  "figures/Figure-02_wallacean_occupancy.jpg",
+  "figures/Figure-02_wallacean_occupancy.png",
+  "figures/Figure-02_wallacean_occupancy.tif"
+)
+
 # ---- 0. Build three analysis datasets ---------------------------------------
 
 gf <- dplyr::filter(emf, source == "GlobalFungi", coord_in_canada == TRUE)

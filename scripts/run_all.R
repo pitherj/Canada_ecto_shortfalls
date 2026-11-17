@@ -27,6 +27,15 @@
 #   STOP_ON_ERROR — if TRUE (default), abort as soon as any script errors; if
 #                 FALSE, log the failure and continue to the next script.
 #                 Env override: ECM_STOP_ON_ERROR=true / false
+#   FORCE       — steps to recompute even though their outputs exist. Every
+#                 analysis script lists the files it writes (OUTPUTS, at its
+#                 top); for a forced step, those files are deleted just before
+#                 the step runs, so it rebuilds them. Name steps by number or
+#                 file name, separated by commas. Later steps reuse their own
+#                 existing outputs unless they are forced too.
+#                 Env: ECM_FORCE="10,13"  or  ECM_FORCE="10_linnean.R"
+#                 Note that forcing 03 or 22 repeats their slowest work
+#                 (ITSx on all GenBank sequences; the 13 GB matrix scan).
 # =============================================================================
 
 # ---- Settings ---------------------------------------------------------------
@@ -82,6 +91,37 @@ if (length(missing_steps))
 
 if (SKIP_HEAVY) scripts <- setdiff(scripts, HEAVY_SCRIPTS)
 
+# ---- Forced steps: delete their declared outputs before they run -------------
+FORCE <- trimws(strsplit(Sys.getenv("ECM_FORCE", ""), ",")[[1]])
+FORCE <- FORCE[nzchar(FORCE)]
+is_forced <- function(step) {
+  b <- basename(step)
+  any(b == FORCE | sub("\\.R$", "", b) == FORCE | substr(b, 1, 2) == FORCE)
+}
+unknown <- FORCE[!vapply(FORCE, function(x) any(
+  basename(scripts) == x | sub("\\.R$", "", basename(scripts)) == x |
+  substr(basename(scripts), 1, 2) == x), logical(1))]
+if (length(unknown))
+  stop("ECM_FORCE names step(s) not in the run: ", paste(unknown, collapse = ", "), call. = FALSE)
+# declared_outputs(): read the OUTPUTS list at the top of a script without
+# running the script.
+declared_outputs <- function(step) {
+  ex <- parse(file.path(script_dir, step))
+  for (e in as.list(ex))
+    if (is.call(e) && identical(e[[1]], as.name("<-")) && identical(e[[2]], as.name("OUTPUTS")))
+      return(eval(e[[3]], baseenv()))
+  stop(step, " does not declare OUTPUTS, so it cannot be forced.", call. = FALSE)
+}
+clear_outputs <- function(step) {
+  outs <- declared_outputs(step)
+  if (any(startsWith(outs, "data_raw")))
+    stop(step, " lists a file in data_raw/ among its outputs; refusing to delete it.", call. = FALSE)
+  f <- here::here(outs)
+  n <- sum(file.exists(f))
+  unlink(f[file.exists(f)])
+  message("FORCE ", step, ": deleted ", n, " of its ", length(f), " declared output files.")
+}
+
 # ---- Run each script, timing and logging as we go ---------------------------
 # Bookkeeping variables use a ".ra_" prefix so a sourced script can't clobber
 # them, and each script is sourced into its OWN fresh environment (local = ...)
@@ -104,6 +144,7 @@ for (.ra_i in seq_along(scripts)) {
   .ra_s  <- scripts[.ra_i]
   .ra_t0 <- Sys.time()
   .ra_log$started[.ra_i] <- format(.ra_t0, "%Y-%m-%d %H:%M:%S")
+  if (is_forced(.ra_s)) clear_outputs(.ra_s)
   .ra_ok <- tryCatch({
     source(file.path(script_dir, .ra_s), local = new.env(parent = globalenv()))
     TRUE

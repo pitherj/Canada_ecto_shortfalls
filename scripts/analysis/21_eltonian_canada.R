@@ -81,6 +81,32 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/eltonian_canada_objects.rds",
+  "data_derived/eltonian/eltonian_genbank_tissue_tally_canada.csv",
+  "data_derived/eltonian/eltonian_genus_occurrence_counts.csv",
+  "data_derived/eltonian/eltonian_host_list.csv",
+  "data_derived/eltonian/eltonian_host_matching.csv",
+  "data_derived/eltonian/eltonian_host_names_metadata.csv",
+  "data_derived/eltonian/eltonian_host_names_unmatched.csv",
+  "data_derived/eltonian/eltonian_matrix_genus.csv",
+  "data_derived/eltonian/eltonian_matrix_genus_genus.csv",
+  "data_derived/eltonian/eltonian_matrix_sh.csv",
+  "data_derived/eltonian/eltonian_matrix_species.csv",
+  "data_derived/eltonian/eltonian_pair_confidence.csv",
+  "data_derived/eltonian/eltonian_sample_type_tally_canada.csv",
+  "data_derived/eltonian/eltonian_sample_type_tally_canada_all.csv",
+  "data_derived/eltonian/eltonian_sensitivity_confidence.csv",
+  "data_derived/eltonian/eltonian_species_occurrence_counts.csv",
+  "data_derived/tables/table_s2.csv",
+  "data_derived/tables/table_s3.csv",
+  "data_derived/values/eltonian_canada_values.csv"
+)
 library(data.table)
 library(sf)
 library(terra)

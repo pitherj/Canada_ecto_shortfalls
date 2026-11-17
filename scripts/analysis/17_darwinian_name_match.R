@@ -37,6 +37,18 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/darwinian/darwinian_genus_summary.csv",
+  "data_derived/darwinian/darwinian_mycocosm_matches.csv",
+  "data_derived/darwinian/darwinian_species_matches.csv",
+  "data_derived/darwinian/darwinian_summary.csv",
+  "data_derived/values/darwinian_name_match_values.csv"
+)
+
 # ---- Step 1: Load MycoCosm organism list ------------------------------------
 
 if (!file.exists(paths$mycocosm_list)) {

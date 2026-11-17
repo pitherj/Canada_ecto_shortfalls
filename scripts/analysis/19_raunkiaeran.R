@@ -49,6 +49,20 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/raunkiaeran/raunkiaeran_absent_genera.csv",
+  "data_derived/raunkiaeran/raunkiaeran_genus_summary.csv",
+  "data_derived/raunkiaeran/raunkiaeran_specific_hosts.csv",
+  "data_derived/raunkiaeran/raunkiaeran_trait_coverage.csv",
+  "data_derived/raunkiaeran/raunkiaeran_trait_distributions.csv",
+  "data_derived/tables/table_4.csv",
+  "data_derived/values/raunkiaeran_values.csv"
+)
+
 # ---- Analysis options -------------------------------------------------------
 # Should the literal string "unknown" be treated as a MISSING (undocumented)
 # value? For a knowledge-coverage metric, an explicit "unknown" means the trait

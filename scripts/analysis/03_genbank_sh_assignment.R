@@ -56,6 +56,28 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/genbank_ambiguous_species_excluded.csv",
+  "data_derived/checkpoints/genbank_its1_resolution_crosstab.csv",
+  "data_derived/checkpoints/genbank_itsx.ITS1.fasta",
+  "data_derived/checkpoints/genbank_itsx.ITS2.fasta",
+  "data_derived/checkpoints/genbank_itsx.chimeric.fasta",
+  "data_derived/checkpoints/genbank_itsx.full.fasta",
+  "data_derived/checkpoints/genbank_itsx.positions.txt",
+  "data_derived/checkpoints/genbank_itsx.problematic.txt",
+  "data_derived/checkpoints/genbank_itsx.summary.txt",
+  "data_derived/checkpoints/genbank_itsx_input.fasta",
+  "data_derived/checkpoints/genbank_itsx_no_detections.fasta",
+  "data_derived/checkpoints/genbank_itsx_no_detections.txt",
+  "data_derived/checkpoints/genbank_vsearch_hits.txt",
+  "data_derived/checkpoints/genbank_vsearch_query.fasta",
+  "data_derived/genbank_emf_canada_long.csv"
+)
+
 # UNITE FASTA: pinned reference, not auto-detected (see 00_setup.R). This MUST match
 # paths$unite_fasta used by 02_globalfungi_canada.R —
 # if the two roles pointed to different UNITE builds, combined "GF + GB"

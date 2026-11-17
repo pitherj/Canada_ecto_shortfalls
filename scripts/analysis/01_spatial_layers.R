@@ -37,6 +37,17 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/spatial/canada_simple.gpkg",
+  "data_derived/spatial/ecoregions_processed.gpkg",
+  "data_derived/spatial/ecozone_names.csv",
+  "data_derived/spatial/lakes_canada_albers.gpkg"
+)
 library(terra)
 library(sf)
 library(rnaturalearth)

@@ -41,6 +41,22 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/globalfungi_canada_SH_abundance.txt",
+  "data_derived/checkpoints/globalfungi_canada_ids.txt",
+  "data_derived/checkpoints/globalfungi_canada_metadata.csv",
+  "data_derived/checkpoints/globalfungi_sh_unmatched.csv",
+  "data_derived/checkpoints/unite_sh_taxonomy.csv",
+  "data_derived/globalfungi_canada_long.csv",
+  "data_derived/globalfungi_canada_sample_type_filter.csv",
+  "data_derived/globalfungi_sample_type_tally.csv",
+  "data_derived/values/globalfungi_values.csv"
+)
 library(data.table)
 
 # Maximum tolerated fraction of GlobalFungi SH codes left unmatched after the

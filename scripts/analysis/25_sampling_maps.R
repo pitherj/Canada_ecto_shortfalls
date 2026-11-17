@@ -46,6 +46,23 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/linnean/linnean_gbif_plotted_counts.csv",
+  "data_derived/values/sampling_maps_values.csv",
+  "figures/Figure-01_sampling_map.jpg",
+  "figures/Figure-01_sampling_map.png",
+  "figures/Figure-01_sampling_map.tif",
+  "figures/Figure-01_sampling_map_grey.png",
+  "figures/Figure-S5_gbif_specimens.jpg",
+  "figures/Figure-S5_gbif_specimens.png",
+  "figures/Figure-S5_gbif_specimens.tif",
+  "figures/Figure-S5_gbif_specimens_grey.png"
+)
 library(sf)
 library(terra)
 

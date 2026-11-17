@@ -30,6 +30,17 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/values/depth_discard_values.csv",
+  "figures/Figure-S3_depth_discard.jpg",
+  "figures/Figure-S3_depth_discard.png",
+  "figures/Figure-S3_depth_discard.tif"
+)
+
 if (!file.exists(paths$gf_meta_out))
   stop("Not found: ", paths$gf_meta_out, "\n  Run 02_globalfungi_canada.R first.",
        call. = FALSE)

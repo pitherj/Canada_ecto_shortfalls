@@ -46,6 +46,34 @@
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
+
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/gbif_ecm_canada_raw.csv",
+  "data_derived/checkpoints/table_s4_input.fasta",
+  "data_derived/checkpoints/table_s4_itsx.ITS2.fasta",
+  "data_derived/checkpoints/table_s4_itsx.chimeric.fasta",
+  "data_derived/checkpoints/table_s4_itsx.full.fasta",
+  "data_derived/checkpoints/table_s4_itsx.positions.txt",
+  "data_derived/checkpoints/table_s4_itsx.problematic.txt",
+  "data_derived/checkpoints/table_s4_itsx.summary.txt",
+  "data_derived/checkpoints/table_s4_itsx_no_detections.fasta",
+  "data_derived/checkpoints/table_s4_itsx_no_detections.txt",
+  "data_derived/checkpoints/table_s4_vsearch_hits.txt",
+  "data_derived/checkpoints/table_s4_vsearch_query.fasta",
+  "data_derived/linnean/linnean_gbif_ecm_canada.csv",
+  "data_derived/linnean/linnean_gbif_ecm_nosequence_canada.csv",
+  "data_derived/linnean/linnean_gbif_ecm_nosequence_confirmed_canada.csv",
+  "data_derived/linnean/linnean_genus_coverage.csv",
+  "data_derived/linnean/linnean_summary.csv",
+  "data_derived/linnean/linnean_table_s4.csv",
+  "data_derived/linnean/linnean_table_s4_sequence_matches.csv",
+  "data_derived/tables/table_s4.csv",
+  "data_derived/values/linnean_values.csv"
+)
 library(rgbif)
 
 gbif_ckpt <- file.path(paths$checkpoints, "gbif_ecm_canada_raw.csv")

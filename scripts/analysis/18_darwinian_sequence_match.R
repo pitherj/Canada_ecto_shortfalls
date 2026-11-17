@@ -75,6 +75,27 @@
 
 source(here::here("scripts", "00_setup.R"))
 
+# ---- Files this script writes -------------------------------------------------
+# Listed so that run_all.R can delete them before rerunning this step when
+# it is forced (ECM_FORCE; see run_all.R). Paths are relative to the project
+# root. Nothing in data_raw/ is ever listed here.
+OUTPUTS <- c(
+  "data_derived/checkpoints/darwinian_input.fasta",
+  "data_derived/checkpoints/darwinian_itsx.ITS2.fasta",
+  "data_derived/checkpoints/darwinian_itsx.full.fasta",
+  "data_derived/checkpoints/darwinian_itsx.positions.txt",
+  "data_derived/checkpoints/darwinian_itsx.problematic.txt",
+  "data_derived/checkpoints/darwinian_itsx.summary.txt",
+  "data_derived/checkpoints/darwinian_itsx_no_detections.fasta",
+  "data_derived/checkpoints/darwinian_vsearch_hits.txt",
+  "data_derived/checkpoints/darwinian_vsearch_query.fasta",
+  "data_derived/darwinian/darwinian_genome_sh_assignments.csv",
+  "data_derived/darwinian/darwinian_genomes_not_assessed.csv",
+  "data_derived/darwinian/darwinian_sh_coverage.csv",
+  "data_derived/darwinian/darwinian_sh_summary.csv",
+  "data_derived/values/darwinian_sequence_match_values.csv"
+)
+
 # ---- Settings ---------------------------------------------------------------
 # These match 03_genbank_sh_assignment.R so that genome ITS sequences are treated exactly as
 # our Canadian GenBank sequences were.
