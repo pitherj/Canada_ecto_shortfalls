@@ -248,11 +248,19 @@ if (file.exists(growthform_ckpt)) {
 }
 
 # ---- Step 6: Summarise to one growth form per species -----------------------
-# Use the most commonly reported trait value; ties broken arbitrarily by
-# slice_max (first alphabetically among ties).
+# Use the most commonly reported trait value. When two or more values are
+# equally common (a tie, e.g. one "herb" and one "shrub" record), BIEN does not
+# decide the growth form: the species is marked as tied and settled in Step 7b2.
 
-ecm_species_with_growthform <- growthforms_raw |>
+gf_counts <- growthforms_raw |>
   dplyr::count(scrubbed_species_binomial, trait_value) |>
+  dplyr::group_by(scrubbed_species_binomial) |>
+  dplyr::mutate(bien_tie = sum(n == max(n)) > 1L) |>
+  dplyr::ungroup()
+bien_tied_species <- unique(gf_counts$scrubbed_species_binomial[gf_counts$bien_tie])
+
+ecm_species_with_growthform <- gf_counts |>
+  dplyr::filter(!bien_tie) |>
   dplyr::group_by(scrubbed_species_binomial) |>
   dplyr::slice_max(n, n = 1L, with_ties = FALSE) |>
   dplyr::ungroup() |>
@@ -268,7 +276,8 @@ host_species_table <- data.frame(species = em_canada_species) |>
   # growth_form_source records WHICH of the three stages below supplied the
   # growth form, so the provenance of every value is auditable downstream.
   dplyr::mutate(growth_form_source = dplyr::if_else(is.na(growth_form),
-                                                    NA_character_, "bien"))
+                                                    NA_character_, "bien"),
+                bien_tie = species %in% bien_tied_species)
 
 # ---- Step 7a: Impute missing growth_form from GIFT trait 1.2.1 --------------
 # BIEN traits did not cover all species. GIFT (trait_ID 1.2.1 = plant growth
@@ -289,8 +298,8 @@ if (n_na_gf > 0L) {
       dplyr::left_join(gift_gf, by = "species") |>
       dplyr::mutate(
         growth_form_source = dplyr::if_else(
-          is.na(growth_form) & !is.na(growth_form_gift), "gift", growth_form_source),
-        growth_form = dplyr::if_else(is.na(growth_form), growth_form_gift, growth_form)
+          is.na(growth_form) & !bien_tie & !is.na(growth_form_gift), "gift", growth_form_source),
+        growth_form = dplyr::if_else(is.na(growth_form) & !bien_tie, growth_form_gift, growth_form)
       ) |>
       dplyr::select(-growth_form_gift)
 
@@ -318,11 +327,50 @@ if (n_na_gf_remaining > 0L) {
     dplyr::left_join(genus_modal_gf, by = "genus") |>
     dplyr::mutate(
       growth_form_source = dplyr::if_else(
-        is.na(growth_form) & !is.na(growth_form_genus), "congener", growth_form_source),
-      growth_form = dplyr::if_else(is.na(growth_form), growth_form_genus, growth_form)
+        is.na(growth_form) & !bien_tie & !is.na(growth_form_genus), "congener", growth_form_source),
+      growth_form = dplyr::if_else(is.na(growth_form) & !bien_tie, growth_form_genus, growth_form)
     ) |>
     dplyr::select(-genus, -growth_form_genus)
 
+}
+
+# ---- Step 7b2: Settle BIEN ties: congeners first, then GIFT -----------------
+# A species whose BIEN records are tied (Step 6) takes the most common growth
+# form among the other, untied species of its genus in the table; if it has no
+# such congeners, or they are themselves tied, it takes its GIFT growth form;
+# failing both it is recorded as "unknown" (Step 7c). Labels are compared after
+# merging "herb*"/"forb" into "herb" and "tree*" into "tree" (see Step 7d).
+# Congeners come first because GIFT alone gets several of these species wrong
+# (e.g. Salix bebbiana and S. planifolia, shrubs that GIFT calls trees).
+norm_gf <- function(x) dplyr::case_when(x %in% c("herb*", "forb") ~ "herb",
+                                        x == "tree*" ~ "tree", TRUE ~ x)
+if (any(host_species_table$bien_tie)) {
+  tie_congener <- host_species_table |>
+    dplyr::filter(!bien_tie, !is.na(growth_form)) |>
+    dplyr::mutate(genus = sub(" .*", "", species), gf = norm_gf(growth_form)) |>
+    dplyr::count(genus, gf) |>
+    dplyr::group_by(genus) |>
+    dplyr::filter(n == max(n)) |>
+    dplyr::filter(dplyr::n() == 1L) |>          # a tie among congeners decides nothing
+    dplyr::ungroup() |>
+    dplyr::select(genus, growth_form_congener = gf)
+  tie_gift <- if (exists("gift_gf") && !is.null(gift_gf))
+    dplyr::transmute(gift_gf, species, growth_form_gift_tie = norm_gf(growth_form_gift)) else
+    tibble::tibble(species = character(0), growth_form_gift_tie = character(0))
+  host_species_table <- host_species_table |>
+    dplyr::mutate(genus = sub(" .*", "", species)) |>
+    dplyr::left_join(tie_congener, by = "genus") |>
+    dplyr::left_join(tie_gift, by = "species") |>
+    dplyr::mutate(
+      growth_form_source = dplyr::case_when(
+        bien_tie & !is.na(growth_form_congener) ~ "congener",
+        bien_tie & !is.na(growth_form_gift_tie) ~ "gift",
+        TRUE ~ growth_form_source),
+      growth_form = dplyr::case_when(
+        bien_tie & !is.na(growth_form_congener) ~ growth_form_congener,
+        bien_tie & !is.na(growth_form_gift_tie) ~ growth_form_gift_tie,
+        TRUE ~ growth_form)) |>
+    dplyr::select(-genus, -growth_form_congener, -growth_form_gift_tie)
 }
 
 # ---- Step 7c: Species no source resolves -----------------------------------
@@ -392,6 +440,8 @@ write_values(dplyr::bind_rows(
   value_row("growth_form_from_gift", "Host species whose growth form came from GIFT", dv_gfn("gift")),
   value_row("growth_form_from_congener", "Host species whose growth form came from congeners", dv_gfn("congener")),
   value_row("growth_form_from_none", "Host species no source resolved", dv_gfn("none")),
+  value_row("growth_form_bien_ties", "Host species whose BIEN growth-form records are tied",
+            sum(dv_hs$bien_tie)),
   value_row("dual_only_native", "Native species whose only FungalRoot EcM evidence is EcM,AM",
             length(dv_dual_native)),
   value_row("dual_added", "Of those, species not already hosts through the genus route",

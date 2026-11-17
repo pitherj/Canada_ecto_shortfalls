@@ -84,6 +84,20 @@ unless stated):
   evidence, and accepting it would add 7 of them (Fraxinus, Acer, Gleditsia,
   Morella, Sambucus, Shepherdia) to the 272 hosts; the other 4 qualify
   through the genus route. Names are matched exactly, so this is an estimate.
+- **Tied BIEN growth forms (`06`). Changes results.** When a species' BIEN
+  growth-form records were equally split (12 host species), the first value
+  alphabetically was taken, so Salix bebbiana became "herb". BIEN now does not
+  decide a tie: the species takes the most common growth form of its untied
+  congeners in the host list, else its GIFT value, else "unknown" (new column
+  `bien_tie`). GIFT alone was not used first because it calls Salix bebbiana
+  and S. planifolia trees. Changes: Arbutus menziesii, Quercus garryana and
+  Alnus viridis shrub → tree; Comptonia peregrina, Chimaphila menziesii,
+  Pyrola elliptica, P. picta and Salix bebbiana herb → shrub; Orthilia
+  secunda herb → unknown. Host species: trees 120 → 123, shrubs 119 → 121,
+  herbs 33 → 27, unknown 0 → 1. Figure 4: tree panel 88 → 91 species,
+  non-tree 139 → 136 (figure redrawn; the rasters are unchanged). Known
+  remaining errors of this rule: Alnus viridis (a shrub) and Orthilia secunda
+  (an herb); the Pyrola species are herbs that some sources call subshrubs.
 
 ---
 
