@@ -80,6 +80,7 @@ fingerprint_files <- function() {
 
   drop <- grepl("(^|/)\\.DS_Store$", files) |
           grepl("(^|/)run_log\\.csv$", files) |
+          grepl("(^|/)DATA-DICTIONARY\\.md$", files) |   # documentation, not output
           grepl("/repro/", files)
   if (!INCLUDE_CHECKPOINTS) drop <- drop | grepl("/checkpoints/", files)
   files <- files[!drop]

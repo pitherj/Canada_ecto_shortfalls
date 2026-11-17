@@ -767,7 +767,8 @@ say("    of those, geographically impossible: ", n_testable_fail,
 # denominator at each grain, alongside the full-matrix values.
 #
 # TWO NUMERATORS ARE REPORTED, and the difference matters:
-#   numerator_all      - all 739 observed pairs, matching the full-matrix
+#   numerator_all      - every observed pair (the filled cells of the full
+#                        matrix in eltonian_summary.csv), matching the full-matrix
 #                        analysis. Some of these are NOT in the possible set
 #                        (Output 4), so the fill rate can in principle exceed
 #                        what the possible set alone would allow. Directly

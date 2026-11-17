@@ -71,7 +71,7 @@ if (file.exists(paths$bien_ranges)) {
 
   if (!dir.exists(paths$bien2_ranges_dir)) {
     stop("BIEN2 ranges directory not found: ", paths$bien2_ranges_dir,
-         "\nRun scripts/A05_bien2_ranges.R first.")
+         "\nIt is filled by acquire/A05_bien2_ranges.R (downloads must be on).")
   }
 
   range_list <- lapply(em_canada_species, function(sp) {

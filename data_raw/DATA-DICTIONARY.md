@@ -581,8 +581,9 @@ other 17 bands are present but not read by the pipeline.
 SDM-based range polygons for the native Canadian EcM host species, downloaded
 programmatically by `acquire/A05_bien2_ranges.R` (one subdirectory per species,
 `<Genus_species>/<model_name>.{dbf,prj,shp,shx}`, plus `download_log.csv`). CRS
-is embedded in each `.prj`; the `load_bien2_range()` helper in `00_setup.R`
-reads, reprojects to WGS84, and clips to Canada. Consumed by `07_host_range_rasters.R`.
+is embedded in each `.prj`. `07_host_range_rasters.R` reads each range, repairs
+any invalid geometry, reprojects it to WGS84 and keeps the ranges that overlap
+Canada.
 Only the range polygon geometry is used from each per-species `.shp`/`.dbf`;
 the shapefile attribute table (model metadata from the BIEN2 API) is not read.
 

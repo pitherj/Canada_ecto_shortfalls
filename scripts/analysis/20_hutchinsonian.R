@@ -66,7 +66,7 @@
 #
 # OUTPUTS
 #   data_derived/hutchinsonian/hutchinsonian_ecozone_summary.csv       — ecozone
-#       sampling-threshold counts (Table S16b)
+#       sampling-threshold counts (not a table in SM1; kept for reference)
 #   data_derived/hutchinsonian/hutchinsonian_ecozone_sample_counts.csv — per-ecozone
 #       counts, areas and sampling densities (Table S1)
 #   figures/Figure-S4_ecozone_sampling_map.png      (paths$fig_ecozone_sampling)      -- white bg, used in SI
@@ -288,21 +288,21 @@ save_fig_formats(paths$fig_ecozone_sampling, build_sampling_map("white"),
 ggplot2::ggsave(paths$fig_ecozone_sampling_grey, build_sampling_map(fig5_grey_bg),
                 width = 12, height = 9, dpi = 300, bg = fig5_grey_bg)
 
-# ---- Step 3: Ecozone-level sampling summary (Table S16b) -------------------
-# Companion to the ecoregion-level summary (Table S16): of Canada's
+# ---- Step 3: Ecozone-level sampling summary -------------------------------
+# Of Canada's
 # n_ecozones named ecozones (from ecoregions_clipped, Step 2), how many have
-# *any* EcM fungal sampling, and how many meet the minimum-sample thresholds
-# already used elsewhere in the SI (>=10 sites: Figure S8 coverage plot;
-# >=30 sites: Figure S9 accumulation curves)?
+# *any* EcM fungal sampling, and how many meet minimum-sample thresholds of
+# >=10 and >=30 sites (30 being the common minimum-occurrence rule for
+# distribution models discussed in SM1)?
 #
 # Three sample definitions are reported side by side, because "sample" is
 # ambiguous across the SI:
 #   1. GlobalFungi + GenBank combined, raw unique sampling locations
-#      (locs_src_sf, Step 2 -- same data underlying Table S16 and the
-#      sampling map).
+#      (locs_src_sf, Step 2 -- the same data as Table S1 and the sampling
+#      map, Figure S4).
 #   2. GlobalFungi only, project-standard 3-decimal-binned "sites"
-#      (add_site_id(), 00_setup.R) -- same scope/unit as the >=10 / >=30
-#      thresholds already used for Figures S8 and S9.
+#      (add_site_id(), 00_helpers.R) -- the unit the >=10 / >=30
+#      thresholds are usually applied to.
 #   3. GlobalFungi + GenBank combined, 3-decimal-binned "sites" -- same
 #      combined scope as (1), but using the project's canonical site unit
 #      instead of raw coordinates.
