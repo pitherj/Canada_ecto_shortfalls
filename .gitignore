@@ -116,3 +116,6 @@ revision_01/
 
 # temporary staging area for the OSF deposit (mirrors ARCHIVING.md; not tracked)
 for_OSF/
+# Restructure difference report (2026-11-17). Quotes manuscript and SM text, so
+# it stays out of the public repository until the paper is accepted.
+repro/restructure_2026-11/
