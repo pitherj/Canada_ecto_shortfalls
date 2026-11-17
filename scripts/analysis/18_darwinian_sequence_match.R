@@ -418,7 +418,10 @@ dv_rows <- summary_value_rows(
     genomes_not_assigned = "Genomes not assigned to an SH (see genomes_not_assessed file)",
     genomes_in_canadian_genera = "MycoCosm genomes in EcM genera present in Canada",
     unnamed_sh = "Un-named Canadian SHs",
-    unnamed_sh_with_genome = "Un-named SHs with >= 1 genome"
+    unnamed_sh_with_genome = "Un-named SHs with >= 1 genome",
+    named_sh = "Named Canadian SHs",
+    named_sh_with_genome = "Named SHs with >= 1 genome",
+    named_sh_pct_with_genome = "% of named SHs with >= 1 genome"
   ))
 dv_v <- function(k) as.numeric(dv_rows$value[dv_rows$key == k])
 dv_gna <- readr::read_csv(paths$darwinian_not_assessed, show_col_types = FALSE)

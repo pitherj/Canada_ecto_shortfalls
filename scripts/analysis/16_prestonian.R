@@ -310,7 +310,8 @@ dv_rows <- summary_value_rows(
     biotime_fungi_species = "BioTIME species names in fungi studies",
     biotime_n_absent = "EcM named taxa (species) with NO BioTIME record",
     biotime_named_species = "EcM species (UNITE, named) in our Canadian dataset",
-    biotime_species_matched = "BioTIME species matching our EcM species (exact)"
+    biotime_species_matched = "BioTIME species matching our EcM species (exact)",
+    biotime_fungi_studies = "BioTIME fungi studies (taxa + organisms filter)"
   ))
 write_values(dplyr::bind_rows(
   dv_rows,

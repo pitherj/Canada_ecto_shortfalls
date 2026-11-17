@@ -61,6 +61,19 @@ unless stated):
   record (22) and named in a root-derived record (18). Caption revised; the
   Table S3 caption no longer says both tables are built from metadata names.
   A draft reply with the correct file path is in the response passages draft.
+- **Wording corrected to match the code and data (B2, B5, B6, B7; text
+  only, drafted for Jason's approval).** Prestonian: SM1 and SM2 row F9 now
+  describe the actual filter (studies naming fungi in both the taxa and
+  organisms fields; exact-name matching; no location or time-point filter),
+  cite BioTIME 2.0 (2025) throughout, and the result is stated as absence
+  "in BioTIME", with a sentence on what BioTIME does not hold. Figure 3: the
+  text compares panels e and f instead of attributing panel f to GenBank
+  alone. Darwinian: SM1 now says species (not genera) and no longer claims
+  one identical rule; the main text adds the sequence-match figure for named
+  SHs (32 of 1,535, 2.1%). SM2: row F23 cites Table S2 (not "Table 7"),
+  rows U13 and U14 cite E10 (not E9), and the Part B tables are renamed
+  U1–U9. The six host-specific genera were described as "all Pinaceae";
+  one (Pseudoboletus) has the fungus Scleroderma as its specific host.
 
 ---
 
