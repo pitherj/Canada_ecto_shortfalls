@@ -2,3 +2,6 @@ source,file,retrieved_on,evidence
 BioTIME,biotime/biotime_v2_rawdata_2025.rds,2026-03-05,"Date of download recorded in SM1 (Prestonian methods); the file holds no date of its own"
 BioTIME,biotime/biotime_metadata.csv,2026-03-05,"Downloaded with the raw data above"
 MycoCosm,mycocosm/mycocosm_organism_list.csv,2026-03-05,"Date of download recorded in SM1 (Darwinian methods); the file holds no date of its own"
+BIEN,snapshots/bien_nsr_native_species.csv,2026-11-17,"Rebuilt by 06 with downloads allowed (Part C, task C3); file timestamp"
+BIEN,snapshots/bien_ecm_growthforms.csv,2026-11-17,"Rebuilt by 06 with downloads allowed (Part C, task C3); file timestamp"
+BIEN,snapshots/bien_ecm_growthforms_queried.csv,2026-11-17,"Rebuilt with the growth-form file above"

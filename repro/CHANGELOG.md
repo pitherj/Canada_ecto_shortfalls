@@ -16,6 +16,22 @@ history (`git log`) holds the full record of every change.
   Canada's ~10 arc-minute grid cells. The main text now reports these numbers
   instead of calling the shortfall "enormous". Figure 3 is unchanged.
 
+- **BIEN/NSR snapshots rebuilt (C3, `06`). No change to results.** The two
+  legacy snapshot files (`bien_nsr_native_species.csv` in the natives-only
+  format, and `bien_ecm_growthforms.csv` without its list of species queried)
+  were moved to `../ECM_manuscript_attic/snapshots_legacy_2026-11-17/` and
+  rebuilt on 17 November 2026 by running `06` with downloads allowed. The new
+  native file records all 15,605 species sent to NSR with the status each
+  received, so it can now be checked for lost batches; the two legacy-format
+  warnings no longer appear. The rebuild returned the same 4,580 native species
+  and identical BIEN growth-form records, and the host list is byte-for-byte
+  identical (272 species), so nothing downstream was re-run.
+
+- **Study concentration numbers (C8, `04`). Adds numbers.** `04` now saves the
+  number of GlobalFungi studies behind the Canadian samples (19) and the share
+  of samples from the largest study (34.85%) and the five largest (82.33%),
+  for the study-concentration limitation paragraph.
+
 ## 2026-11 — Part B corrections (independent audit, 16 November)
 
 Changes to outputs (no number printed in the manuscript, SM1 or SM2 changes
