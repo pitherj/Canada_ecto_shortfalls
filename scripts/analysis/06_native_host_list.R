@@ -334,6 +334,17 @@ unresolved_gf <- is.na(host_species_table$growth_form)
 host_species_table$growth_form[unresolved_gf]        <- "unknown"
 host_species_table$growth_form_source[unresolved_gf] <- "none"
 
+# ---- Step 7d: One label for herbaceous plants ---------------------------------
+# BIEN records herbaceous growth forms under three labels: "herb", "herb*" and
+# "forb" (BIEN does not document what the asterisk marks). They are reported as
+# one category, "herb". The label as received is kept in growth_form_raw, so
+# nothing is lost. This is done after Steps 7a-7c, so the GIFT and congener
+# fill-ins work from exactly the labels they always have.
+host_species_table <- host_species_table |>
+  dplyr::mutate(growth_form_raw = growth_form,
+                growth_form = dplyr::if_else(growth_form %in% c("herb*", "forb"),
+                                             "herb", growth_form))
+
 # ---- Step 8: Save -----------------------------------------------------------
 
 readr::write_csv(host_species_table, paths$host_species)
@@ -355,8 +366,8 @@ write_values(dplyr::bind_rows(
   value_row("host_species", "Native Canadian EcM host species", nrow(dv_hs)),
   value_row("host_species_tree", "Native host species: trees", dv_tree),
   value_row("host_species_shrub", "Native host species: shrubs", dv_shrub),
-  value_row("host_species_herb", "Native host species: neither tree nor shrub (herbaceous)",
-            nrow(dv_hs) - dv_tree - dv_shrub),
+  value_row("host_species_herb", "Native host species: herbaceous",
+            sum(dv_hs$growth_form == "herb", na.rm = TRUE)),
   value_row("growth_form_from_bien", "Host species whose growth form came from BIEN", dv_gfn("bien")),
   value_row("growth_form_from_gift", "Host species whose growth form came from GIFT", dv_gfn("gift")),
   value_row("growth_form_from_congener", "Host species whose growth form came from congeners", dv_gfn("congener")),

@@ -6,6 +6,22 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-11 — Part B corrections (independent audit, 16 November)
+
+Changes to outputs (no number printed in the manuscript, SM1 or SM2 changes
+unless stated):
+
+- **Growth-form labels (`06`).** BIEN supplies herbaceous growth forms as
+  `herb`, `herb*` and `forb`; the host list now reports all three as `herb`
+  (33 species: 30 + 2 + 1) and keeps the label as received in a new column,
+  `growth_form_raw`. The merge is made after the GIFT and congener fill-ins,
+  so those steps are unaffected. The manuscript's herb count (33, previously
+  obtained by subtraction) is unchanged; it is now counted directly.
+- **Host list (`06`).** The column `host_demonstrated`, TRUE for every row,
+  was removed.
+
+---
+
 ## 2026-11 — data fixes and clean-up (second revision)
 
 Changes that alter results (Phase 2 of the clean-up plan):
