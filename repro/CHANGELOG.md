@@ -41,6 +41,20 @@ unless stated):
   not bind). SM1 states them, and SM2 gains rows F4c and F12c, so the
   manuscript's count of SM2 decisions rises from 72 to 74. SM2 now reads
   values like the other two documents.
+- **Wallacean grain (B1, `13`). Changes results.** Table 3, the "fewer than
+  30" sentence and the Abstract counted Canadian occupancy as distinct raw
+  coordinates but worldwide occupancy as 30 arc-second cells, so 19 SH codes
+  appeared more widespread in Canada than worldwide. Canadian occupancy is now
+  counted in 30 arc-second cells too (the code already used for Figure 2,
+  moved so it always runs and saves `wallacean_cells_per_sh.csv` and
+  `wallacean_cells_per_species.csv`), and `13` stops if any taxon occupies
+  more cells in Canada than worldwide. Changes: named species under 30 cells
+  in Canada 896 → 900 (85% → 86%); SH codes 1,950 → 1,955 (90% → 91%);
+  Table 3 named species Q1 2 → 1, maximum 280 → 247; SH codes Q3 10 → 9,
+  maximum 306 → 248. Medians (5 and 3) and the worldwide column are
+  unchanged. Figure 2 is unchanged. The Abstract's median (5) is unchanged
+  but now counts cells; its wording, the "fewer than 30" sentence, SM1
+  "Definition of a site" and SM2 row D7 were revised to match.
 
 ---
 

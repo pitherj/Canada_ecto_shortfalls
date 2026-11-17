@@ -58,6 +58,8 @@ OUTPUTS <- c(
   "data_derived/tables/table_2.csv",
   "data_derived/tables/table_3.csv",
   "data_derived/values/wallacean_values.csv",
+  "data_derived/wallacean/wallacean_cells_per_sh.csv",
+  "data_derived/wallacean/wallacean_cells_per_species.csv",
   "data_derived/wallacean/wallacean_global_gf_locs_per_sh.csv",
   "data_derived/wallacean/wallacean_global_gf_locs_per_species.csv",
   "data_derived/wallacean/wallacean_location_summary.csv",
@@ -165,6 +167,28 @@ readr::write_csv(locs_species,
                  file.path(paths$out_wallacean, "wallacean_locs_per_species.csv"))
 readr::write_csv(sampling_intensity,
                  file.path(paths$out_wallacean, "wallacean_sampling_intensity.csv"))
+
+# ---- 2b. Occupied 30 arc-second cells per taxon in Canada (GlobalFungi) ------
+# Occupancy at the same grain as the worldwide comparison (Step 5): distinct
+# 30 arc-second grid cells (~1 km^2) per SH code and per named species. These
+# counts feed Table 3, the "fewer than 30" sentence, the Abstract and Figure 2,
+# so Canadian and worldwide occupancy are counted the same way. (The per-taxon
+# location tables above still count distinct coordinates.)
+gf_can <- emf |>
+  dplyr::filter(source == "GlobalFungi", coord_in_canada == TRUE,
+                !is.na(lat), !is.na(lon)) |>
+  dplyr::mutate(grid_lat = snap_30arcsec(lat), grid_lon = snap_30arcsec(lon))
+
+occ_sh_canada <- gf_can |>
+  dplyr::distinct(sh_code, grid_lat, grid_lon) |>
+  dplyr::count(sh_code, name = "n_canada")
+occ_sp_canada <- gf_can |>
+  dplyr::filter(!is.na(species), !grepl("_sp$", species)) |>
+  dplyr::distinct(species, grid_lat, grid_lon) |>
+  dplyr::count(species, name = "n_canada")
+
+readr::write_csv(occ_sh_canada, file.path(paths$out_wallacean, "wallacean_cells_per_sh.csv"))
+readr::write_csv(occ_sp_canada, file.path(paths$out_wallacean, "wallacean_cells_per_species.csv"))
 
 # ---- 5. Global GF locations per Canadian SH code and named species ----------
 #
@@ -349,19 +373,7 @@ if (!file.exists(paths$fig_wallacean_occ) &&
 
   library(patchwork)   # provides the | and / plot-composition operators
 
-  # Canada-scope occupancy: distinct 30 arc-second cells per taxon
-  gf_can <- emf |>
-    dplyr::filter(source == "GlobalFungi", coord_in_canada == TRUE,
-                  !is.na(lat), !is.na(lon)) |>
-    dplyr::mutate(grid_lat = snap_30arcsec(lat), grid_lon = snap_30arcsec(lon))
-
-  occ_sh_canada <- gf_can |>
-    dplyr::distinct(sh_code, grid_lat, grid_lon) |>
-    dplyr::count(sh_code, name = "n_canada")
-  occ_sp_canada <- gf_can |>
-    dplyr::filter(!is.na(species), !grepl("_sp$", species)) |>
-    dplyr::distinct(species, grid_lat, grid_lon) |>
-    dplyr::count(species, name = "n_canada")
+  # Canada-scope occupancy: occ_sh_canada and occ_sp_canada (Step 2b)
 
   # Global-scope occupancy: pre-computed per taxon in Step 5
   global_sp <- readr::read_csv(out_global_gf_sp, show_col_types = FALSE)
@@ -413,18 +425,24 @@ dv_wv  <- function(ds, level, col) dv_wall[[col]][dv_wall$dataset == ds & dv_wal
 # with fewer than 30, within Canada and across the worldwide GlobalFungi v5
 # dataset. Taxa absent from the global lookup are treated as < 30 (they occur
 # only in Canadian records).
+# Canadian occupancy is counted in 30 arc-second cells (Step 2b), the same
+# grain as the worldwide counts, so a taxon can never occupy more cells in
+# Canada than worldwide; the run stops if one does.
 dv_occ <- function(can, glob, key) {
-  can  <- dplyr::filter(can, dataset == "GlobalFungi")
   gmap <- stats::setNames(glob$n_locs_global, glob[[key]])
-  q    <- stats::quantile(can$n_locations, c(.25, .5, .75), names = FALSE)
+  q    <- stats::quantile(can$n_canada, c(.25, .5, .75), names = FALSE)
   gl   <- dplyr::coalesce(unname(gmap[can[[key]]]), 0L)
+  if (any(can$n_canada > gl))
+    stop(sum(can$n_canada > gl), " taxa occupy more 30 arc-second cells in Canada than ",
+         "worldwide (by ", key, "); the Canadian and worldwide counts must use the same grain.",
+         call. = FALSE)
   tibble::tibble(n = nrow(can), q1 = q[1], med = q[2], q3 = q[3],
-                 mx = max(can$n_locations), lt_can = sum(can$n_locations < 30),
+                 mx = max(can$n_canada), lt_can = sum(can$n_canada < 30),
                  lt_glob = sum(gl < 30))
 }
 dv_rd <- function(f) readr::read_csv(file.path(paths$out_wallacean, f), show_col_types = FALSE)
-dv_occ_sh <- dv_occ(dv_rd("wallacean_locs_per_sh.csv"), dv_rd("wallacean_global_gf_locs_per_sh.csv"), "sh_code")
-dv_occ_sp <- dv_occ(dv_rd("wallacean_locs_per_species.csv"), dv_rd("wallacean_global_gf_locs_per_species.csv"), "species")
+dv_occ_sh <- dv_occ(dv_rd("wallacean_cells_per_sh.csv"), dv_rd("wallacean_global_gf_locs_per_sh.csv"), "sh_code")
+dv_occ_sp <- dv_occ(dv_rd("wallacean_cells_per_species.csv"), dv_rd("wallacean_global_gf_locs_per_species.csv"), "species")
 dv_t3 <- dplyr::bind_rows(dplyr::mutate(dv_occ_sp, level = "species"),
                           dplyr::mutate(dv_occ_sh, level = "sh_code")) |>
   dplyr::mutate(pct_lt_can = 100 * lt_can / n, pct_lt_glob = 100 * lt_glob / n) |>
@@ -455,6 +473,8 @@ write_values(dplyr::bind_rows(
             dv_wv("GlobalFungi", "Species", "n_taxa")),
   value_row("wall_species_median_locations", "Median sampling locations per GlobalFungi named species",
             dv_wv("GlobalFungi", "Species", "median_locs")),
+  value_row("wall_species_median_cells",
+            "Median 30 arc-second cells occupied in Canada per GlobalFungi named species", dv_occ_sp$med),
   value_row("occ_sp_n", "Table 3: GlobalFungi named species", dv_occ_sp$n),
   value_row("occ_sh_n", "Table 3: GlobalFungi SH codes", dv_occ_sh$n),
   value_row("occ_sh_lt30_canada", "SH codes in fewer than 30 cells in Canada", dv_occ_sh$lt_can),
