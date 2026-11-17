@@ -74,7 +74,8 @@ OUTPUTS <- c(
   "data_derived/checkpoints/genbank_itsx_no_detections.txt",
   "data_derived/checkpoints/genbank_vsearch_hits.txt",
   "data_derived/checkpoints/genbank_vsearch_query.fasta",
-  "data_derived/genbank_emf_canada_long.csv"
+  "data_derived/genbank_emf_canada_long.csv",
+  "data_derived/values/genbank_values.csv"
 )
 
 # UNITE FASTA: pinned reference, not auto-detected (see 00_setup.R). This MUST match
@@ -441,4 +442,15 @@ if (!file.exists(paths$gb_long_out)) {
   # here uses na.rm = TRUE so the NA is not counted as its own "distinct SH".
   readr::write_csv(hits, paths$gb_long_out)
 }
+
+
+# =============================================================================
+# Values for the documents
+# =============================================================================
+# The GenBank access date, read from the snapshot's own fetch log (the local
+# time of the search, which the log records as Pacific time).
+dv_log <- readLines(paths$snap_gb_fetch_log, warn = FALSE)
+dv_ts  <- sub("^\\s*Fetch timestamp\\s*:\\s*", "", grep("Fetch timestamp", dv_log, value = TRUE)[1])
+write_values(value_row("genbank_retrieved", "Date GenBank was searched and records retrieved (Pacific time)",
+                       format_date(substr(dv_ts, 1, 10))), "genbank")
 

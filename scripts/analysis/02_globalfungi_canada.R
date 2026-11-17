@@ -369,6 +369,7 @@ if (!file.exists(paths$gf_long_out)) {
 # they compute nothing themselves.
 dv_gfst  <- readr::read_csv(paths$gf_sample_type_tally, show_col_types = FALSE)
 dv_gfstf <- readr::read_csv(paths$gf_sample_type_filter, show_col_types = FALSE)
+dv_meta  <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE, guess_max = Inf)
 dv_pct <- function(scope, types)
   sum(dv_gfst$pct[dv_gfst$scope == scope & dv_gfst$sample_type %in% types])
 write_values(dplyr::bind_rows(
@@ -383,5 +384,8 @@ write_values(dplyr::bind_rows(
             dv_pct("canada", "root")),
   value_row("gf_samples_dropped_sample_type",
             "Canadian GlobalFungi samples dropped by the soil-and-root sample-type filter",
-            sum(dv_gfstf$n_samples[!dv_gfstf$kept]))
+            sum(dv_gfstf$n_samples[!dv_gfstf$kept])),
+  value_row("gf_gsm_samples_canada",
+            "Canadian GlobalFungi samples from the Global Soil Mycobiome consortium (paper_ID Tedersoo_2021_TJ)",
+            sum(dv_meta$paper_ID == "Tedersoo_2021_TJ", na.rm = TRUE))
 ), "globalfungi")

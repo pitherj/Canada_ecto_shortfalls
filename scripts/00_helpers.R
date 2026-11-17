@@ -643,6 +643,28 @@ write_values <- function(rows, topic) {
   readr::write_csv(rows, file.path(paths$values_dir, paste0(topic, "_values.csv")))
 }
 
+# format_date(): a date as the documents print it, e.g. "5 March 2026". (The
+# format code "%-d" for a day without a leading zero does not work on every
+# computer; on some it prints a literal "-d", so the day is built separately.)
+format_date <- function(d) {
+  d <- as.Date(d)
+  paste(as.integer(format(d, "%d")), format(d, "%B %Y"))
+}
+
+# retrieval_date(): the download date of a raw file, from paths$retrieval_dates,
+# formatted as the documents print dates ("5 March 2026"). Stops if the file is
+# not listed, so a date can never go missing silently.
+#   file : path relative to data_raw/, as listed (e.g. "biotime/biotime_metadata.csv")
+retrieval_date <- function(file) {
+  d <- readr::read_csv(paths$retrieval_dates, show_col_types = FALSE,
+                       col_types = readr::cols(.default = "c"))
+  x <- d$retrieved_on[d$file == file]
+  if (length(x) != 1L)
+    stop("retrieval_date(): ", file, " is not listed exactly once in ",
+         paths$retrieval_dates, call. = FALSE)
+  format_date(x)
+}
+
 # write_table(): write one display table (data_derived/tables/<name>.csv).
 write_table <- function(tbl, name) {
   dir.create(paths$tables_dir, showWarnings = FALSE, recursive = TRUE)

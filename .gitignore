@@ -43,6 +43,7 @@ renv/staging/
 # pipeline's inputs are documented even without the data present.
 data_raw/*
 !data_raw/DATA-DICTIONARY.md
+!data_raw/RETRIEVAL_DATES.csv
 
 # ---- Derived data -----------------------------------------------------------
 # Every file here is regenerated from data_raw/ by scripts/run_all.R (checkpoint

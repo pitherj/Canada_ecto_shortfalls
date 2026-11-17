@@ -228,5 +228,9 @@ dv_traits <- readr::read_csv(file.path(paths$out_raunkiaeran, "raunkiaeran_trait
                              show_col_types = FALSE)
 write_table(dplyr::select(dv_traits, trait_label, trait_class, n_documented, n_total,
                           pct_documented), "table_4")
-write_values(value_row("trait_genera", "EcM fungal genera detected in Canada (Table 4)",
-                       dv_traits$n_total[1]), "raunkiaeran")
+write_values(dplyr::bind_rows(
+  value_row("trait_genera", "EcM fungal genera detected in Canada (Table 4)", dv_traits$n_total[1]),
+  value_row("host_specific_genera_n", "Canadian EcM genera with a FungalTraits host-specificity entry",
+            nrow(readr::read_csv(file.path(paths$out_raunkiaeran, "raunkiaeran_specific_hosts.csv"),
+                                 show_col_types = FALSE)))
+), "raunkiaeran")

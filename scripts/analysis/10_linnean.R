@@ -606,6 +606,12 @@ dv_s4_levels <- c("In our data under another name",
                   "No ITS sequences found")
 dv_s4_cat <- table(factor(dv_s4_all$category, levels = dv_s4_levels))
 dv_s4 <- dplyr::filter(dv_s4_all, category != dv_s4_levels[1])
+# FungalTraits size, and the GBIF download (size before filtering, and its date,
+# read from the time stamp of the file inside the archived zip)
+dv_ft <- readr::read_csv(paths$fungaltraits, show_col_types = FALSE)
+dv_gbif <- readr::read_csv(gbif_ckpt, na = "NA", show_col_types = FALSE,
+  col_types = readr::cols(decimalLatitude = "d", decimalLongitude = "d", .default = "c"))
+dv_zip_date <- as.Date(utils::unzip(paths$gbif_zip, list = TRUE)$Date[1])
 write_values(dplyr::bind_rows(
   dv_rows,
   value_row("ft_ecm_genera_pct_in_canada", "% of FungalTraits EcM genera observed in Canada",
@@ -621,6 +627,10 @@ write_values(dplyr::bind_rows(
   value_row("vangalen_n", "van Galen et al. (2025) Canadian forest and tundra samples", nrow(dv_vg)),
   value_row("vangalen_pct", "Mean % of EcM OTUs unassigned in those samples (whole percent)",
             round(100 * mean(dv_vg$Prop_EcM_OTUs_unassigned))),
+  value_row("ft_genera", "Genera in FungalTraits v1.2", dplyr::n_distinct(dv_ft$GENUS)),
+  value_row("gbif_records", "GBIF download: occurrence records before filtering", nrow(dv_gbif)),
+  value_row("gbif_datasets", "GBIF download: datasets contributing records", dplyr::n_distinct(dv_gbif$datasetKey)),
+  value_row("gbif_retrieved", "GBIF download: date created", format_date(dv_zip_date)),
   value_row("s4_n_checked", "Table S4: genera checked by sequence", nrow(dv_s4_all)),
   value_row("s4_n_other_name", "Table S4: genera in our data under another name", dv_s4_cat[[1]]),
   value_row("s4_n_canadian_not_ours", "Table S4: genera with Canadian ITS sequences in GenBank, not in our dataset", dv_s4_cat[[2]]),
@@ -630,7 +640,7 @@ write_values(dplyr::bind_rows(
   value_row("s4_no_canadian_its", "Table S4: genera with no Canadian ITS sequence anywhere in GenBank",
             sum(dv_s4_all$category %in% c("ITS sequences exist, none from Canada", "No ITS sequences found"))),
   value_row("s4_retrieved", "Table S4: date the GenBank genus records were retrieved",
-            format(as.Date(max(dv_s4_all$retrieved_on, na.rm = TRUE)), "%-d %B %Y"))
+            format_date(max(dv_s4_all$retrieved_on, na.rm = TRUE)))
 ), "linnean")
 write_table(dplyr::select(dv_s4, genus, gbif_records, gbif_species, n_genbank_hits,
                           n_canadian, category), "table_s4")

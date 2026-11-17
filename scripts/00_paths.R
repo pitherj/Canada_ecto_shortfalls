@@ -30,6 +30,9 @@ paths <- list(
   # Each is written by its script on a first run (when absent) and only read
   # afterwards. To refresh one, delete it and re-run the script that writes it.
   snapshots           = here::here("data_raw", "snapshots"),
+  # Download dates of raw files that do not record their own (BioTIME,
+  # MycoCosm). One row per file: source, file, retrieved_on, evidence.
+  retrieval_dates     = here::here("data_raw", "RETRIEVAL_DATES.csv"),
   snap_gb_ids         = here::here("data_raw", "snapshots", "genbank_emf_canada_ids.txt"),           # 03
   snap_gb_fasta       = here::here("data_raw", "snapshots", "genbank_emf_canada.fasta"),             # 03
   snap_gb_meta        = here::here("data_raw", "snapshots", "genbank_emf_canada_metadata.csv"),      # 03

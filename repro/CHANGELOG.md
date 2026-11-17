@@ -19,6 +19,20 @@ unless stated):
   obtained by subtraction) is unchanged; it is now counted directly.
 - **Host list (`06`).** The column `host_demonstrated`, TRUE for every row,
   was removed.
+- **Typed values now computed (B3, B4, B10).** Values typed into the
+  documents are now written by scripts: Global Soil Mycobiome samples in
+  Canada (`02`), the GenBank access date (`03`, from the snapshot's fetch
+  log), FungalTraits genus count and the GBIF download size and date (`10`,
+  the date from the time stamp inside the archived zip), the BioTIME species
+  recorded in Canada and the BioTIME date (`16`), the MycoCosm date (`17`),
+  the genera with a host-specificity entry (`19`) and the ecozone count (`20`).
+  BioTIME and MycoCosm hold no date of their own, so their download dates are
+  recorded once in `data_raw/RETRIEVAL_DATES.csv`. Three printed values
+  change: the GenBank access date, 29 → 30 June 2026 (the fetch log records
+  30 June, 23:48 PDT); FungalTraits "over 160,000 fungal genera" → 10,765
+  (the genera in the v1.2 file); and the Table S4 retrieval date, which
+  printed as "-d November 2026" because the date format `%-d` does not work
+  on every computer, → 14 November 2026.
 
 ---
 

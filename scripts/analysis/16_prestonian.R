@@ -303,11 +303,17 @@ readr::write_csv(prestonian_summary,
 # Prestonian numbers used in the text.
 # The manuscript and SM1 read these by key (see write_values() in 00_helpers.R);
 # they compute nothing themselves.
-write_values(summary_value_rows(
+dv_rows <- summary_value_rows(
   readr::read_csv(file.path(paths$out_prestonian, "prestonian_summary.csv"), show_col_types = FALSE),
   c(
     biotime_pct_absent = "% of our EcM named taxa absent from BioTIME",
     biotime_fungi_species = "BioTIME species names in fungi studies",
     biotime_n_absent = "EcM named taxa (species) with NO BioTIME record",
-    biotime_named_species = "EcM species (UNITE, named) in our Canadian dataset"
-  )), "prestonian")
+    biotime_named_species = "EcM species (UNITE, named) in our Canadian dataset",
+    biotime_species_matched = "BioTIME species matching our EcM species (exact)"
+  ))
+write_values(dplyr::bind_rows(
+  dv_rows,
+  value_row("biotime_retrieved", "Date BioTIME was downloaded",
+            retrieval_date("biotime/biotime_v2_rawdata_2025.rds"))
+), "prestonian")
