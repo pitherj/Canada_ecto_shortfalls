@@ -1,5 +1,5 @@
 # =============================================================================
-# 09_linnean.R  —  Linnean shortfall: taxonomic richness; Table S4
+# 10_linnean.R  —  Linnean shortfall: taxonomic richness; Table S4
 # =============================================================================
 # PURPOSE
 #   How many EcM fungal taxa are recorded in Canada, at each taxonomic level,
@@ -38,7 +38,7 @@
 #     linnean_table_s4_sequence_matches.csv  one row per sequence checked
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   Table 1, Table 2, Table S4, Figure S5 (via 19), in-text Linnean results.
+#   Table 1, Table 2, Table S4, Figure S5 (via 25), in-text Linnean results.
 #
 # RE-RUN WHEN
 #   The EcM dataset (04) changes. Table S4 downloads only genera not already
@@ -145,7 +145,7 @@ pct_gf_sp        <- round(100 * n_gf_sh_with_sp / n_gf_sh_total, 1)
 
 # --- 4b. GenBank: total EcM sequence records ---------------------------------
 # Every retained GenBank record cleared the 98.5% vsearch identity threshold by
-# construction (see 03_genbank.R), so no additional identity filter is applied
+# construction (see 03_genbank_sh_assignment.R), so no additional identity filter is applied
 # here — we simply report the total record count. The `identity` column
 # (vsearch alignment identity) is summarised below for reference only.
 
@@ -349,7 +349,7 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
   # under another name (a synonym, or a genus UNITE files differently). Names
   # cannot settle this automatically, so sequences do. For each candidate genus:
   #   1. Download its fungal ITS records from GenBank, worldwide ("Genus"
-  #      [Organism] plus the ITS terms used in 03_genbank.R), with each
+  #      [Organism] plus the ITS terms used in 03_genbank_sh_assignment.R), with each
   #      record's location field and coordinates. Cached in
   #      paths$table_s4_genbank_dir; a genus not yet in the cache is downloaded
   #      automatically.
@@ -557,7 +557,7 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
   readr::write_csv(table_s4, paths$table_s4, na = "")
 
   # GBIF records of genera confirmed to lack Canadian ITS sequences (c, d):
-  # plotted as "without sequence data" in Figure S5 (19_sampling_maps.R).
+  # plotted as "without sequence data" in Figure S5 (25_sampling_maps.R).
   gbif_ecm_nosequence |>
     dplyr::filter(genus %in% table_s4$genus[table_s4$category %in% category_levels[3:4]]) |>
     readr::write_csv(paths$gbif_ecm_nosequence_confirmed)

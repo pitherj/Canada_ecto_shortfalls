@@ -1,5 +1,5 @@
 # =============================================================================
-# 08_host_rasters.R  —  Rasterize the BIEN2 host ranges
+# 07_host_range_rasters.R  —  Rasterize the BIEN2 host ranges
 # =============================================================================
 # PURPOSE
 #   Load the BIEN2 range shapefiles of the native Canadian EcM host species,
@@ -12,7 +12,7 @@
 #
 # INPUTS
 #   data_derived/ecm_native_canada_host_species.csv  (06)
-#   data_raw/bien2_ranges/                            (07)
+#   data_raw/bien2_ranges/                            (A05)
 #   paths$canada_bound                                (01)
 #
 # OUTPUTS
@@ -22,11 +22,11 @@
 #                                                        host species (named)
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   Figure 4 and the Eltonian habitat results (via 18); the
-#   geographic-possibility check (21).
+#   Figure 4 and the Eltonian habitat results (via 21); the
+#   geographic-possibility check (24).
 #
 # RE-RUN WHEN
-#   The host list (06), the ranges (07) or the Canada boundary (01) change.
+#   The host list (06), the ranges (A05) or the Canada boundary (01) change.
 #   Delete the checkpoint and rasters to rebuild. Runtime: ~1-5 min to load
 #   shapefiles, ~5-20 min to rasterize.
 # =============================================================================
@@ -41,7 +41,7 @@ sf::sf_use_s2(FALSE)  # Use GEOS rather than S2 for intersection operations
 
 if (!file.exists(paths$host_species)) {
   stop("Host species file not found: ", paths$host_species,
-       "\nRun 06_host_species.R first.")
+       "\nRun 06_native_host_list.R first.")
 }
 host_tbl        <- readr::read_csv(paths$host_species, show_col_types = FALSE)
 em_canada_species <- host_tbl$species
@@ -54,7 +54,7 @@ if (file.exists(paths$bien_ranges)) {
 
   if (!dir.exists(paths$bien2_ranges_dir)) {
     stop("BIEN2 ranges directory not found: ", paths$bien2_ranges_dir,
-         "\nRun scripts/07_bien2_ranges.R first.")
+         "\nRun scripts/A05_bien2_ranges.R first.")
   }
 
   range_list <- lapply(em_canada_species, function(sp) {

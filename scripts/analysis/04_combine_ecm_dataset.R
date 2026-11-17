@@ -13,9 +13,9 @@
 #   (loaded as `emf` by 00_setup.R).
 #
 # INPUTS
-#   paths$gf_long_out    GlobalFungi records (02_globalfungi.R)
-#   paths$gb_long_out    GenBank records (03_genbank.R)
-#   paths$canada_bound   Canada boundary (01_spatial_data.R)
+#   paths$gf_long_out    GlobalFungi records (02_globalfungi_canada.R)
+#   paths$gb_long_out    GenBank records (03_genbank_sh_assignment.R)
+#   paths$canada_bound   Canada boundary (01_spatial_layers.R)
 #   paths$fungaltraits   FungalTraits v1.2 (data_raw, pinned)
 #
 # OUTPUTS (data_derived/)
@@ -69,13 +69,13 @@ if (!(file.exists(paths$emf_combined))) {
   # downstream use only records with coord_in_canada == TRUE.
   #
   # coords_in_canada() (00_setup.R) tests each point against the Canada
-  # boundary (simplified at 1 km in 01_spatial_data.R) buffered by 2 km. The
+  # boundary (simplified at 1 km in 01_spatial_layers.R) buffered by 2 km. The
   # buffer absorbs that simplification and small coordinate imprecision at
   # coastal and island sites.
   combined$coord_in_canada <- coords_in_canada(combined$lat, combined$lon)
 
   # ---- 1b. GenBank location rule: which GenBank records are Canadian? -------
-  # The GenBank search matches "Canada" anywhere in a record (03_genbank.R), so
+  # The GenBank search matches "Canada" anywhere in a record (03_genbank_sh_assignment.R), so
   # each record's own location evidence decides whether it is kept:
   #   - its location field (country_gb, GenBank's /geo_loc_name) begins with
   #     "Canada"                                           -> kept;
@@ -88,7 +88,7 @@ if (!(file.exists(paths$emf_combined))) {
   # Where the field and the coordinates disagree, the field decides. Such a
   # record is kept, but its coordinates fail the check in 1a, so it is left out
   # of spatial analyses. GlobalFungi records were already restricted to
-  # Canada by their own country field in 02_globalfungi.R.
+  # Canada by their own country field in 02_globalfungi_canada.R.
   #
   # `location_evidence` records which case applies to each GenBank record.
   # Dropped records are written, with the reason, to paths$genbank_excluded,
@@ -141,7 +141,7 @@ if (!(file.exists(paths$emf_combined))) {
 # A record whose genus is in FungalTraits but NOT listed as EcM is never
 # admitted: FungalTraits has classified it. The rules are implemented in
 # ecm_reference() and classify_ecm() in 00_setup.R (FAMILY_ECM_MIN_FRAC is set
-# there), and shared with 09_linnean.R.
+# there), and shared with 10_linnean.R.
 #
 # Records admitted by the family rule have no genus-level traits. They get the
 # family's EcM lineage if every EcM genus in that family shares one lineage,
@@ -160,7 +160,7 @@ if (!(file.exists(paths$emf_data))) {
   # FungalTraits v1.2: pinned reference file (see 00_setup.R and
   # data_raw/fungaltraits/fungaltraits_version.txt for provenance).
   # ecm_reference() and classify_ecm() are defined in 00_setup.R, so this
-  # script and 09_linnean.R use one identical EcM definition.
+  # script and 10_linnean.R use one identical EcM definition.
   ref <- ecm_reference()
 
   # Genus-level traits joined to records admitted by the genus rule.

@@ -1,5 +1,5 @@
 # =============================================================================
-# 11_wallacean.R  —  Wallacean shortfall: geographic sampling coverage
+# 13_wallacean.R  —  Wallacean shortfall: geographic sampling coverage
 # =============================================================================
 # PURPOSE
 #   How widely across Canada have EcM fungi been sampled, and from how many
@@ -42,7 +42,7 @@
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Table 3, Figure 2, in-text Wallacean results. (The sampling maps come
-#   from 17 and 19.)
+#   from 20 and 25.)
 #
 # RE-RUN WHEN
 #   The EcM dataset (04) changes.
@@ -153,7 +153,7 @@ readr::write_csv(sampling_intensity,
 # bundled species columns, so that GlobalFungi and GenBank SH codes are
 # interpreted against an identical reference — the same invariant every other
 # taxonomy join in this pipeline relies on (see the SH-build-mismatch
-# discussion in 02_globalfungi.R).
+# discussion in 02_globalfungi_canada.R).
 #
 # The SH-level matrix is then queried ONCE (Step 5c) for the union of:
 #   (a) Canadian SH codes (Step 5a) — at least one georeferenced Canadian
@@ -182,7 +182,7 @@ readr::write_csv(sampling_intensity,
 # and intended to be run once, on demand, rather than as part of routine
 # pipeline re-runs (consistent with the "run separately by the user" pattern
 # already used for the Table S1 global comparator stages; see
-# scripts/13_wallacean_global_comparator.R). Because both output files are
+# scripts/15_wallacean_global_comparator.R). Because both output files are
 # produced from a single shared read, the sentinel guard regenerates both
 # together if either is missing.
 
@@ -204,7 +204,7 @@ if (!file.exists(out_global_gf_sp) || file.size(out_global_gf_sp) == 0L ||
 
   # -- 5b. Per-species crosswalk: every named Canadian species mapped to ALL
   # globally-known SH codes carrying that UNITE species epithet, read from
-  # our own UNITE lookup (built in 02_globalfungi.R Step 1) rather than from GlobalFungi's
+  # our own UNITE lookup (built in 02_globalfungi_canada.R Step 1) rather than from GlobalFungi's
   # bundled species table. sh_code is unique per row in this lookup (one
   # representative sequence per SH), so this is a clean many-to-one join key.
   named_species <- emf |>

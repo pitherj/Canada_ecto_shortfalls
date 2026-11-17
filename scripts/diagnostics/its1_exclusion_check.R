@@ -7,14 +7,14 @@
 #   independently, and because it lets GenBank records be processed the same
 #   way (ITS2 only). This check measures what that choice leaves out: it takes
 #   the Canadian samples sequenced for ITS1 only, applies every other filter
-#   used in 02_globalfungi.R (unmanipulated; soil or root), keeps their EcM
+#   used in 02_globalfungi_canada.R (unmanipulated; soil or root), keeps their EcM
 #   records (same EcM definition as 04, classify_ecm() in 00_setup.R), and
 #   counts what they would add to the EcM dataset.
 #
 # INPUTS
 #   paths$gf_metadata      GlobalFungi v5 sample metadata (data_raw)
 #   paths$gf_sh_abundance  GlobalFungi v5 SH abundance matrix (~13 GB, data_raw)
-#   paths$unite_taxonomy   SH -> taxonomy lookup (02_globalfungi.R)
+#   paths$unite_taxonomy   SH -> taxonomy lookup (02_globalfungi_canada.R)
 #   emf                    the EcM dataset (04_combine_ecm_dataset.R)
 #
 # OUTPUTS
@@ -37,7 +37,7 @@ source(here::here("scripts", "00_setup.R"))
 if (!exists("emf")) stop("The EcM dataset is missing: run 01-04 first.")
 
 # ---- Step 1: Canadian ITS1-only samples passing the other filters ------------
-# Same filters as Step 2 of 02_globalfungi.R, except the barcode region.
+# Same filters as Step 2 of 02_globalfungi_canada.R, except the barcode region.
 meta <- data.table::fread(paths$gf_metadata, sep = "\t", quote = "") |>
   as.data.frame()
 its1_meta <- dplyr::filter(meta,
@@ -48,7 +48,7 @@ its1_meta <- dplyr::filter(meta,
 rm(meta)
 
 # ---- Step 2: their rows of the SH abundance matrix ---------------------------
-# Same awk approach as Step 3 of 02_globalfungi.R: keep the header line and
+# Same awk approach as Step 3 of 02_globalfungi_canada.R: keep the header line and
 # every row whose first field (sample_ID) is in the ID list.
 ids_file <- tempfile(fileext = ".txt")
 sub_file <- tempfile(fileext = ".tsv")

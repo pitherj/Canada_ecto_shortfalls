@@ -1,5 +1,5 @@
 # =============================================================================
-# 21_geographic_possibility.R
+# 24_eltonian_geographic_possibility.R
 #   Sensitivity analysis: how much of the "full potential interaction matrix"
 #   reported in the Eltonian section is geographically possible at all?
 # =============================================================================
@@ -17,7 +17,7 @@
 #   It READS pipeline inputs and WRITES ONLY to data_derived/geo_possibility/.
 #
 # THE QUESTION
-#   scripts/18_eltonian.R section A3c reports the Canadian host x named-EcM-
+#   scripts/21_eltonian_canada.R section A3c reports the Canadian host x named-EcM-
 #   fungal-species matrix as
 #       n_host_species  x  n_named_fungal_species  =  the full grid of cells
 #   and states what percentage of those cells is empty. That framing
@@ -71,9 +71,9 @@
 #   run_log.txt                           console summary of this run
 #
 # HOW TO RUN
-#   From the project root:  source(here::here("scripts", "21_geographic_possibility.R"))
+#   From the project root:  source(here::here("scripts", "analysis", "24_eltonian_geographic_possibility.R"))
 #   or as part of scripts/run_all.R. Runtime is a few minutes, dominated by the
-#   100 km buffered-distance grain. Must be run AFTER 18_eltonian.R: it reads
+#   100 km buffered-distance grain. Must be run AFTER 21_eltonian_canada.R: it reads
 #   that script's outputs and stops if its own denominator does not reproduce
 #   them exactly.
 # =============================================================================
@@ -83,9 +83,9 @@
 # SECTION 0.  Setup, configuration, and the random seed
 #
 # INPUTS
-#   emf (04); the native host list (06); BIEN ranges and host rasters (07,
-#   08); ecoregions (01); eltonian_summary.csv and
-#   eltonian_species_occurrence_counts.csv (18), whose denominator this script
+#   emf (04); the native host list (06); BIEN ranges and host rasters (A05,
+#   07); ecoregions (01); eltonian_summary.csv and
+#   eltonian_species_occurrence_counts.csv (21), whose denominator this script
 #   must reproduce exactly or it stops.
 #
 # MANUSCRIPT ITEMS IT FEEDS
@@ -93,7 +93,7 @@
 #   geographic-possibility check.
 #
 # RE-RUN WHEN
-#   18 is re-run, or any of its inputs change. Must run after 18.
+#   21 is re-run, or any of its inputs change. Must run after 21.
 # =============================================================================
 # Sourcing 00_setup.R gives us the canonical `paths` list, the CRS constants,
 # and the loaded `emf` occurrence table. It is read-only for our purposes: the
@@ -136,7 +136,7 @@ say <- function(...) {
   cat(txt, "\n", sep = "", file = log_file, append = TRUE)
 }
 
-say("21_geographic_possibility.R  |  run ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
+say("24_eltonian_geographic_possibility.R  |  run ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
 say("random seed = ", SEED)
 say(strrep("=", 78))
 
@@ -155,14 +155,14 @@ say(strrep("=", 78))
 say("\n[1] Loading inputs")
 
 # ---- 1a. Host species: the ROW denominator ----------------------------------
-# This is exactly what 18_eltonian.R section A1 does: n_host_species is simply
+# This is exactly what 21_eltonian_canada.R section A1 does: n_host_species is simply
 # the number of rows in this file. No filtering.
 host_tbl       <- readr::read_csv(paths$host_species, show_col_types = FALSE)
 host_all       <- host_tbl$species
 n_host_species <- length(host_all)
 
 # ---- 1b. Named fungal species: the COLUMN denominator -----------------------
-# Exactly what 18_eltonian.R section A3c does: every distinct value of
+# Exactly what 21_eltonian_canada.R section A3c does: every distinct value of
 # emf$species that is not missing and does not end in "_sp" (i.e. is resolved to
 # a binomial), with underscores converted to spaces. Note this is taken over ALL
 # emf records, INCLUDING those with no coordinates -- a fungal species with no
@@ -179,7 +179,7 @@ n_matrix_cells <- n_host_species * n_named_fungal_species
 # ---- 1c. The observed pairs and their occurrence counts ---------------------
 # eltonian_species_occurrence_counts.csv is the long form of the observed
 # host x fungus matrix: one row per observed pair, with the number of supporting
-# occurrences. Its row count is the number of FILLED cells in 18_eltonian.R.
+# occurrences. Its row count is the number of FILLED cells in 21_eltonian_canada.R.
 occ_counts <- readr::read_csv(
   file.path(paths$out_eltonian, "eltonian_species_occurrence_counts.csv"),
   show_col_types = FALSE)
@@ -220,7 +220,7 @@ mismatches <- c(
   if (n_pairs_singleton      != submitted$n_single) sprintf("singletons: recomputed %d vs submitted %d", n_pairs_singleton, submitted$n_single)
 )
 if (length(mismatches)) {
-  stop("Denominator does NOT match scripts/18_eltonian.R section A3c:\n  ",
+  stop("Denominator does NOT match scripts/21_eltonian_canada.R section A3c:\n  ",
        paste(mismatches, collapse = "\n  "),
        "\nStopping: results would not be comparable to the submitted numbers.")
 }
@@ -229,10 +229,10 @@ say("    host species (matrix rows)      : ", n_host_species)
 say("    named fungal species (columns)  : ", n_named_fungal_species)
 say("    full matrix cells               : ", format(n_matrix_cells, big.mark = ","))
 say("    observed (filled) cells         : ", n_cells_filled)
-say("    denominator matches 18_eltonian.R section A3c: TRUE")
+say("    denominator matches 21_eltonian_canada.R section A3c: TRUE")
 
 # ---- 1e. BIEN modelled host ranges (polygons) -------------------------------
-# Produced by 08_host_rasters.R: one multipolygon per host species, in WGS84,
+# Produced by 07_host_range_rasters.R: one multipolygon per host species, in WGS84,
 # already filtered to species whose range overlaps Canada.
 ranges <- sf::st_read(paths$bien_ranges, quiet = TRUE)
 hosts_with_range <- ranges$species
@@ -258,7 +258,7 @@ ecoregions <- sf::st_read(paths$ecoregions_processed, quiet = TRUE)
 #     when lat/lon are present and inside the Canada boundary).
 #
 # NOTE ON THE RECORD UNIT. A row of `emf` is one (sample x SH-detection) record.
-# That is the same unit 18_eltonian.R counts as an "occurrence" when it builds
+# That is the same unit 21_eltonian_canada.R counts as an "occurrence" when it builds
 # eltonian_species_occurrence_counts.csv, so we use it here too. Many rows share
 # a coordinate: there are tens of thousands of records but only ~1,500 distinct
 # locations. We therefore do all spatial work ONCE per distinct location and

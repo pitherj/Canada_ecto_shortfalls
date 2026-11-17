@@ -1,5 +1,5 @@
 # =============================================================================
-# 10_dark_diversity.R  —  Dark ('undescribed') EcM fungal taxa map (Figure S1)
+# 11_linnean_dark_diversity_map.R  —  Dark ('undescribed') EcM fungal taxa map (Figure S1)
 # =============================================================================
 # PURPOSE
 #   Map the estimated percentage of undescribed ("dark") ectomycorrhizal fungal
@@ -10,7 +10,7 @@
 #   paths$van_galen_tif   van Galen et al. (2025) dark-taxa GeoTIFF (data_raw/;
 #                         band `percentage_dark_taxa`, 0-100 %)
 #   paths$canada_bound,
-#   paths$lakes_albers    basemap layers (01_spatial_data.R)
+#   paths$lakes_albers    basemap layers (01_spatial_layers.R)
 #
 # OUTPUTS (figures/)
 #   Figure-S1_dark_diversity.png        (paths$fig_dark_diversity)      -- white bg, used in SI

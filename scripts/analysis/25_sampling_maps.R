@@ -1,5 +1,5 @@
 # =============================================================================
-# 19_sampling_maps.R  —  Sampling-location overview maps
+# 25_sampling_maps.R  —  Sampling-location overview maps
 # =============================================================================
 # PURPOSE
 #   Produce the two whole-Canada sampling maps used in the manuscript:
@@ -10,16 +10,16 @@
 #
 # INPUTS
 #   paths$emf_data              combined EcM dataset (04_combine_ecm_dataset.R)
-#   paths$gbif_ecm              GBIF EcM specimen records         (09_linnean.R)
+#   paths$gbif_ecm              GBIF EcM specimen records         (10_linnean.R)
 #   paths$gbif_ecm_nosequence   GBIF records of EcM genera whose name is
 #                               absent from our data (Table S4 candidates)
-#                                                                (09_linnean.R)
+#                                                                (10_linnean.R)
 #   paths$gbif_ecm_nosequence_confirmed
 #                               the subset confirmed by sequence matching to
-#                               lack Canadian ITS sequences      (09_linnean.R)
+#                               lack Canadian ITS sequences      (10_linnean.R)
 #   paths$canada_bound,
 #   paths$canada_bound_raw,
-#   paths$lakes_albers          spatial basemap layers            (01_spatial_data.R)
+#   paths$lakes_albers          spatial basemap layers            (01_spatial_layers.R)
 #
 # OUTPUTS (figures/)
 #   Figure-01_sampling_map.png        (paths$fig_sampling_map)      -- white bg, used in manuscript
@@ -40,7 +40,7 @@
 #   Figure 1, Figure S5 (and the Figure S5 caption counts).
 #
 # RE-RUN WHEN
-#   The EcM dataset (04), the GBIF tables or Table S4 categories (09), or the
+#   The EcM dataset (04), the GBIF tables or Table S4 categories (10), or the
 #   Canada boundary (01) change. Figures are skipped when they exist: delete
 #   the Figure 1/S5 files and linnean_gbif_plotted_counts.csv to rebuild.
 # =============================================================================
@@ -162,7 +162,7 @@ if (!(!need_g0)) {
 # Orange triangles: genera without sequence data in Canada.
 #
 # Which genera are "without" comes from the Table S4 sequence check in
-# 09_linnean.R (Step 6b), not from the genus name alone. Candidate genera whose
+# 10_linnean.R (Step 6b), not from the genus name alone. Candidate genera whose
 # sequences fall in SHs already in our data, or that have Canadian ITS
 # sequences in GenBank, are plotted as "with sequence data".
 # =============================================================================

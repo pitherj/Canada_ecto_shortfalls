@@ -17,7 +17,7 @@ crs_albers <- "+proj=aea +lat_0=40 +lon_0=-96 +lat_1=50 +lat_2=70 +x_0=0 +y_0=0 
 # ---- Figure 5 grey-background colour -----------------------------------------
 # Figure 5 (manuscript.qmd) is a hand-assembled schematic composite that reuses
 # panels from Figures 1, 3, 4, S1, S4, and S5 on a light-grey backdrop. The
-# scripts producing those figures (10, 17, 18 and 19) each save TWO versions:
+# scripts producing those figures (11, 20, 21 and 25) each save TWO versions:
 # the normal white-background copy used in the manuscript/SI (paths$fig_*),
 # and an additional copy on this grey background (paths$fig_*_grey) for use
 # only when manually assembling Figure 5.
@@ -351,7 +351,7 @@ stop_if_offline <- function(what, missing, source) {
 
 # ---- EcM definition: classify_ecm() and its reference tables ---------------
 # One definition of "ectomycorrhizal" (EcM), used by 04_combine_ecm_dataset.R
-# for our sequence records and by 09_linnean.R for GBIF specimen genera.
+# for our sequence records and by 10_linnean.R for GBIF specimen genera.
 #   1. Genus rule: the genus is listed as EcM (primary_lifestyle) in
 #      FungalTraits v1.2.
 #   2. Family rule: if the genus is absent from FungalTraits, or there is no
@@ -362,7 +362,7 @@ FAMILY_ECM_MIN_FRAC <- 2 / 3
 
 # GlobalFungi sample types kept. EcM fungi live in soil and in roots, so only
 # those two sample types are used, for the Canadian dataset (02) and for every
-# global GlobalFungi comparison (11, 12, 13, diagnostics). An inclusion list
+# global GlobalFungi comparison (13, 14, 15, diagnostics). An inclusion list
 # means a sample type added in a future GlobalFungi release is left out unless
 # it is added here deliberately.
 GF_SAMPLE_TYPES_KEPT <- c("soil", "root")
@@ -421,10 +421,10 @@ classify_ecm <- function(genus, family, ref) {
 
 # ---- coords_in_canada(): is each point inside Canada? ------------------------
 # TRUE if the point lies inside the Canada boundary (paths$canada_bound, built
-# in 01_spatial_data.R and simplified at 1 km) buffered by 2 km; FALSE if
+# in 01_spatial_layers.R and simplified at 1 km) buffered by 2 km; FALSE if
 # outside; NA if lat or lon is missing. The buffer is applied in the
 # equal-area projection, so it is 2 km everywhere. Used by
-# 04_combine_ecm_dataset.R (coord_in_canada) and 09_linnean.R (Table S4).
+# 04_combine_ecm_dataset.R (coord_in_canada) and 10_linnean.R (Table S4).
 coords_in_canada <- function(lat, lon, buffer_m = 2000) {
   out <- rep(NA, length(lat))
   ok  <- which(!is.na(lat) & !is.na(lon))
@@ -462,8 +462,8 @@ write_fasta_tbl <- function(tbl, path) {
 }
 
 # ---- assign_its2_to_sh(): ITSx + vsearch SH assignment -------------------------
-# The rule used for our own GenBank data (03_genbank.R) and for the genome
-# sequences (15b): extract ITS2 with ITSx, drop fragments shorter than
+# The rule used for our own GenBank data (03_genbank_sh_assignment.R) and for the genome
+# sequences (18): extract ITS2 with ITSx, drop fragments shorter than
 # `min_len`, match against the pinned UNITE FASTA with vsearch at `identity`,
 # and keep every reference tied for the best match.
 # Ties are resolved as in 03: each tied hit is reduced to a "tie identity" (the
@@ -478,8 +478,8 @@ assign_its2_to_sh <- function(seqs, work_prefix, identity = 0.985,
                               min_len = 100L, threads = 4L) {
   itsx_bin    <- Sys.which("ITSx")
   vsearch_bin <- Sys.which("vsearch")
-  if (!nzchar(itsx_bin))    stop("ITSx not found on PATH (see 03_genbank.R header).")
-  if (!nzchar(vsearch_bin)) stop("vsearch not found on PATH (see 03_genbank.R header).")
+  if (!nzchar(itsx_bin))    stop("ITSx not found on PATH (see 03_genbank_sh_assignment.R header).")
+  if (!nzchar(vsearch_bin)) stop("vsearch not found on PATH (see 03_genbank_sh_assignment.R header).")
   input  <- paste0(work_prefix, "_input.fasta")
   prefix <- paste0(work_prefix, "_itsx")
   query  <- paste0(work_prefix, "_vsearch_query.fasta")

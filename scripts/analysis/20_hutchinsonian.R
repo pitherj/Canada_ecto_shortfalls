@@ -299,7 +299,7 @@ ggplot2::ggsave(paths$fig_ecozone_sampling_grey, build_sampling_map(fig5_grey_bg
 # lon/lat bows up to ~46 km northward when reprojected to Albers, so the clip
 # trims a wide border strip and silently drops genuine near-border points (all
 # GenBank) from the join. Joining against the unclipped ecoregions removes that
-# discrepancy and matches how 09_linnean.R assigns ecozones; `ecoregions_clipped`
+# discrepancy and matches how 10_linnean.R assigns ecozones; `ecoregions_clipped`
 # is retained only for drawing the map fills.
 #
 # `snap_tol_m`: a point falling just offshore of the ecoregion coastline (inside

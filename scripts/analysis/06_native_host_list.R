@@ -1,5 +1,5 @@
 # =============================================================================
-# 06_host_species.R  —  Native Canadian EcM host plant species
+# 06_native_host_list.R  —  Native Canadian EcM host plant species
 # =============================================================================
 # PURPOSE
 #   List the plant species that are (a) EcM hosts according to FungalRoot, by
@@ -42,12 +42,12 @@
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   The Eltonian denominator (number of native host species), Figure 4,
-#   Tables S2 and S3, the host rasters (07, 08).
+#   Tables S2 and S3, the host rasters (A05, 07).
 #
 # RE-RUN WHEN
 #   05 outputs change (Step 4 is always recomputed), or a fresh BIEN/NSR/GIFT
 #   query is wanted (make the snapshot writable and delete it). Then re-run
-#   07 onward.
+#   A05 onward.
 #
 # WORKFLOW
 # Workflow:
@@ -69,12 +69,12 @@
 # NOTE on EcM-host determination:
 # Host status is derived from TWO independent routes, combined with OR:
 #   (a) SPECIES ROUTE: data_derived/clean_fungalroot_species.csv (produced by
-#       05_prepare_fungalroot.R from GBIF DwC-A occurrence-level "Mycorrhiza
+#       05_fungalroot_hosts.R from GBIF DwC-A occurrence-level "Mycorrhiza
 #       type" records). A species qualifies directly if FungalRoot carries
 #       >=1 unambiguous EcM-positive occurrence record for it (see
-#       EM_POSITIVE_LABELS in 05_prepare_fungalroot.R).
+#       EM_POSITIVE_LABELS in 05_fungalroot_hosts.R).
 #   (b) GENUS ROUTE: data_derived/clean_fungalroot_genera_table_s2.csv
-#       (produced by 05_prepare_fungalroot.R from FungalRoot's own published
+#       (produced by 05_fungalroot_hosts.R from FungalRoot's own published
 #       Supplementary Table S2 genus-level recommendation). A species
 #       qualifies if its genus is in this table (called "EcM" or "EcM-AM"),
 #       even if that species has no occurrence-level record of its own.
@@ -132,7 +132,7 @@ genus_qualifying_s2 <- sort(unique(ft_genera$Genus))
 # ---- Steps 2-3: BIEN query + NSR native filter (expensive; checkpointed) ----
 # Only the BIEN/NSR native-flora universe is checkpointed here. It is
 # independent of FungalRoot, so it does not need to be recomputed just
-# because 05_prepare_fungalroot.R's outputs change.
+# because 05_fungalroot_hosts.R's outputs change.
 
 if (file.exists(native_ckpt)) {
 

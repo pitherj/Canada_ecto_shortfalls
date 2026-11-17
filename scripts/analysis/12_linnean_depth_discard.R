@@ -1,5 +1,5 @@
 # =============================================================================
-# 20_depth_discard.R  —  Sequencing depth discarded by EcM-genus filtering (Fig S3)
+# 12_linnean_depth_discard.R  —  Sequencing depth discarded by EcM-genus filtering (Fig S3)
 # =============================================================================
 # PURPOSE
 #   Quantify how much of each Canadian GlobalFungi soil sample's total sequencing
@@ -13,7 +13,7 @@
 #                       (data_derived/checkpoints/globalfungi_canada_metadata.csv;
 #                       provides sample_type and ITS_total = total fungal ITS
 #                       read count per sample, i.e. depth before EcM filtering).
-#                       Written by 02_globalfungi.R.
+#                       Written by 02_globalfungi_canada.R.
 #   paths$emf_data      combined EcM dataset (auto-loaded as `emf`); GlobalFungi
 #                       rows give per-sample EcM read sums.
 #

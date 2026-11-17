@@ -1,5 +1,5 @@
 # =============================================================================
-# 03_genbank.R  —  GenBank records: retrieval and SH assignment
+# 03_genbank_sh_assignment.R  —  GenBank records: retrieval and SH assignment
 # =============================================================================
 # PURPOSE
 #   Retrieve fungal ITS records from GenBank that mention Canada, extract the
@@ -83,7 +83,7 @@ if (ALLOW_DOWNLOADS && Sys.getenv("ENTREZ_KEY") == "") {
 }
 
 # UNITE FASTA: pinned reference, not auto-detected (see 00_setup.R). This MUST match
-# paths$unite_fasta used by 02_globalfungi.R —
+# paths$unite_fasta used by 02_globalfungi_canada.R —
 # if the two roles pointed to different UNITE builds, combined "GF + GB"
 # SH counts would be inflated by spurious cross-build mismatches, since SH
 # numbering is not stable across builds.
@@ -110,7 +110,7 @@ ITS2_MIN_LENGTH <- 100L
 ITSX_MAX_INPUT_LENGTH <- 50000L
 
 # Maximum tolerated fraction of vsearch hits left unmatched after the UNITE
-# taxonomy join (Step 5 below). Unlike the GlobalFungi join in 02_globalfungi.R
+# taxonomy join (Step 5 below). Unlike the GlobalFungi join in 02_globalfungi_canada.R
 # (where SH
 # codes are pre-assigned externally and a residual mismatch is expected and
 # documented), GenBank's SH codes are assigned in-house via vsearch against
@@ -394,8 +394,8 @@ gb_meta_index <- function(path) {
 
 # Note: canonicalize_host() is defined in 00_setup.R and applied at Step 6
 # below to the GenBank `host_taxon` column. The same function is used at
-# consumption time by 18_eltonian.R, 17_hutchinsonian.R, and
-# 19_sampling_maps.R for the GlobalFungi host fields.
+# consumption time by 21_eltonian_canada.R, 20_hutchinsonian.R, and
+# 25_sampling_maps.R for the GlobalFungi host fields.
 
 # ---- Report last fetch (if log exists) --------------------------------------
 
@@ -705,7 +705,7 @@ if (length(still_missing) > 0L) {
     if (length(conf$confirmed) > 0L) {
       # Persist rather than merely warn, so the exclusion is auditable — the
       # same treatment given to genus-ambiguous ties (gb_ambiguous_path) and to
-      # unmatched SH codes in 02_globalfungi.R.
+      # unmatched SH codes in 02_globalfungi_canada.R.
       no_seq_new <- gb_meta_index(gb_meta_path) |>
         dplyr::filter(uid %in% conf$confirmed) |>
         dplyr::left_join(
@@ -1084,7 +1084,7 @@ if (!file.exists(paths$gb_long_out)) {
   # Host taxon (structured field first, then regex on isolation_src).
   # The raw extracted value is preserved as `host_taxon_raw` for traceability;
   # `host_taxon` carries the canonicalized form used by all downstream scripts
-  # (18_eltonian.R, 17_hutchinsonian.R, 19_sampling_maps.R). See
+  # (21_eltonian_canada.R, 20_hutchinsonian.R, 25_sampling_maps.R). See
   # canonicalize_host() in 00_setup.R for the cleaning rules.
   parse_host_from_text <- function(x) {
     pattern   <- "(?:of|on)\\s+([A-Z][a-z]+(?:\\s+[a-z]+)?)"

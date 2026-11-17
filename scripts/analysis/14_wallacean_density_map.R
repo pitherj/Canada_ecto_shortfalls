@@ -1,5 +1,5 @@
 # =============================================================================
-# 12_wallacean_density_map.R  —  Global GlobalFungi EcM sampling density
+# 14_wallacean_density_map.R  —  Global GlobalFungi EcM sampling density
 # =============================================================================
 # PURPOSE
 #   Map the number of GlobalFungi samples with at least one EcM SH code, per
@@ -22,10 +22,10 @@
 # OUTPUTS
 #   figures/Figure-S2_gf_sampling_density_world.png
 #   data_derived/checkpoints/gf_global_ecm_sample_ids.csv  sample IDs and
-#       coordinates passing all filters (also read by 13)
+#       coordinates passing all filters (also read by 15)
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   Figure S2; the global sampling-location count in Table 1 (via 13).
+#   Figure S2; the global sampling-location count in Table 1 (via 15).
 #
 # RE-RUN WHEN
 #   GlobalFungi, the UNITE build, FungalTraits, the EcM rules or the sample
@@ -164,7 +164,7 @@ if (file.exists(out_sample_ids)) {
                "barcoding_region", "manipulated", "sample_type")
   )
 
-  # Apply the same quality filters as the Canadian pipeline (02_globalfungi.R)
+  # Apply the same quality filters as the Canadian pipeline (02_globalfungi_canada.R)
   gf_meta_filt <- gf_meta[
     barcoding_region %in% c("ITS2", "ITSboth") &
     manipulated == "NO" &

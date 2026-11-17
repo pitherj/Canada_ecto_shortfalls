@@ -1,5 +1,5 @@
 # =============================================================================
-# 13_wallacean_global_comparator.R  —  Global GlobalFungi comparator metrics
+# 15_wallacean_global_comparator.R  —  Global GlobalFungi comparator metrics
 # =============================================================================
 # PURPOSE
 #   Summarize the whole of GlobalFungi v5 as a comparator for the Canadian
@@ -11,20 +11,20 @@
 #   Stage 1 (cheap — header/taxonomy/metadata only; seconds):
 #     - Total global GlobalFungi v5 samples (raw, all taxa)
 #     - Global samples passing the same quality filters applied to the
-#       Canadian dataset in 02_globalfungi.R
+#       Canadian dataset in 02_globalfungi_canada.R
 #     - Global EcM SH codes / genera / named species detected as columns in
 #       the abundance matrix. Identification logic is identical to
-#       12_wallacean_density_map.R Step 1 (classify_ecm(): FungalTraits
+#       14_wallacean_density_map.R Step 1 (classify_ecm(): FungalTraits
 #       genus or two-thirds family rule; the same exact-match-then-prefix rule
 #       for matching SH codes to matrix column names).
 #     - Global unique EcM sampling locations, derived from the existing
 #       checkpoint data_derived/checkpoints/gf_global_ecm_sample_ids.csv
-#       (produced by 12_wallacean_density_map.R).
+#       (produced by 14_wallacean_density_map.R).
 #     Output: data_derived/checkpoints/gf_global_comparator_cheap.csv
 #
 #   Stage 2 (expensive — full 13 GB matrix scan via data.table::fread(select=...);
 #   5-15+ minutes on a modern laptop, per the runtime note in
-#   12_wallacean_density_map.R):
+#   14_wallacean_density_map.R):
 #     - Total global EcM detection records (sample x SH-code pairs with
 #       abundance > 0), restricted to quality-filtered samples
 #     - Total global EcM raw read abundance (sum of abundance values)
@@ -36,7 +36,7 @@
 #
 # INPUTS
 #   paths$unite_taxonomy (02); paths$fungaltraits;
-#   data_derived/checkpoints/gf_global_ecm_sample_ids.csv (12; run 12 first);
+#   data_derived/checkpoints/gf_global_ecm_sample_ids.csv (14; run 14 first);
 #   GlobalFungi v5 metadata and SH abundance matrix (data_raw)
 #
 # OUTPUTS
@@ -47,7 +47,7 @@
 #   Table 1 (GlobalFungi-wide column), Table S1.
 #
 # RE-RUN WHEN
-#   12 is re-run, or GlobalFungi, the UNITE build, FungalTraits, the EcM rules
+#   14 is re-run, or GlobalFungi, the UNITE build, FungalTraits, the EcM rules
 #   or the sample filters change. Delete the stage's output to recompute.
 #   Stage 1 can be rendered before the expensive Stage 2 has been run.
 # =============================================================================
@@ -61,7 +61,7 @@ out_volume <- paths$gf_global_comparator_volume
 # A small helper used by both stages to identify which UNITE SH codes belong
 # to EcM genera, and which of those are present as columns in the abundance
 # matrix. Kept as a local function (not added to 00_setup.R) since it is
-# only used by this script and 12_wallacean_density_map.R, which
+# only used by this script and 14_wallacean_density_map.R, which
 # implements the same logic inline rather than via a shared helper.
 identify_ecm_columns <- function() {
   unite_tax <- readr::read_csv(paths$unite_taxonomy, show_col_types = FALSE) |>
@@ -92,7 +92,7 @@ identify_ecm_columns <- function() {
 }
 
 # A second helper: the quality-filtered global sample_ID set, using the same
-# filters as 02_globalfungi.R / 12_wallacean_density_map.R.
+# filters as 02_globalfungi_canada.R / 14_wallacean_density_map.R.
 quality_filtered_sample_ids <- function() {
   gf_meta <- data.table::fread(
     paths$gf_metadata, sep = "\t", quote = "",
@@ -138,7 +138,7 @@ if (!(file.exists(out_cheap))) {
   if (!file.exists(ecm_sample_ids_path)) {
     stop(
       "Prerequisite checkpoint missing: data_derived/checkpoints/gf_global_ecm_sample_ids.csv. ",
-      "Run scripts/12_wallacean_density_map.R first."
+      "Run scripts/14_wallacean_density_map.R first."
     )
   }
   n_ecm_locs_global <- readr::read_csv(ecm_sample_ids_path, show_col_types = FALSE) |>

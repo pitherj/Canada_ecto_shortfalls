@@ -2,12 +2,15 @@
 # run_all.R  —  Run the whole ECM_manuscript pipeline in order
 # =============================================================================
 # WHAT THIS DOES
-#   Sources scripts 01–21 in numeric order (which is the dependency order),
-#   timing each one and writing the run record to data_derived/run_log.csv
-#   (script, status, seconds, started). Every script is checkpoint-
-#   guarded to varying degrees, so re-running skips work whose output already
-#   exists; delete a specific output in data_derived/ or figures/ to force that
-#   step to recompute.
+#   Sources every pipeline step in the order listed in PIPELINE_STEPS below
+#   (which is the dependency order), timing each one and writing the run
+#   record to data_derived/run_log.csv (script, status, seconds, started).
+#   Every script is checkpoint-guarded to varying degrees, so re-running skips
+#   work whose output already exists; delete a specific output in
+#   data_derived/ or figures/ to force that step to recompute.
+#
+#   Downloads are OFF (see stop_if_offline() in scripts/00_helpers.R): a
+#   missing raw file stops the run rather than being fetched again.
 #
 # HOW TO RUN
 #   From the project root (the folder containing ECM_manuscript.Rproj):
@@ -17,8 +20,8 @@
 #
 # OPTIONS (edit the two settings below, or set the environment variables)
 #   SKIP_HEAVY  — if TRUE, skip the two on-demand steps that each scan the full
-#                 ~13 GB GlobalFungi matrix (12_wallacean_density_map.R and
-#                 13_wallacean_global_comparator.R). Handy for a routine rebuild
+#                 ~13 GB GlobalFungi matrix (14_wallacean_density_map.R and
+#                 15_wallacean_global_comparator.R). Handy for a routine rebuild
 #                 that doesn't need the global comparators refreshed.
 #                 Env override: ECM_SKIP_HEAVY=true / false
 #   STOP_ON_ERROR — if TRUE (default), abort as soon as any script errors; if
@@ -31,25 +34,51 @@ SKIP_HEAVY    <- tolower(Sys.getenv("ECM_SKIP_HEAVY",    "false")) %in% c("true"
 STOP_ON_ERROR <- !(tolower(Sys.getenv("ECM_STOP_ON_ERROR", "true")) %in% c("false", "0", "no"))
 
 # The two heavy, on-demand global-matrix steps.
-HEAVY_SCRIPTS <- c("12_wallacean_density_map.R", "13_wallacean_global_comparator.R")
+HEAVY_SCRIPTS <- c("analysis/14_wallacean_density_map.R",
+                   "analysis/15_wallacean_global_comparator.R")
 
-# ---- Discover the ordered script list ---------------------------------------
-# here::here() anchors paths to the project root regardless of the working
-# directory. We match only the NN_*.R analysis scripts (00_setup.R is sourced
-# by each of them, and run_all.R excludes itself).
+# ---- The pipeline steps, in the order they must run -------------------------
+# Paths are relative to scripts/. The order is written out rather than worked
+# out from the file names, so that it is visible in one place. Scripts in
+# analysis/ are numbered in manuscript order; the one acquisition step listed
+# here (A05) must run between the host list (06) and the host rasters (07),
+# because it fetches ranges for the host species 06 selects.
 script_dir <- here::here("scripts")
-# The optional lower-case letter after the two digits allows a follow-on step
-# (e.g. 15b_darwinian_sh_match.R runs right after 15_darwinian.R). method = "radix"
-# sorts by character code, so "15_" always comes before "15b_" whatever the
-# computer's language settings.
-scripts <- sort(list.files(script_dir, pattern = "^[0-9]{2}[a-z]?_.*\\.R$"),
-                method = "radix")
-# 00_setup.R is not an analysis step — it is sourced by each numbered script
-# itself, so exclude it from the run list (it would otherwise appear as a
-# no-op "[1/N]" step). 99_verify_reproducibility.R is a stand-alone verification
-# tool, run manually before and after a pipeline run, not a pipeline step.
-scripts <- setdiff(scripts, c("00_setup.R", "00_paths.R", "00_helpers.R",
-                                "99_verify_reproducibility.R"))
+PIPELINE_STEPS <- c(
+  # Build the dataset and the reference layers
+  "analysis/01_spatial_layers.R",
+  "analysis/02_globalfungi_canada.R",
+  "analysis/03_genbank_sh_assignment.R",
+  "analysis/04_combine_ecm_dataset.R",
+  "analysis/05_fungalroot_hosts.R",
+  "analysis/06_native_host_list.R",
+  "acquire/A05_bien2_ranges.R",
+  "analysis/07_host_range_rasters.R",
+  # Linnean shortfall
+  "analysis/10_linnean.R",
+  "analysis/11_linnean_dark_diversity_map.R",
+  "analysis/12_linnean_depth_discard.R",
+  # Wallacean shortfall
+  "analysis/13_wallacean.R",
+  "analysis/14_wallacean_density_map.R",
+  "analysis/15_wallacean_global_comparator.R",
+  # Prestonian, Darwinian, Raunkiaeran, Hutchinsonian shortfalls
+  "analysis/16_prestonian.R",
+  "analysis/17_darwinian_name_match.R",
+  "analysis/18_darwinian_sequence_match.R",
+  "analysis/19_raunkiaeran.R",
+  "analysis/20_hutchinsonian.R",
+  # Eltonian shortfall
+  "analysis/21_eltonian_canada.R",
+  "analysis/24_eltonian_geographic_possibility.R",
+  # Sampling maps (Figures 1 and S5; needs Table S4 from 10)
+  "analysis/25_sampling_maps.R"
+)
+scripts <- PIPELINE_STEPS
+missing_steps <- scripts[!file.exists(file.path(script_dir, scripts))]
+if (length(missing_steps))
+  stop("run_all.R lists step(s) that do not exist: ",
+       paste(missing_steps, collapse = ", "), call. = FALSE)
 
 if (SKIP_HEAVY) scripts <- setdiff(scripts, HEAVY_SCRIPTS)
 

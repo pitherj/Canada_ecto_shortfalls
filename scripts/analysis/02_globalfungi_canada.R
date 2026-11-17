@@ -1,5 +1,5 @@
 # =============================================================================
-# 02_globalfungi.R  —  Canadian records from GlobalFungi v5
+# 02_globalfungi_canada.R  —  Canadian records from GlobalFungi v5
 # =============================================================================
 # PURPOSE
 #   Extract the Canadian fungal records from GlobalFungi v5: samples from
@@ -145,7 +145,7 @@ if (!file.exists(paths$unite_taxonomy)) {
 # paths$gf_sh_subset_out and paths$gf_long_out so that Steps 2-4 rebuild.
 
 # GF_SAMPLE_TYPES_KEPT ("soil", "root") is defined in 00_setup.R, so the
-# global GlobalFungi comparisons (11, 12, 13) use the same list.
+# global GlobalFungi comparisons (13, 14, 15) use the same list.
 
 if (!file.exists(paths$gf_meta_out)) {
 
@@ -191,7 +191,7 @@ if (!file.exists(paths$gf_meta_out)) {
 #                        deposited, so the two scopes must be comparable to
 #                        each other.
 # A third scope -- Canadian samples that actually carry EcM taxa -- is tallied
-# in 18_eltonian.R (Step A2c), because it needs the assembled EcM dataset.
+# in 21_eltonian_canada.R (Step A2c), because it needs the assembled EcM dataset.
 #
 # Cheap: reads three columns of the ~78 MB metadata file, so it is not
 # checkpoint-guarded against the file's own existence in the same way as the

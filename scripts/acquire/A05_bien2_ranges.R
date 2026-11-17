@@ -1,5 +1,5 @@
 # =============================================================================
-# 07_bien2_ranges.R  —  Download BIEN2 modelled host ranges
+# A05_bien2_ranges.R  —  Download BIEN2 modelled host ranges
 # =============================================================================
 # PURPOSE
 #   Download the BIEN2 modelled range shapefile of every native Canadian EcM
@@ -8,7 +8,7 @@
 #   dominance globally"), and unzip each into its own folder.
 #
 # INPUTS
-#   data_derived/ecm_native_canada_host_species.csv  (06_host_species.R)
+#   data_derived/ecm_native_canada_host_species.csv  (06_native_host_list.R)
 #   biendata.org (https://www.biendata.org), over the internet
 #
 # OUTPUTS (data_raw/bien2_ranges/; this folder must stay writable)
@@ -17,12 +17,12 @@
 #   download_log.csv               per-species status, rewritten every run
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   The host rasters (08) and so Figure 4 and the Eltonian habitat results;
-#   the geographic-possibility check (21).
+#   The host rasters (07) and so Figure 4 and the Eltonian habitat results;
+#   the geographic-possibility check (24).
 #
 # RE-RUN WHEN
 #   The host list (06) gains species. Already-downloaded species are skipped.
-#   Then re-run 08 onward.
+#   Then re-run 07 onward.
 #
 # RE-RUN BEHAVIOUR
 #   - Species with an unzipped .shp are skipped.
@@ -54,7 +54,7 @@ MAX_RETRIES         <- 3         # retry attempts per species on 429
 
 if (!file.exists(paths$host_species)) {
   stop("Host species list not found:\n  ", paths$host_species,
-       "\nRun 06_host_species.R first.")
+       "\nRun 06_native_host_list.R first.")
 }
 
 hosts        <- readr::read_csv(paths$host_species, show_col_types = FALSE)

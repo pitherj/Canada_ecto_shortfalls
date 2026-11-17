@@ -1,5 +1,5 @@
 # =============================================================================
-# 16_raunkiaeran.R  —  Raunkiæran shortfall: functional trait coverage
+# 19_raunkiaeran.R  —  Raunkiæran shortfall: functional trait coverage
 # =============================================================================
 # PURPOSE
 #   How well documented are the functional traits of the Canadian EcM fungal

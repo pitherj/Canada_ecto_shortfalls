@@ -40,10 +40,10 @@ paths <- list(
   snap_bien_growth    = here::here("data_raw", "snapshots", "bien_ecm_growthforms.csv"),             # 06
   snap_bien_growth_queried = here::here("data_raw", "snapshots", "bien_ecm_growthforms_queried.csv"),# 06
   snap_gift_growth    = here::here("data_raw", "snapshots", "gift_growthforms.csv"),                 # 06
-  snap_gb_global_meta = here::here("data_raw", "snapshots", "genbank_global_ecm_meta.csv"),          # 18
-  snap_gb_global_queried = here::here("data_raw", "snapshots", "genbank_global_ecm_genera_queried.csv"), # 18
-  # MycoCosm genome -> same-strain GenBank ITS link (15b). Also live-query
-  # results, but kept in their own writable folder because 15b adds rows for
+  snap_gb_global_meta = here::here("data_raw", "snapshots", "genbank_global_ecm_meta.csv"),          # 21
+  snap_gb_global_queried = here::here("data_raw", "snapshots", "genbank_global_ecm_genera_queried.csv"), # 21
+  # MycoCosm genome -> same-strain GenBank ITS link (18). Also live-query
+  # results, but kept in their own writable folder because 18 adds rows for
   # newly listed genomes.
   mycocosm_its_dir    = here::here("data_raw", "mycocosm_its"),
   mycocosm_its_lookup = here::here("data_raw", "mycocosm_its", "mycocosm_its_lookup.csv"),
@@ -56,7 +56,7 @@ paths <- list(
   out_darwinian     = here::here("data_derived", "darwinian"),
   # Stand-alone checks in scripts/diagnostics/ (not run by run_all.R)
   out_diagnostics   = here::here("data_derived", "diagnostics"),
-  # SH-level genome coverage (15b_darwinian_sh_match.R)
+  # SH-level genome coverage (18_darwinian_sequence_match.R)
   darwinian_genome_sh   = here::here("data_derived", "darwinian", "darwinian_genome_sh_assignments.csv"),
   darwinian_sh_coverage = here::here("data_derived", "darwinian", "darwinian_sh_coverage.csv"),
   darwinian_sh_summary  = here::here("data_derived", "darwinian", "darwinian_sh_summary.csv"),
@@ -64,7 +64,7 @@ paths <- list(
   out_raunkiaeran   = here::here("data_derived", "raunkiaeran"),
   out_hutchinsonian = here::here("data_derived", "hutchinsonian"),
   out_eltonian      = here::here("data_derived", "eltonian"),
-  # Geographic-possibility sensitivity analysis (21_geographic_possibility.R),
+  # Geographic-possibility sensitivity analysis (24_eltonian_geographic_possibility.R),
   # a supplementary check on the Eltonian interaction-matrix denominator.
   out_geo_possibility = here::here("data_derived", "geo_possibility"),
 
@@ -108,13 +108,13 @@ paths <- list(
   # ---- raw: downloaded source archives ---------------------------------------
   # FungalRoot Darwin Core archive and Tedersoo-lab Table S2 (05)
   fungalroot_dir = here::here("data_raw", "fungalroot"),
-  # GBIF occurrence download of Canadian fungal specimens (09)
+  # GBIF occurrence download of Canadian fungal specimens (10)
   gbif_dir       = here::here("data_raw", "gbif"),
 
-  # ---- raw: BIEN2 modelled range shapefiles (from 07_bien2_ranges.R) ---------
+  # ---- raw: BIEN2 modelled range shapefiles (from A05_bien2_ranges.R) ---------
   bien2_ranges_dir = here::here("data_raw", "bien2_ranges"),
 
-  # ---- derived: processed spatial (from 01_spatial_data.R) -------------------
+  # ---- derived: processed spatial (from 01_spatial_layers.R) -------------------
   canada_bound         = here::here("data_derived", "spatial", "canada_simple.gpkg"),
   lakes_albers         = here::here("data_derived", "spatial", "lakes_canada_albers.gpkg"),
   ecoregions_processed = here::here("data_derived", "spatial", "ecoregions_processed.gpkg"),
@@ -127,10 +127,10 @@ paths <- list(
   unite_taxonomy   = here::here("data_derived", "checkpoints", "unite_sh_taxonomy.csv"),
   gf_sh_unmatched  = here::here("data_derived", "checkpoints", "globalfungi_sh_unmatched.csv"),
   # Sample-type composition of GlobalFungi v5, worldwide and Canada-wide
-  # (02_globalfungi.R, Step 2b). Read by the manuscript Methods.
+  # (02_globalfungi_canada.R, Step 2b). Read by the manuscript Methods.
   gf_sample_type_tally = here::here("data_derived", "globalfungi_sample_type_tally.csv"),
   # Canadian samples by sample type, kept or dropped by the sample-type
-  # inclusion list (02_globalfungi.R, Step 2).
+  # inclusion list (02_globalfungi_canada.R, Step 2).
   gf_sample_type_filter = here::here("data_derived", "globalfungi_canada_sample_type_filter.csv"),
   gf_long_out      = here::here("data_derived", "globalfungi_canada_long.csv"),
   gb_long_out      = here::here("data_derived", "genbank_emf_canada_long.csv"),
@@ -142,19 +142,19 @@ paths <- list(
   ecm_family_rule_table = here::here("data_derived", "ecm_family_rule_table.csv"),
   emf_data         = here::here("data_derived", "emf_canada_em_only.csv"),
 
-  # ---- derived: global GlobalFungi checkpoints (11, 12, 13, 18) ---------------
+  # ---- derived: global GlobalFungi checkpoints (13, 14, 15, 21) ---------------
   gf_global_ecm_sample_ids   = here::here("data_derived", "checkpoints", "gf_global_ecm_sample_ids.csv"),
   gf_global_comparator_cheap = here::here("data_derived", "checkpoints", "gf_global_comparator_cheap.csv"),
   gf_global_comparator_volume = here::here("data_derived", "checkpoints", "gf_global_comparator_volume.csv"),
   gf_global_root_meta        = here::here("data_derived", "checkpoints", "gf_global_root_metadata.csv"),
   gf_global_sh_subset        = here::here("data_derived", "checkpoints", "gf_global_ecm_sh_subset.rds"),
 
-  # ---- derived: host reference (from 05_prepare_fungalroot.R) ----------------
+  # ---- derived: host reference (from 05_fungalroot_hosts.R) ----------------
   fungalroot_sp     = here::here("data_derived", "clean_fungalroot_species.csv"),
   fungalroot_genera = here::here("data_derived", "clean_fungalroot_genera_table_s2.csv"),
   host_species      = here::here("data_derived", "ecm_native_canada_host_species.csv"),
 
-  # ---- derived: BIEN2 host rasters (from 08_host_rasters.R) -------------------
+  # ---- derived: BIEN2 host rasters (from 07_host_range_rasters.R) -------------------
   bien_ranges        = here::here("data_derived", "checkpoints", "bien2_ecm_host_ranges.gpkg"),
   bien_richness      = here::here("data_derived", "spatial", "bien_host_richness_0.5deg.tif"),
   bien_species_stack = here::here("data_derived", "spatial", "bien_host_species_stack.tif"),
@@ -165,13 +165,13 @@ paths <- list(
   gbif_ecm            = here::here("data_derived", "linnean", "linnean_gbif_ecm_canada.csv"),
   gbif_ecm_nosequence = here::here("data_derived", "linnean", "linnean_gbif_ecm_nosequence_canada.csv"),
   gbif_plotted_counts = here::here("data_derived", "linnean", "linnean_gbif_plotted_counts.csv"),
-  # Table S4 by sequence matching (09_linnean.R, Step 6b). Raw GenBank
+  # Table S4 by sequence matching (10_linnean.R, Step 6b). Raw GenBank
   # downloads for each candidate genus are cached in data_raw/ (they cannot be
   # reproduced exactly later); the per-genus result table feeds Table S4.
   table_s4_genbank_dir = here::here("data_raw", "genbank_genus_queries"),
   table_s4             = here::here("data_derived", "linnean", "linnean_table_s4.csv"),
   table_s4_sequences   = here::here("data_derived", "linnean", "linnean_table_s4_sequence_matches.csv"),
-  # GBIF records of genera confirmed (Table S4, 09) to lack Canadian ITS
+  # GBIF records of genera confirmed (Table S4, 10) to lack Canadian ITS
   # sequences: the orange points of Figure S5.
   gbif_ecm_nosequence_confirmed = here::here("data_derived", "linnean", "linnean_gbif_ecm_nosequence_confirmed_canada.csv"),
   eltonian_global        = here::here("data_derived", "eltonian", "eltonian_global_host_associations.csv"),

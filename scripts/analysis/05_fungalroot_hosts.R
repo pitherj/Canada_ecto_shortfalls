@@ -1,11 +1,11 @@
 # =============================================================================
-# 05_prepare_fungalroot.R  —  EcM host plants demonstrated by FungalRoot
+# 05_fungalroot_hosts.R  —  EcM host plants demonstrated by FungalRoot
 # =============================================================================
 # PURPOSE
 #   Build a reproducible list of plant species and genera that the FungalRoot
 #   database shows to be EcM hosts, by two independent routes (a species rule
 #   from FungalRoot occurrence records; a genus rule from FungalRoot's Table
-#   S2). The routes are written as two tables; 06_host_species.R combines them
+#   S2). The routes are written as two tables; 06_native_host_list.R combines them
 #   with OR. Rules and data-quality notes: METHOD NOTES below.
 #
 # INPUTS
@@ -109,7 +109,7 @@
 #      the routes are combined with OR rather than the genus rule replacing
 #      the species rule. This script does NOT perform the OR merge itself: it
 #      writes two separate, clearly labelled outputs (see "Output" below), each
-#      tagged with its `evidence_source`. 06_host_species.R performs the merge.
+#      tagged with its `evidence_source`. 06_native_host_list.R performs the merge.
 #
 # Table S2 data quality:
 #   A small number of Table S2 rows carry messy free-text or apparent

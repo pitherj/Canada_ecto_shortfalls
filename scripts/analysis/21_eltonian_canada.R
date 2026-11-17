@@ -1,11 +1,11 @@
 # =============================================================================
-# 18_eltonian.R  —  Eltonian shortfall: host-fungus interaction knowledge
+# 21_eltonian_canada.R  —  Eltonian shortfall: host-fungus interaction knowledge
 # =============================================================================
 # PURPOSE
 # PART A — Canadian scope
 #   What proportion of potential EcM host–fungus interactions in Canada have
 #   been observed in our dataset?
-#   Host species: BIEN-based native Canadian EcM hosts (06_host_species.R)
+#   Host species: BIEN-based native Canadian EcM hosts (06_native_host_list.R)
 #   Fungal taxa:  EcM sequences from GenBank and GlobalFungi in our dataset
 #
 # PART B — Global scope
@@ -33,7 +33,7 @@
 # INPUTS
 #   emf (04); data_derived/ecm_native_canada_host_species.csv (06)
 #   paths$canada_bound (01); bien_host_richness_0.5deg.tif and
-#   bien_host_species_stack.tif (08); paths$unite_taxonomy (02)
+#   bien_host_species_stack.tif (07); paths$unite_taxonomy (02)
 #   GlobalFungi v5 metadata and SH abundance matrix (13 GB, data_raw)
 #   Global GenBank records for our EcM genera: raw snapshots in
 #   data_raw/snapshots/ (genbank_global_ecm_meta.csv,
@@ -87,7 +87,7 @@
 #   eltonian_sample_type_tally_canada_all.csv — diagnostic:
 #       sample_type composition of ALL EcM-positive Canadian GF samples (no
 #       dominant_plant_species restriction), for comparison with the worldwide
-#       GlobalFungi tally written by 02_globalfungi.R
+#       GlobalFungi tally written by 02_globalfungi_canada.R
 #   eltonian_sample_type_tally_global.csv — diagnostic: sample_type
 #       composition of EcM-positive global GF samples (>=1 of our Canadian
 #       EcM SH codes detected) with a dominant_plant_species entry
@@ -106,7 +106,7 @@
 #   global), and the inputs to the sensitivity check in 21.
 #
 # RE-RUN WHEN
-#   The EcM dataset (04), the host list (06) or the host rasters (08) change.
+#   The EcM dataset (04), the host list (06) or the host rasters (07) change.
 #   The global GlobalFungi SH cache is rebuilt automatically when the EcM SH
 #   codes change; the global GenBank snapshot is topped up for new genera.
 #   Then re-run 21.
@@ -173,7 +173,7 @@ clean_host_name <- function(x) canonicalize_host(gsub("_", " ", x))
 
 if (!file.exists(paths$host_species)) {
   stop("Host species file not found: ", paths$host_species,
-       "\nRun 06_host_species.R first.")
+       "\nRun 06_native_host_list.R first.")
 }
 host_tbl <- readr::read_csv(paths$host_species, show_col_types = FALSE)
 n_host_species <- nrow(host_tbl)
@@ -406,7 +406,7 @@ readr::write_csv(sample_type_tally_canada,
 # without the "has a dominant_plant_species entry" restriction applied above.
 # It lets the manuscript state what proportion of the Canadian EcM-bearing
 # samples are root samples, against the worldwide GlobalFungi figure (tallied
-# in 02_globalfungi.R): thin root coverage is a Canadian sampling gap rather
+# in 02_globalfungi_canada.R): thin root coverage is a Canadian sampling gap rather
 # than a property of the database.
 sample_type_tally_canada_all <- emf |>
   dplyr::filter(source == "GlobalFungi") |>
@@ -808,14 +808,14 @@ host_per_genus          <- dplyr::count(genus_pairs, fungal_genus, name = "n_hos
 
 # ---- A5. Spatial prerequisites for the host-coverage rasters -----------------
 # The 0.5-degree host-richness raster and the matching per-species binary stack
-# are produced by 08_host_rasters.R. The Canada boundary is used both to
+# are produced by 07_host_range_rasters.R. The Canada boundary is used both to
 # convert host layers to a Canada-only extent and to draw the maps in Step A9.
 
 canada_bound <- sf::st_read(paths$canada_bound, quiet = TRUE)
 
 if (!file.exists(paths$bien_richness)) {
   stop("Host richness raster not found: ", paths$bien_richness,
-       "\nRun 08_host_rasters.R first.")
+       "\nRun 07_host_range_rasters.R first.")
 }
 richness_wgs84 <- terra::rast(paths$bien_richness)
 names(richness_wgs84) <- "richness"
@@ -839,13 +839,13 @@ em_species_with_data_nontree <- em_species_with_data[em_species_with_data %in% e
 
 # ---- A7. Load species stack and derive all richness rasters ------------------
 # The per-species binary stack (one layer per host species, named by species)
-# is produced by 08_host_rasters.R alongside bien_host_richness_0.5deg.tif.
+# is produced by 07_host_range_rasters.R alongside bien_host_richness_0.5deg.tif.
 # All subset richness rasters are derived by filtering layers + summing, with
 # no range re-rasterization needed here.
 
 if (!file.exists(paths$bien_species_stack)) {
   stop("Species stack not found: ", paths$bien_species_stack,
-       "\nRun 08_host_rasters.R first.", call. = FALSE)
+       "\nRun 07_host_range_rasters.R first.", call. = FALSE)
 }
 
 species_stack <- terra::rast(paths$bien_species_stack)
@@ -1370,7 +1370,7 @@ if (!is.null(gf_sh_ecm) && !is.null(gf_root_canadian_hosts)) {
 # (and partially Q1/Q2 by the host_taxon field).
 #
 # Each genus is searched separately and results are combined.
-# The search mirrors 03_genbank.R but removes AND "Canada"[Country].
+# The search mirrors 03_genbank_sh_assignment.R but removes AND "Canada"[Country].
 
 # ---- Staleness check on the cache ------------------------------------------
 # This cache is keyed to the EcM GENUS list, which comes from `emf`. Checked

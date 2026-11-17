@@ -1,5 +1,5 @@
 # =============================================================================
-# 14_prestonian.R  —  Prestonian shortfall: temporal data coverage
+# 16_prestonian.R  —  Prestonian shortfall: temporal data coverage
 # =============================================================================
 # PURPOSE
 #   Do the EcM fungal taxa in our Canadian dataset appear in BioTIME, the

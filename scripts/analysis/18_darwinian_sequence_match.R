@@ -2,7 +2,7 @@
 # Darwinian Shortfall, part 2: genome coverage by Species Hypothesis (SH)
 # =============================================================================
 # PURPOSE
-#   15_darwinian.R matches MycoCosm genomes to our EcM species by NAME. That
+#   17_darwinian_name_match.R matches MycoCosm genomes to our EcM species by NAME. That
 #   cannot say anything about the ~1,190 Canadian SHs that UNITE leaves
 #   un-named (labels such as "Cortinarius_sp"), because an un-named SH has no
 #   species name to match. A reviewer asked how many of the un-named units have
@@ -13,7 +13,7 @@
 #   This script matches by SEQUENCE instead. For each MycoCosm genome in an EcM
 #   genus it finds an ITS sequence deposited in GenBank for the SAME STRAIN,
 #   extracts the ITS2 region, and assigns it to a UNITE SH with exactly the
-#   rule used for our GenBank data in 03_genbank.R (ITSx, then vsearch at
+#   rule used for our GenBank data in 03_genbank_sh_assignment.R (ITSx, then vsearch at
 #   98.5% identity against the same pinned UNITE file). A Canadian SH then
 #   "has a genome" if at least one genome's ITS2 falls into it. Named and
 #   un-named SHs are therefore judged by one identical rule.
@@ -44,11 +44,11 @@
 #   To force a genome to be searched again, delete its row from the lookup.
 #
 # INPUTS
-#   paths$mycocosm_list   — MycoCosm genome list (copied by hand; see 15_darwinian.R)
-#   paths$unite_fasta     — pinned UNITE reference FASTA (same file as 03_genbank.R)
+#   paths$mycocosm_list   — MycoCosm genome list (copied by hand; see 17_darwinian_name_match.R)
+#   paths$unite_fasta     — pinned UNITE reference FASTA (same file as 03_genbank_sh_assignment.R)
 #   emf                   — Canadian EcM dataset (loaded by 00_setup.R)
 #   ENTREZ_KEY in .Renviron (only needed when new genomes must be searched)
-#   ITSx (+ HMMER) and vsearch on PATH (see 03_genbank.R header for install)
+#   ITSx (+ HMMER) and vsearch on PATH (see 03_genbank_sh_assignment.R header for install)
 #
 # RAW DATA WRITTEN (cached; reused on later runs)
 #   data_raw/mycocosm_its/mycocosm_its_lookup.csv      — genome -> ITS accession
@@ -76,7 +76,7 @@
 source(here::here("scripts", "00_setup.R"))
 
 # ---- Settings ---------------------------------------------------------------
-# These match 03_genbank.R so that genome ITS sequences are treated exactly as
+# These match 03_genbank_sh_assignment.R so that genome ITS sequences are treated exactly as
 # our Canadian GenBank sequences were.
 ITS2_MIN_LENGTH <- 100L     # ITS2 fragments shorter than this are not used
 SH_IDENTITY     <- 0.985    # vsearch identity threshold for SH assignment
@@ -139,7 +139,7 @@ strain_matches <- function(fields, strain) {
 # Step 1: MycoCosm genomes in EcM genera, with name parts split out
 # =============================================================================
 # The genus universe is the set of genera in our Canadian dataset, as in
-# 15_darwinian.R, so both scripts start from the same 186-or-so genomes.
+# 17_darwinian_name_match.R, so both scripts start from the same 186-or-so genomes.
 #
 # Genomes are identified by their full MycoCosm name (taxon_name), not by the
 # `id` column: `id` is only the row number from the manual copy-and-paste, and
@@ -366,7 +366,7 @@ if (length(missing_acc) > 0L) {
 #            decide which SH(s) each genome is credited to
 # =============================================================================
 # assign_its2_to_sh() (00_setup.R) applies the rule used for our own GenBank
-# data in 03_genbank.R: ITS2 only, fragments of at least ITS2_MIN_LENGTH bp,
+# data in 03_genbank_sh_assignment.R: ITS2 only, fragments of at least ITS2_MIN_LENGTH bp,
 # vsearch at SH_IDENTITY against the pinned UNITE FASTA, every reference tied
 # for the best match kept. Ties: each tied hit is reduced to a "tie identity"
 # (the species name for a named species, the SH code for an un-named "_sp"
@@ -421,7 +421,7 @@ readr::write_csv(review, out_review, na = "")
 # Step 6: Coverage of Canadian SHs, named and un-named
 # =============================================================================
 # The Canadian SH universe is every SH code in `emf`. An SH counts as "named"
-# using the same rule as 15_darwinian.R: its UNITE species label is present and
+# using the same rule as 17_darwinian_name_match.R: its UNITE species label is present and
 # does not end in a placeholder (sp, spp, cf, aff).
 
 credited <- assignments |>
@@ -475,7 +475,7 @@ g_unnamed   <- sum(coverage$has_genome & !coverage$named)
 unnamed_no_genus_genome <- sum(!coverage$named & coverage$genus_has_genome %in% FALSE)
 
 # Named species (UNITE labels) with a genome via the SH route, for comparison
-# with the name-based count in 15_darwinian.R.
+# with the name-based count in 17_darwinian_name_match.R.
 named_sp_with_genome <- coverage |>
   dplyr::filter(named, has_genome) |>
   dplyr::distinct(species) |>

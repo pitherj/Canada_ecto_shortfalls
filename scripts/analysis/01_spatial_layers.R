@@ -1,5 +1,5 @@
 # =============================================================================
-# 01_spatial_data.R  —  Download and process the base spatial layers
+# 01_spatial_layers.R  —  Download and process the base spatial layers
 # =============================================================================
 # PURPOSE
 #   Obtain and prepare every spatial layer the rest of the pipeline needs:
@@ -27,8 +27,8 @@
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Every map (Figures 1, 3, 4, S1, S2, S4, S5) and every "inside Canada"
-#   decision: the coordinate test in 04, the host-raster masks (08, 18),
-#   Canada's climate space (17) and the Figure S5 point filter (19).
+#   decision: the coordinate test in 04, the host-raster masks (07, 21),
+#   Canada's climate space (20) and the Figure S5 point filter (25).
 #
 # RE-RUN WHEN
 #   A boundary, ecoregion or Natural Earth input changes, or the
@@ -111,8 +111,8 @@ if (!(all(file.exists(paths$ne_canada_raw, paths$ne_lakes_raw)))) {
 #
 # This outline is not only a basemap. It also decides what counts as "in
 # Canada": it sets `coord_in_canada` in 04_combine_ecm_dataset.R, masks the
-# host rasters (08, 18), defines Canada's climate space (17) and filters the
-# GBIF specimens plotted in Figure S5 (19). So the simplification must be
+# host rasters (07, 21), defines Canada's climate space (20) and filters the
+# GBIF specimens plotted in Figure S5 (25). So the simplification must be
 # small. The tolerance is 1 km, applied in the equal-area Albers projection
 # (`crs_albers`, units metres) so it is the same distance everywhere. That
 # moves the outline by at most about 1 km, which the 2 km buffer used in 04

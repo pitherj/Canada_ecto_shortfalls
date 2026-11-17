@@ -1,11 +1,11 @@
 # =============================================================================
-# 15_darwinian.R  —  Darwinian shortfall: genome coverage by name
+# 17_darwinian_name_match.R  —  Darwinian shortfall: genome coverage by name
 # =============================================================================
 # PURPOSE
 #   How many EcM fungal taxa in our Canadian dataset have a genome in
 #   MycoCosm (the JGI fungal genomics portal)? Genomes are matched to our
 #   genera and named species by NAME. The SH-level match, which also covers
-#   un-named SHs, is in 15b_darwinian_sh_match.R.
+#   un-named SHs, is in 18_darwinian_sequence_match.R.
 #   Workflow: 1. load the MycoCosm list (fungi only); 2. extract each genome's
 #   genus; 3. match to our EcM genera and species; 4. report coverage.
 #
@@ -32,7 +32,7 @@
 #
 # RE-RUN WHEN
 #   The EcM dataset (04) changes or the MycoCosm list is refreshed (then also
-#   re-run 15b).
+#   re-run 18).
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
