@@ -131,10 +131,24 @@ flowchart LR
   `brew install hmmer` (macOS) / `sudo apt install hmmer` (Ubuntu).
 - **`vsearch`** (≥ 2.x) — required by `03_genbank_sh_assignment.R`, `10_linnean.R` and `18_darwinian_sequence_match.R` for SH assignment.
   `brew install vsearch` (macOS) / `sudo apt install vsearch` (Ubuntu).
-- **`awk`** — used by a shared helper in `00_setup.R` and by
-  `02_globalfungi.R`, `12_wallacean_density_map.R` and
-  `13_wallacean_global_comparator.R` to subset the multi-gigabyte GlobalFungi
-  matrices without loading them into R. Standard on macOS and Linux.
+- **`awk`, `grep` and `wc`** (standard command-line tools) — `awk` is used by a
+  shared helper in `00_helpers.R` and by `02_globalfungi_canada.R`,
+  `13_wallacean.R`, `14_wallacean_density_map.R`,
+  `15_wallacean_global_comparator.R` and `22_eltonian_global.R` to read parts of
+  the multi-gigabyte GlobalFungi matrices without loading them into R;
+  `02_globalfungi_canada.R` also calls `grep` and `wc`. All three are standard on
+  macOS and Linux.
+
+### Platform support
+
+- **Tested on:** macOS on Apple silicon (`aarch64-apple-darwin20`), R 4.5.2. Every
+  reported result was produced there.
+- **Linux:** expected to work (the command-line tools above are standard), but
+  not yet tested.
+- **Windows:** the pipeline needs `awk`, `grep` and `wc`, so run it inside the
+  [Windows Subsystem for Linux](https://learn.microsoft.com/windows/wsl/) (WSL),
+  with R, ITSx, HMMER and vsearch installed there. It has not been tested on
+  Windows.
 
 ### R packages (managed with `renv`)
 
