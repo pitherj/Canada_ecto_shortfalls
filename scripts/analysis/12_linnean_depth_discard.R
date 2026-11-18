@@ -46,6 +46,13 @@ if (!file.exists(paths$gf_meta_out))
        call. = FALSE)
 
 # ---- 1. Canadian soil-sample total sequencing depth (ITS_total) ------------
+# Only soil samples are used here; root samples (the other sample type the
+# pipeline keeps) are left out on purpose. Root tips are EcM tissue, so most
+# of their reads are EcM by design. Including them would lower the non-EcM
+# percentage and make Figure S3 a poorer measure of how diluted EcM reads are
+# in ordinary soil samples. This is why the sample count reported for
+# Figure S3 is smaller than the total count of EcM-positive samples (soil +
+# root) reported elsewhere, such as in Table 1.
 soil_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE,
                              guess_max = Inf) |>
   dplyr::filter(sample_type == "soil") |>
