@@ -33,7 +33,7 @@
 #
 #     repro/baseline_files.csv    — path, bytes, md5 for every tracked output
 #     repro/baseline_metrics.csv  — headline numeric metrics (see below)
-#     repro/baseline_env.csv      — R version, platform, key package versions
+#     repro/baseline_env.csv      — R version, platform, every renv.lock package, tool versions
 #     repro/verify_files.csv      — same three, captured at verify time
 #     repro/verify_metrics.csv
 #     repro/verify_env.csv
@@ -79,7 +79,7 @@ fingerprint_files <- function() {
     if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE) else character(0)))
 
   drop <- grepl("(^|/)\\.DS_Store$", files) |
-          grepl("(^|/)run_log\\.(csv|txt)$", files) |   # run records (time-stamped)
+          grepl("(^|/)run_(log|env)\\.(csv|txt)$", files) |   # run records (time-stamped; environment)
           grepl("(^|/)DATA-DICTIONARY\\.md$", files) |   # documentation, not output
           grepl("/repro/", files)
   if (!INCLUDE_CHECKPOINTS) drop <- drop | grepl("/checkpoints/", files)
@@ -177,17 +177,10 @@ fingerprint_metrics <- function() {
 }
 
 # Record the software environment, so an unexplained diff can be attributed.
-fingerprint_env <- function() {
-  pkgs <- c("dplyr", "readr", "tidyr", "sf", "terra", "ggplot2",
-            "data.table", "rgbif", "BIEN", "rentrez")
-  vers <- vapply(pkgs, function(p) {
-    v <- try(as.character(utils::packageVersion(p)), silent = TRUE)
-    if (inherits(v, "try-error")) NA_character_ else v
-  }, character(1))
-  data.frame(key   = c("R.version", "platform", paste0("pkg::", pkgs)),
-             value = c(R.version.string, R.version$platform, unname(vers)),
-             stringsAsFactors = FALSE)
-}
+# The full record (R, every renv.lock package, the command-line tools) comes from
+# software_environment() in 00_environment.R, shared with run_all.R.
+source(here::here("scripts", "00_environment.R"), local = TRUE)
+fingerprint_env <- function() software_environment()
 
 write_fingerprint <- function(prefix) {
   dir.create(REPRO_DIR, showWarnings = FALSE, recursive = TRUE)

@@ -4,7 +4,8 @@
 # WHAT THIS DOES
 #   Sources every pipeline step in the order listed in PIPELINE_STEPS below
 #   (which is the dependency order), timing each one and writing the run
-#   record to data_derived/run_log.csv (script, status, seconds, started).
+#   record to data_derived/run_log.csv (script, status, seconds, started),
+#   and the software environment to data_derived/run_env.csv.
 #   Every script is checkpoint-guarded to varying degrees, so re-running skips
 #   work whose output already exists; delete a specific output in
 #   data_derived/ or figures/ to force that step to recompute.
@@ -138,6 +139,13 @@ clear_outputs <- function(step) {
 # run still surfaces them on stderr.
 .ra_logfile <- here::here("data_derived", "run_log.csv")
 dir.create(dirname(.ra_logfile), showWarnings = FALSE, recursive = TRUE)
+
+# The software environment of this run (R, every renv.lock package, ITSx, HMMER,
+# vsearch, awk) is written next to the run log, so the record of a run says
+# which software produced it (00_environment.R; audit task F1).
+source(here::here("scripts", "00_environment.R"), local = TRUE)
+utils::write.csv(software_environment(),
+                 here::here("data_derived", "run_env.csv"), row.names = FALSE)
 
 .ra_log <- data.frame(script = scripts, status = NA_character_,
                       seconds = NA_real_, started = NA_character_,

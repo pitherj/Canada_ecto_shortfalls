@@ -6,6 +6,27 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-11 — Part F reproducibility hardening (independent audit, 16 November)
+
+- **Software environment recorded on every run (F1). No change to results.**
+  New `scripts/00_environment.R` (`software_environment()`) records the R
+  version and platform, a fingerprint of `renv.lock`, the installed version of
+  every package it lists (133), and the versions of ITSx, HMMER, vsearch and awk,
+  read by running each tool. `run_all.R` writes it to `data_derived/run_env.csv`;
+  `99_verify_reproducibility.R` now records the same full list (it previously
+  recorded R and 10 packages). `run_env.csv` is excluded from the output
+  comparison, like `run_log.csv`. `manuscript/_values.R` gains `SW()` so SM1's
+  Software section can read the versions (wiring SM1 is held until Jason's
+  current round of Word edits is back in the sources).
+- **Platform support stated (F5).** README: tested on macOS (Apple silicon) only;
+  Linux expected to work but untested; Windows needs WSL because the pipeline
+  calls `awk`, `grep` and `wc`. The README's list of scripts that call `awk`
+  was also out of date and is corrected.
+- **`.gitignore` trap (F7).** `!ECM_manuscript.Rproj` added after the
+  `*manuscript.*` rule, which also matched the project file.
+
+---
+
 ## 2026-11 — Part C analyses (independent audit, 16 November)
 
 - **Hutchinsonian summary numbers (C5, `20`). Adds numbers.** The
