@@ -65,6 +65,9 @@ figures/*.tif
 # manuscript text. Covers the qmd sources, every rendered format, and the
 # shared bibliography/citation style.
 *manuscript.*
+# Exception: the RStudio project file also matches the pattern above, and would
+# be silently left out of a fresh clone (audit task F7).
+!ECM_manuscript.Rproj
 *supplemental_information_S1*
 *supplemental_information_S2*
 
