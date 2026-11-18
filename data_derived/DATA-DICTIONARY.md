@@ -115,6 +115,7 @@ fields.
 |---|---|---|
 | `species` | character | Accepted binomial of the native Canadian EcM host species. |
 | `evidence_source` | character | Which FungalRoot route qualified the species: `occurrence` (its own species-level record), `table_s2` (its genus is an EcM/EcM-AM genus in FungalRoot Table S2), or `both`. |
+| `synonyms_merged` | character | Host names merged into this one because VASCAN treats them as the same species (Step 4a of `06`), separated by "; "; NA if none. |
 | `genus_call_table_s2` | character | FungalRoot Table S2's mycorrhizal-type call for the species' genus (e.g. `EcM`, `EcM-AM`, `AM`, `ErM`); NA if Table S2 does not list the genus. |
 | `host_confidence` | character | `lower` if the species qualified only by its own occurrence record (`evidence_source` = `occurrence`) and `genus_call_table_s2` is something other than `EcM` or `EcM-AM`; otherwise `higher`. Host-side Eltonian results are reported for all hosts and for `higher` hosts. |
 | `growth_form` | character | Growth form used for the tree / shrub / herbaceous split (`tree`, `shrub`, `herb`), or `unknown` when no source resolves it (counted as non-tree). |

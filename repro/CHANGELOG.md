@@ -8,6 +8,28 @@ history (`git log`) holds the full record of every change.
 
 ## 2026-11 — Part F reproducibility hardening (independent audit, 16 November)
 
+- **Host synonyms merged through VASCAN (follow-up to C2; `06`, `A04`).
+  Changes results.** Four plants were on the host list twice, under two names
+  BIEN and NSR both accept: *Arctostaphylos alpina*/*Arctous alpina*,
+  *Arctostaphylos rubra*/*Arctous rubra*, *Helianthemum*/*Crocanthemum
+  bicknellii* and *Helianthemum*/*Crocanthemum canadense*. New
+  `acquire_vascan_names()` (A04) looks every host name up in VASCAN (the checklist
+  NSR uses for Canadian native status); the result is a raw snapshot,
+  `data_raw/snapshots/host_names_vascan.csv` (logged in DOWNLOAD_LOG.csv). `06`
+  Step 4a merges names VASCAN resolves unambiguously to the same accepted
+  species, keeping the accepted name (`synonyms_merged` column); names VASCAN
+  does not hold (e.g. *Alnus viridis*) or resolves ambiguously (*Salix cordata*)
+  are left alone, and no name is changed to a species not already on the list.
+  GBIF's backbone was tried first and rejected: it lumps taxa Canadian floras
+  keep separate (four *Dryas* species into *D. octopetala*; *Betula neoalaskana*
+  into the Eurasian *B. pendula*) and, without author names, matched
+  *Arctostaphylos alpina* to a different plant. Effects: hosts 239 -> 235
+  (higher confidence 201 -> 197); without root-derived evidence 221 (92.5%) ->
+  217 (92.3%), and 179 of 197 (90.9%) for higher-confidence hosts; with a BIEN2
+  range 220 -> 216 (Figure 4 non-trees 134 -> 130); matrix 317,250 cells, 99.65%
+  empty; geographic-possibility results in 24 shift slightly. No record names
+  any of the eight names, so association counts are unchanged.
+
 - **Software environment recorded on every run (F1). No change to results.**
   New `scripts/00_environment.R` (`software_environment()`) records the R
   version and platform, a fingerprint of `renv.lock`, the installed version of

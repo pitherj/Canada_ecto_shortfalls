@@ -43,6 +43,7 @@ paths <- list(
   snap_bien_growth    = here::here("data_raw", "snapshots", "bien_ecm_growthforms.csv"),             # 06
   snap_bien_growth_queried = here::here("data_raw", "snapshots", "bien_ecm_growthforms_queried.csv"),# 06
   snap_gift_growth    = here::here("data_raw", "snapshots", "gift_growthforms.csv"),                 # 06
+  snap_host_vascan    = here::here("data_raw", "snapshots", "host_names_vascan.csv"),                # 06
   snap_gb_global_meta = here::here("data_raw", "snapshots", "genbank_global_ecm_meta.csv"),          # 21
   snap_gb_global_queried = here::here("data_raw", "snapshots", "genbank_global_ecm_genera_queried.csv"), # 21
   # MycoCosm genome -> same-strain GenBank ITS link (18). Also live-query

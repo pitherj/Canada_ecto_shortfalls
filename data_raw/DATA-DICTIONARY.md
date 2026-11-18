@@ -130,6 +130,17 @@ data_raw/                                   # external inputs (see permissions n
 └── snapshots/                                # live-query results (03, 05, 06, 18)
 ```
 
+### Records about the raw data (tracked in git)
+
+Three small files at the top of `data_raw/` describe the data rather than being
+data, and are tracked in git:
+
+| File | Written by | Contents |
+|---|---|---|
+| `CHECKSUMS.csv` | `scripts/make_checksums.R`; rows updated by `record_downloads()` | Every raw file: `file` (path within `data_raw/`), `bytes`, `sha256` (SHA-256 checksum, a fingerprint of its contents). `preflight_check.R` compares the raw files against it. |
+| `DOWNLOAD_LOG.csv` | `record_downloads()` (`00_helpers.R`), called by every download function in `scripts/acquire/` | One row per raw file a download step wrote: `downloaded` (date and time), `source` (the step), `url`, `file`, `bytes`, `sha256`. Started 18 November 2026; earlier downloads are recorded in `RETRIEVAL_DATES.csv` and the source descriptions below. |
+| `RETRIEVAL_DATES.csv` | by hand, for files that hold no date of their own | `source`, `file`, `retrieved_on`, `evidence`. Read by `retrieval_date()` so the documents can print download dates. |
+
 ---
 
 **On the field tables below.** Each tabular file gets a table of its fields
@@ -836,6 +847,7 @@ deposited in the Borealis archive for that reason (see `ARCHIVING.md`).
 | **GBIF Backbone Taxonomy** | `05_fungalroot_hosts.R` (`rgbif::name_backbone_checklist()`) | Resolves plant name synonymy in FungalRoot to accepted names | `fungalroot_species_backbone.csv` | CC BY 4.0 |
 | **BIEN** | `06_native_host_list.R` (`BIEN::BIEN_list_country()`, `BIEN_trait_traitbyspecies()`) | Vascular plant species recorded for Canada; growth-form traits | `bien_nsr_native_species.csv`, `bien_ecm_growthforms.csv` (`bien_ecm_growthforms_queried.csv` would list the species sent; it predates that tracking and is absent) | CC BY 4.0 |
 | **NSR** (Native Species Resolver) | `06_native_host_list.R` (`NSR::NSR_simple()`, batched 500 spp/request) | Native vs introduced status for each Canadian species | `bien_nsr_native_species.csv` | CC BY 4.0 |
+| **VASCAN** (Database of Vascular Plants of Canada, search API) | `acquire/A04_native_hosts.R` (`acquire_vascan_names()`, 200 names per request), called by `06_native_host_list.R` | Accepted names for the host species, used to merge names that are the same species (Step 4a) | `host_names_vascan.csv` (columns: `searched_name`, `n_matches`, `match_name`, `match_rank`, `status`, `accepted_name`, `accepted_id`; one row per name searched and VASCAN match) | CC BY 4.0 (Canadensys) |
 | **GIFT** | `06_native_host_list.R` (`GIFT::GIFT_traits()`, trait 1.2.1, `agreement = 0.66`) | Growth forms for species BIEN does not cover (15 of 272 species) | `gift_growthforms.csv` | Not indicated by the source |
 
 Two other folders also hold live-query results, kept writable because the

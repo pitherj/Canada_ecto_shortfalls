@@ -24,7 +24,15 @@
 #     Downloads GIFT growth forms (trait 1.2.1) and saves gift_growthforms.csv.
 #     Returns the table of species and GIFT growth form.
 #
-#   These are Steps 2-3, 5 and 7a of the former 06_host_species.R, unchanged.
+#   acquire_vascan_names(species, vascan_ckpt)
+#     Looks up each host species name in VASCAN, the Database of Vascular
+#     Plants of Canada (https://data.canadensys.net/vascan/), and saves
+#     data_raw/snapshots/host_names_vascan.csv: one row per name searched and
+#     per VASCAN match, with VASCAN's taxonomic status and accepted name. 06
+#     uses it to merge host names that VASCAN treats as one species (Part F of
+#     the November 2026 audit). Returns the table.
+#
+#   The first three are Steps 2-3, 5 and 7a of the former 06_host_species.R.
 # =============================================================================
 
 acquire_native_status <- function(native_ckpt) {
@@ -164,3 +172,55 @@ acquire_gift_growthforms <- function(gift_gf_ckpt) {
                               function(tmp) readr::write_csv(gift_gf, tmp))
   gift_gf
 }
+
+# ---- VASCAN accepted names for the host species -----------------------------------
+# VASCAN is the Canadian checklist that the Native Species Resolver itself uses
+# for Canadian native status, so native status and naming come from the same
+# authority. Its search service takes up to 200 names per request (newline-
+# separated) and returns, for each name, every matching VASCAN name with its
+# taxonomic assertion(s): status (accepted, synonym) and accepted name. A name
+# can match more than one VASCAN name (homonyms), and a synonym can point to
+# more than one accepted name ("pro parte"); every such row is kept, so 06 can
+# see the ambiguity and leave those names alone.
+acquire_vascan_names <- function(species, vascan_ckpt) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A04 VASCAN accepted names",
+                           "https://data.canadensys.net/vascan/api/0.1/search.json"), add = TRUE)
+  stop_if_offline("VASCAN accepted names for the host species", vascan_ckpt,
+                  "https://data.canadensys.net/vascan/api/0.1/search.json")
+  species <- sort(unique(species))
+  batches <- split(species, ceiling(seq_along(species) / 200))
+  rows <- list()
+  for (i in seq_along(batches)) {
+    res <- fetch_with_retry(function() {
+      r <- httr::POST("https://data.canadensys.net/vascan/api/0.1/search.json",
+                      body = list(q = paste(batches[[i]], collapse = "\n")), encode = "form",
+                      httr::timeout(120))
+      httr::stop_for_status(r)
+      jsonlite::fromJSON(httr::content(r, as = "text", encoding = "UTF-8"),
+                         simplifyVector = FALSE)$results
+    }, what = "VASCAN name search", batch_i = i, n_batches = length(batches))
+    if (is.null(res)) stop("VASCAN search failed for batch ", i, "; nothing saved.", call. = FALSE)
+    for (r in res) {
+      if (length(r$matches) == 0L) {
+        rows[[length(rows) + 1L]] <- data.frame(searched_name = r$searchedTerm, n_matches = 0L,
+          match_name = NA, match_rank = NA, status = NA, accepted_name = NA, accepted_id = NA)
+        next
+      }
+      for (m in r$matches) for (a in m$taxonomicAssertions)
+        rows[[length(rows) + 1L]] <- data.frame(searched_name = r$searchedTerm,
+          n_matches = length(r$matches), match_name = m$canonicalName, match_rank = m$taxonRank,
+          status = a$taxonomicStatus, accepted_name = a$acceptedNameUsage,
+          accepted_id = a$acceptedNameUsageID)
+    }
+    if (i < length(batches)) Sys.sleep(1)
+  }
+  out <- do.call(rbind, rows)
+  # Every name sent must come back (a lost batch would silently drop names).
+  missing <- setdiff(species, out$searched_name)
+  if (length(missing)) stop(length(missing), " names did not come back from VASCAN: ",
+                            paste(head(missing, 5), collapse = ", "), call. = FALSE)
+  write_checkpoint_atomically(vascan_ckpt, function(tmp) readr::write_csv(out, tmp))
+  out
+}
+

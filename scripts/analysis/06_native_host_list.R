@@ -15,6 +15,7 @@
 #   data_derived/clean_fungalroot_species.csv          species route (05)
 #   data_derived/clean_fungalroot_genera_table_s2.csv  genus route (05)
 #   data_derived/fungalroot_genus_calls_all.csv        every Table S2 genus call (05)
+#   data_raw/snapshots/host_names_vascan.csv           VASCAN names (A04; raw snapshot)
 #   BIEN (BIEN::BIEN_list_country(), BIEN_trait_traitbyspecies()), NSR
 #   (NSR::NSR_simple(), 500 species per request), GIFT (GIFT::GIFT_traits(),
 #   trait 1.2.1): queried on a first run only; results are raw snapshots
@@ -39,7 +40,8 @@
 #     Columns: species, evidence_source
 #     ("occurrence" | "table_s2" | "both"), genus_call_table_s2 (Table S2's
 #     call for the genus, NA if unlisted), host_confidence ("higher" |
-#     "lower"; Step 4b), growth_form, growth_form_source
+#     "lower"; Step 4b), synonyms_merged (names merged into this one as VASCAN
+#     synonyms, Step 4a; NA if none), growth_form, growth_form_source
 #     ("bien" | "gift" | "congener" | "none" — which stage of the Step 5-7c
 #     chain supplied the growth form; "none" means growth_form is "unknown")
 #
@@ -59,6 +61,7 @@
 #   2.  Query BIEN for all plant species with distributions in Canada
 #   3.  Filter to native Canadian species using NSR (batched, 500 spp/request)
 #   3b. Remove named hybrids (is_hybrid_name() in 00_helpers.R)
+#   4a. Merge host names VASCAN treats as one species (after selection, Step 4)
 #   4.  Select hosts: native species satisfying the species rule directly,
 #       OR whose genus qualifies under the Table S2 genus rule (always
 #       recomputed fresh — see NOTE)
@@ -220,6 +223,54 @@ if (anyDuplicated(spelling_key))
   stop("Host names that differ only in spacing or case: ",
        paste(em_canada_species[spelling_key %in% spelling_key[duplicated(spelling_key)]],
              collapse = ", "))
+
+# ---- Step 4a: Merge names that VASCAN treats as one species -----------------
+# The same plant can reach the list under two names, e.g. Helianthemum
+# canadense and Crocanthemum canadense, because BIEN and NSR accept both. Each
+# host name is looked up in VASCAN (the Database of Vascular Plants of Canada,
+# the checklist NSR itself uses for Canadian native status); the lookup is a
+# raw snapshot (acquire_vascan_names(), A04). Rule:
+#   - a name VASCAN resolves unambiguously (one match, one accepted name) takes
+#     that accepted species (genus and epithet; a subspecies counts as its
+#     species); a name VASCAN does not hold, or resolves ambiguously, keeps
+#     its own name;
+#   - host names that resolve to the same accepted species are merged into
+#     one: the one that IS the accepted name is kept (or, if none is, the
+#     first alphabetically), and the others are recorded in synonyms_merged.
+# Names are never renamed to a species that is not already on the list, so a
+# plain name change (e.g. Kobresia myosuroides -> Carex myosuroides) does not
+# alter which FungalRoot route a species qualifies by. Part F (follow-up to
+# Part C, task C2) of the November 2026 audit.
+vascan_ckpt <- paths$snap_host_vascan
+vascan <- if (file.exists(vascan_ckpt)) readr::read_csv(vascan_ckpt, show_col_types = FALSE) else NULL
+if (is.null(vascan) || length(setdiff(em_canada_species, vascan$searched_name))) {
+  # Missing snapshot, or host names it has never seen: look them all up again
+  # (downloads must be on; otherwise stop_if_offline() stops the run).
+  source(here::here("scripts", "acquire", "A04_native_hosts.R"), local = TRUE)
+  vascan <- acquire_vascan_names(em_canada_species, vascan_ckpt)
+}
+vascan_accepted <- vascan |>
+  dplyr::filter(searched_name %in% em_canada_species) |>
+  dplyr::group_by(searched_name) |>
+  dplyr::summarise(
+    unambiguous = dplyr::n() == 1L & !is.na(status[1]),
+    accepted    = sub("^(\\S+\\s+\\S+).*$", "\\1", accepted_name[1]),
+    .groups = "drop") |>
+  dplyr::mutate(accepted = dplyr::if_else(unambiguous, accepted, searched_name))
+host_synonyms <- vascan_accepted |>
+  dplyr::group_by(accepted) |>
+  dplyr::filter(dplyr::n() > 1L) |>
+  dplyr::mutate(keep = if (any(searched_name == accepted[1])) accepted[1] else
+                  sort(searched_name)[1]) |>
+  dplyr::ungroup() |>
+  dplyr::filter(searched_name != keep) |>
+  dplyr::select(kept = keep, merged = searched_name)
+# A kept name inherits the FungalRoot evidence of the names merged into it.
+species_via_occurrence <- union(species_via_occurrence,
+  host_synonyms$kept[host_synonyms$merged %in% species_via_occurrence])
+species_via_genus <- union(species_via_genus,
+  host_synonyms$kept[host_synonyms$merged %in% species_via_genus])
+em_canada_species <- setdiff(em_canada_species, host_synonyms$merged)
 
 evidence_lookup <- data.frame(species = em_canada_species) |>
   dplyr::mutate(
@@ -440,6 +491,14 @@ host_species_table <- host_species_table |>
                 growth_form = dplyr::if_else(growth_form %in% c("herb*", "forb"),
                                              "herb", growth_form))
 
+# ---- Step 7e: Record the merged synonyms -------------------------------------
+host_species_table <- host_species_table |>
+  dplyr::left_join(host_synonyms |>
+                     dplyr::group_by(species = kept) |>
+                     dplyr::summarise(synonyms_merged = paste(sort(merged), collapse = "; "),
+                                      .groups = "drop"),
+                   by = "species")
+
 # ---- Step 8: Save -----------------------------------------------------------
 
 readr::write_csv(host_species_table, paths$host_species)
@@ -494,6 +553,8 @@ write_values(dplyr::bind_rows(
             length(native_hybrids)),
   value_row("host_hybrids_dropped", "Hybrids that would otherwise have been hosts",
             length(hybrid_hosts_dropped)),
+  value_row("host_synonyms_merged", "Host names merged into another as VASCAN synonyms",
+            nrow(host_synonyms)),
   value_row("host_species_higher_conf", "Native host species: higher confidence",
             sum(dv_hs$host_confidence == "higher")),
   value_row("host_species_lower_conf", "Native host species: lower confidence",
