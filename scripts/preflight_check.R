@@ -8,16 +8,17 @@
 #     2. the R packages, against the versions recorded in renv.lock;
 #     3. the external programs ITSx, hmmscan (HMMER), vsearch and awk: found,
 #        and which version;
-#     4. every raw input the analysis reads, in data_raw/;
+#     4. every raw input the analysis reads, in data_raw/, and that every raw
+#        file matches its recorded size (and, on request, its SHA-256
+#        checksum) in data_raw/CHECKSUMS.csv;
 #     5. free disk space;
 #     6. the NCBI key (ENTREZ_KEY), but only if downloads are switched on.
 #   It changes nothing. It ends with "READY" or with a list of problems.
 #
-#   Not yet included: comparing each raw file with a recorded checksum (a
-#   fingerprint of its contents). That needs the checksum list of task F2.
-#
 # HOW TO RUN
 #   From the project root:   Rscript scripts/preflight_check.R
+#   With the full checksum comparison (about a minute; reads all ~18 GB):
+#     ECM_PREFLIGHT_CHECKSUMS=true Rscript scripts/preflight_check.R
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -95,6 +96,37 @@ if (length(miss)) bad("raw files missing", paste(sub(paste0(here::here(), "/"), 
 if (length(empty_dirs)) bad("raw folders missing or empty", paste0("data_raw/", empty_dirs, collapse = ", "))
 if (!length(miss) && !length(empty_dirs))
   ok("raw inputs", paste(length(raw_needed), "files and", length(raw_dirs), "folders present"))
+
+# ---- 4b. Raw files against the recorded checksums ---------------------------------
+# data_raw/CHECKSUMS.csv (written by make_checksums.R) lists every raw file with
+# its size and SHA-256 checksum (a fingerprint of its contents). Sizes are always
+# compared, which takes no time. The checksums themselves are compared only
+# when ECM_PREFLIGHT_CHECKSUMS=true, because that reads every byte.
+say("\n4b. Raw files against data_raw/CHECKSUMS.csv")
+ck_file <- file.path(paths$data_raw, "CHECKSUMS.csv")
+if (!file.exists(ck_file)) {
+  note("CHECKSUMS.csv", "not found, so raw files cannot be checked against a recorded fingerprint")
+} else {
+  ck <- utils::read.csv(ck_file, stringsAsFactors = FALSE)
+  full <- file.path(paths$data_raw, ck$file)
+  absent  <- ck$file[!file.exists(full)]
+  resized <- ck$file[file.exists(full) & file.size(full) != ck$bytes]
+  if (length(absent))  bad("raw files listed in CHECKSUMS.csv but missing", paste(head(absent, 10), collapse = ", "))
+  if (length(resized)) bad("raw files whose size differs from CHECKSUMS.csv", paste(head(resized, 10), collapse = ", "))
+  if (!length(absent) && !length(resized))
+    ok("sizes", paste(nrow(ck), "raw files match their recorded sizes"))
+  if (tolower(Sys.getenv("ECM_PREFLIGHT_CHECKSUMS", "false")) %in% c("true", "1", "yes")) {
+    present <- file.exists(full)
+    now <- vapply(full[present], digest::digest, character(1), algo = "sha256", file = TRUE,
+                  USE.NAMES = FALSE)
+    changed <- ck$file[present][now != ck$sha256[present]]
+    if (length(changed)) bad("raw files whose checksum differs from CHECKSUMS.csv",
+                             paste(head(changed, 10), collapse = ", ")) else
+      ok("checksums", paste(sum(present), "raw files match their recorded SHA-256 checksums"))
+  } else {
+    ok("checksums not compared", "set ECM_PREFLIGHT_CHECKSUMS=true to compare them (about a minute)")
+  }
+}
 
 # ---- 5. Free disk space ------------------------------------------------------
 say("\n5. Free disk space")

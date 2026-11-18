@@ -44,6 +44,8 @@ renv/staging/
 data_raw/*
 !data_raw/DATA-DICTIONARY.md
 !data_raw/RETRIEVAL_DATES.csv
+!data_raw/CHECKSUMS.csv
+!data_raw/DOWNLOAD_LOG.csv
 
 # ---- Derived data -----------------------------------------------------------
 # Every file here is regenerated from data_raw/ by scripts/run_all.R (checkpoint

@@ -18,6 +18,13 @@ history (`git log`) holds the full record of every change.
   comparison, like `run_log.csv`. `manuscript/_values.R` gains `SW()` so SM1's
   Software section can read the versions (wiring SM1 is held until Jason's
   current round of Word edits is back in the sources).
+- **Checksums for every raw file (F2). No change to results.** New
+  `scripts/make_checksums.R` writes `data_raw/CHECKSUMS.csv` (file, bytes,
+  SHA-256) for all 1,220 raw files (17.6 GB; records such as RETRIEVAL_DATES.csv
+  and .DS_Store left out); it will not replace an existing list unless
+  `ECM_CHECKSUMS_OVERWRITE=true`. `preflight_check.R` compares every file's size
+  on each run, and the checksums with `ECM_PREFLIGHT_CHECKSUMS=true` (about a
+  minute). The list is tracked in git.
 - **Platform support stated (F5).** README: tested on macOS (Apple silicon) only;
   Linux expected to work but untested; Windows needs WSL because the pipeline
   calls `awk`, `grep` and `wc`. The README's list of scripts that call `awk`
