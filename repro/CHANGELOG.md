@@ -89,6 +89,12 @@ history (`git log`) holds the full record of every change.
   and identical BIEN growth-form records, and the host list is byte-for-byte
   identical (272 species), so nothing downstream was re-run.
 
+- **Limitation paragraphs (C8). Text only.** Three limitations added to "The
+  way forward" (Fifth to Seventh, after the existing four): the named fraction
+  is an upper bound; the GlobalFungi data come from few studies (19; 35% from
+  one, 82% from five); UNITE names of European species on North American SHs.
+  Drafted for Jason to verify; numbers read from saved values.
+
 - **Figure 4 caption (C8). Text only.** The caption now says that a host's
   "has data" status comes from any root-derived record in Canada and is drawn
   across its whole modelled range, so the maps are not a map of sampling.
