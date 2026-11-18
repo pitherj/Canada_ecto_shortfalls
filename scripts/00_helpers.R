@@ -456,7 +456,14 @@ coords_in_canada <- function(lat, lon, buffer_m = 2000) {
                       coords = c("lon", "lat"), crs = 4326)
   old <- sf::sf_use_s2(FALSE)
   on.exit(sf::sf_use_s2(old), add = TRUE)
-  out[ok] <- lengths(sf::st_intersects(pts, boundary)) > 0
+  # With spherical geometry off, sf prints "although coordinates are
+  # longitude/latitude, st_intersects assumes that they are planar". For a
+  # point-in-polygon test this is harmless: the boundary vertices are about
+  # 1 km apart, so treating each short edge as a straight line on the
+  # longitude/latitude grid moves the boundary by far less than the 2 km
+  # buffer. The message is therefore silenced so a clean run prints nothing a
+  # reader has to interpret (audit task F6).
+  out[ok] <- suppressMessages(lengths(sf::st_intersects(pts, boundary)) > 0)
   out
 }
 

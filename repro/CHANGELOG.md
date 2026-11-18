@@ -37,6 +37,16 @@ history (`git log`) holds the full record of every change.
   address, size, SHA-256) to `data_raw/DOWNLOAD_LOG.csv` (tracked; empty until
   the next download) and updates its row in `CHECKSUMS.csv`. Tested in a scratch
   folder; 01, 07 and 16 re-run offline with CHECKSUMS.csv unchanged and 99 PASS.
+- **Clean run log (F6). No change to results.** The readr "parsing issues"
+  warning named by the audit was already gone (fixed in Part B, `guess_max` in
+  15). Two harmless spatial messages remained. `coords_in_canada()` (04, 10)
+  printed sf's "st_intersects assumes that they are planar" note; it is now
+  silenced, with a comment explaining why a planar point-in-polygon test is
+  accurate here (boundary vertices ~1 km apart, inside a 2 km buffer). `20`
+  printed "attribute variables are assumed to be spatially constant" twice; the
+  inputs are now declared constant with `st_set_agr("constant")`, which is the
+  correct statement rather than a silenced warning. 99 PASS after re-running 10
+  and 20.
 - **Platform support stated (F5).** README: tested on macOS (Apple silicon) only;
   Linux expected to work but untested; Windows needs WSL because the pipeline
   calls `awk`, `grep` and `wc`. The README's list of scripts that call `awk`

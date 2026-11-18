@@ -153,9 +153,13 @@ ecoregions_named <- dplyr::left_join(
 # Clip ecoregions to Canada boundary
 # st_buffer(0) forces topology rebuild and resolves side-location conflicts
 # that st_make_valid() alone cannot fix
+# st_set_agr("constant") declares that each polygon's attributes (e.g. the
+# ecoregion name) apply to every part of it, so they stay valid on the clipped
+# pieces. Without it sf warns "attribute variables are assumed to be spatially
+# constant"; the result is the same either way (audit task F6).
 ecoregions_clipped <- sf::st_intersection(
-  sf::st_buffer(sf::st_make_valid(ecoregions_named), 0),
-  sf::st_buffer(sf::st_make_valid(canada_albers),    0)
+  sf::st_set_agr(sf::st_buffer(sf::st_make_valid(ecoregions_named), 0), "constant"),
+  sf::st_set_agr(sf::st_buffer(sf::st_make_valid(canada_albers),    0), "constant")
 ) |> sf::st_make_valid()
 
 # Official Environment Canada ecozone colours, extracted from the vector fills
@@ -187,7 +191,8 @@ lakes_sf <- tryCatch(
     sf::st_transform(crs_albers) |>
     sf::st_make_valid() |>
     sf::st_buffer(0) |>
-    sf::st_intersection(sf::st_buffer(sf::st_make_valid(canada_albers), 0)),
+    sf::st_set_agr("constant") |>   # attributes apply to every part (see above)
+    sf::st_intersection(sf::st_set_agr(sf::st_buffer(sf::st_make_valid(canada_albers), 0), "constant")),
   error = function(e) { warning("Lakes file not found — skipping.", call. = FALSE); NULL }
 )
 
