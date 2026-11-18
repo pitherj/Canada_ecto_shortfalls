@@ -26,6 +26,8 @@
 # =============================================================================
 
 acquire_fungalroot_archive <- function(fr_dir) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A03 FungalRoot Darwin Core archive (GBIF)", NA_character_), add = TRUE)
   stop_if_offline("FungalRoot Darwin Core archive", file.path(fr_dir, "<GBIF key>.zip"),
                   "GBIF dataset 744edc21-8dd2-474e-8a0b-b8c3d56a3c2d")
   gbif_user  <- Sys.getenv("GBIF_USER")
@@ -100,6 +102,8 @@ backbone_standardize <- function(names_vec, batch_size = 200L) {
 }
 
 acquire_fungalroot_backbone <- function(demonstrated_binomials, ckpt_species_backbone) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A03 GBIF backbone name matching", NA_character_), add = TRUE)
   stop_if_offline("GBIF name-backbone matches for FungalRoot species",
                   ckpt_species_backbone, "GBIF species API (rgbif)")
   backbone_sp <- backbone_standardize(demonstrated_binomials)

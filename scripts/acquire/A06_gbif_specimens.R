@@ -19,6 +19,8 @@
 # =============================================================================
 
 acquire_gbif_specimens <- function(gbif_ckpt) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A06 GBIF specimen download", NA_character_), add = TRUE)
   stop_if_offline("GBIF occurrence download of Canadian fungal specimens",
                   file.path(paths$gbif_dir, "<GBIF key>.zip"),
                   "GBIF (doi:10.15468/dl.92rns5)")

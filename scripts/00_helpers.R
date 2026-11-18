@@ -728,3 +728,48 @@ genbank_host_raw <- function(host_gb, isolation_src) {
 n_listed <- function(x) {
   ifelse(is.na(x), 0L, lengths(strsplit(x, "[,;]")))
 }
+
+# ---- record_downloads(): log every raw file a download step wrote ---------------
+# Called when each download function in scripts/acquire/ finishes (through
+# on.exit(), so it also runs if the function stops part-way). It finds the
+# files in data_raw/ that are new, or whose size or modification time has
+# changed since data_raw/CHECKSUMS.csv was last written, and for each:
+#   1. appends a row to data_raw/DOWNLOAD_LOG.csv: date and time, the download
+#      step (`source`), the address it came from (`url`, if given), the file,
+#      its size and its SHA-256 checksum;
+#   2. adds or updates its row in data_raw/CHECKSUMS.csv, so that the checksum
+#      list keeps describing the raw data after an intended download.
+# A raw file that changes WITHOUT a download step is therefore still caught by
+# preflight_check.R. Part F, task F3 of the November 2026 audit. Files that
+# are records rather than data (see make_checksums.R) are skipped.
+record_downloads <- function(source, url = NA_character_) {
+  raw  <- paths$data_raw
+  ck_f <- file.path(raw, "CHECKSUMS.csv")
+  lg_f <- file.path(raw, "DOWNLOAD_LOG.csv")
+  not_data <- c("CHECKSUMS.csv", "DOWNLOAD_LOG.csv", "RETRIEVAL_DATES.csv", "DATA-DICTIONARY.md")
+  files <- list.files(raw, recursive = TRUE, all.files = TRUE)
+  files <- files[!files %in% not_data & basename(files) != ".DS_Store"]
+  ck <- if (file.exists(ck_f)) utils::read.csv(ck_f, stringsAsFactors = FALSE) else
+    data.frame(file = character(0), bytes = numeric(0), sha256 = character(0))
+  full  <- file.path(raw, files)
+  since <- if (file.exists(ck_f)) file.mtime(ck_f) else as.POSIXct(0, origin = "1970-01-01")
+  known <- match(files, ck$file)
+  todo  <- is.na(known) | file.size(full) != ck$bytes[known] | file.mtime(full) > since
+  if (!any(todo)) return(invisible(0L))
+  new <- data.frame(file = files[todo], bytes = file.size(full[todo]),
+                    sha256 = vapply(full[todo], digest::digest, character(1),
+                                    algo = "sha256", file = TRUE, USE.NAMES = FALSE),
+                    stringsAsFactors = FALSE)
+  # A file whose content is unchanged (same checksum) is not a download.
+  same <- new$file %in% ck$file & new$sha256 == ck$sha256[match(new$file, ck$file)]
+  new <- new[!same, , drop = FALSE]
+  if (nrow(new)) {
+    log_rows <- data.frame(downloaded = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+                           source = source, url = url, new, stringsAsFactors = FALSE)
+    utils::write.table(log_rows, lg_f, sep = ",", row.names = FALSE, qmethod = "double",
+                       col.names = !file.exists(lg_f), append = file.exists(lg_f))
+  }
+  ck <- rbind(ck[!ck$file %in% new$file, ], new)
+  utils::write.csv(ck[order(ck$file), ], ck_f, row.names = FALSE)
+  invisible(nrow(new))
+}

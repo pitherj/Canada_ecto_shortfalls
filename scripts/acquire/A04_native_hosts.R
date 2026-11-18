@@ -28,6 +28,8 @@
 # =============================================================================
 
 acquire_native_status <- function(native_ckpt) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A04 BIEN species list and NSR native status", NA_character_), add = TRUE)
   stop_if_offline("BIEN Canadian plant list and NSR native status", native_ckpt,
                   "BIEN and the Native Species Resolver (NSR)")
   bien_canada <- BIEN::BIEN_list_country("Canada", new.world = TRUE,
@@ -78,6 +80,8 @@ acquire_native_status <- function(native_ckpt) {
 
 acquire_bien_growthforms <- function(em_canada_species, growthform_ckpt,
                                      growthform_queried_ckpt) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A04 BIEN growth forms", NA_character_), add = TRUE)
   stop_if_offline("BIEN growth-form traits for the host species",
                   c(growthform_ckpt, growthform_queried_ckpt), "BIEN")
   # Batch to avoid timeouts; BIEN_trait_traitbyspecies handles a vector but
@@ -127,6 +131,8 @@ acquire_bien_growthforms <- function(em_canada_species, growthform_ckpt,
 }
 
 acquire_gift_growthforms <- function(gift_gf_ckpt) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A04 GIFT growth forms", NA_character_), add = TRUE)
   stop_if_offline("GIFT growth-form traits", gift_gf_ckpt, "GIFT database")
   # Retried rather than abandoned: if a failed GIFT query were skipped, every
   # species GIFT would have resolved would fall to the coarser congener-modal

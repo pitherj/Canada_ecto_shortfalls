@@ -65,6 +65,11 @@ biotime_dir      <- paths$biotime_db
 biotime_rds_path <- paths$biotime_rds
 biotime_csv_path <- paths$biotime_meta
 
+# The archived files are BioTIME 2.0 (2025 release; Dornelas et al. 2025),
+# downloaded 5 March 2026 (data_raw/RETRIEVAL_DATES.csv). The download address
+# carries no version, so a future download may be a later release; the download
+# log (data_raw/DOWNLOAD_LOG.csv) and data_raw/CHECKSUMS.csv record exactly
+# which file was fetched (audit task F3).
 BIOTIME_RDS_URL  <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=raw_rds"
 BIOTIME_META_URL <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata_csv"
 

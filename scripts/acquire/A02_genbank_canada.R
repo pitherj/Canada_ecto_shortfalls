@@ -44,6 +44,8 @@
 # =============================================================================
 
 acquire_genbank_canada <- function() {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A02 GenBank Canadian records (NCBI)", NA_character_), add = TRUE)
   # ---- Raw GenBank snapshot files (data_raw/snapshots/) -----------------------
   gb_ids_path        <- paths$snap_gb_ids
   gb_fasta_path      <- paths$snap_gb_fasta

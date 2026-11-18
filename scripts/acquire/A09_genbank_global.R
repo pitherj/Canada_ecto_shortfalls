@@ -25,6 +25,8 @@
 acquire_genbank_global <- function(genera_to_query, genera_cached,
                                    gb_global_cached, global_gb_ckpt,
                                    global_gb_queried_ckpt) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A09 GenBank global records (NCBI)", NA_character_), add = TRUE)
   if (!is.null(gb_global_cached))
     message("Part B4: global GenBank cache covers ", length(genera_cached),
             " genera; ", length(genera_to_query),

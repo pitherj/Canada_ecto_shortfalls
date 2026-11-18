@@ -145,6 +145,8 @@ search_one <- function(g) {
 }
 
 acquire_genome_its_links <- function(to_search, lookup, lookup_path) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A08 genome ITS links (NCBI)", NA_character_), add = TRUE)
   stop_if_offline(paste0("GenBank ITS links for ", nrow(to_search),
                          " MycoCosm genomes (e.g. ", to_search$taxon_name[1], ")"),
                   lookup_path, "NCBI GenBank (Entrez)")
@@ -167,6 +169,8 @@ acquire_genome_its_links <- function(to_search, lookup, lookup_path) {
 }
 
 acquire_genome_its_seqs <- function(missing_acc, cache, seq_cache_path) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A08 genome ITS sequences (NCBI)", NA_character_), add = TRUE)
   stop_if_offline(paste0(length(missing_acc), " genome ITS sequences (e.g. ",
                          missing_acc[1], ")"), seq_cache_path, "NCBI GenBank (Entrez)")
   if (Sys.getenv("ENTREZ_KEY") == "") stop("ENTREZ_KEY needed to download ITS sequences.")

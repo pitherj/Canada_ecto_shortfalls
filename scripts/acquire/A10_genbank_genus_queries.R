@@ -26,6 +26,8 @@
 
 acquire_genus_queries <- function(candidate_genera, qlog, recs, log_path, rec_path,
                                   seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A10 GenBank genus queries (NCBI)", NA_character_), add = TRUE)
   # gb_summaries(): accession, length, location field and coordinates for a
   # set of GenBank UIDs, in batches of 200.
   gb_summaries <- function(uids) {

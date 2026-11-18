@@ -10,15 +10,27 @@
 #   For each layer below, if its file is already in data_raw/ nothing is done.
 #   If it is missing, it is downloaded only when downloads are switched on
 #   (ECM_ALLOW_DOWNLOADS=true); otherwise the run stops and names the file.
-#     * GADM administrative boundaries (Canada, level 1) via {geodata}
-#       -> data_raw/admin_boundaries/canada_bound_raw.gpkg
+#     * GADM administrative boundaries (Canada, level 1), version 4.1, via
+#       {geodata} -> data_raw/admin_boundaries/canada_bound_raw.gpkg
+#       The version is pinned: geodata::gadm() otherwise takes whatever is
+#       current, and this outline decides which records count as inside Canada
+#       (coord_in_canada). On 18 November 2026 a fresh GADM 4.1 download was
+#       found identical to the archived file (same 13 units, attributes and all
+#       4,023,434 vertices). GADM cannot be redistributed, so anyone re-running
+#       the pipeline downloads it themselves; the pin makes that the same file.
 #     * Canadian ecoregions + ecozone-name table (agr.gc.ca)
 #       -> data_raw/ecoregions/
 #     * Natural Earth Canada boundary + lakes via {rnaturalearth}
 #       -> data_raw/natural_earth/
+#       The Canada outline comes from the rnaturalearthdata package, whose
+#       version renv.lock pins. The lakes layer is fetched from the Natural
+#       Earth website, which offers no version choice; the download log
+#       (data_raw/DOWNLOAD_LOG.csv) and CHECKSUMS.csv record what was fetched.
 # =============================================================================
 
 acquire_spatial <- function() {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A01 spatial layers (GADM 4.1, Natural Earth, ecoregions)", NA_character_), add = TRUE)
   # ---- 1a. Administrative boundaries (GADM level 1) ---------------------------
   admin_dir <- file.path(paths$data_raw, "admin_boundaries")
   dir.create(admin_dir, showWarnings = FALSE, recursive = TRUE)
@@ -28,7 +40,7 @@ acquire_spatial <- function() {
                     "GADM, via geodata::gadm()")
     temp <- file.path(paths$checkpoints, "gadm_download")
     dir.create(temp, showWarnings = FALSE, recursive = TRUE)
-    terra::writeVector(geodata::gadm("CAN", 1, path = temp), paths$canada_bound_raw, overwrite = TRUE)
+    terra::writeVector(geodata::gadm("CAN", 1, path = temp, version = "4.1"), paths$canada_bound_raw, overwrite = TRUE)
   }
 
   # ---- 1b. Ecoregions + ecozone names (Canadian National Ecological Framework) -

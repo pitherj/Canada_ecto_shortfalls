@@ -19,6 +19,8 @@
 # =============================================================================
 
 acquire_biotime_rds <- function(biotime_rds_path, BIOTIME_RDS_URL) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A07 BioTIME raw data", BIOTIME_RDS_URL), add = TRUE)
   stop_if_offline("BioTIME raw data (.rds)", biotime_rds_path, BIOTIME_RDS_URL)
   dl <- tryCatch(
     httr::GET(
@@ -44,6 +46,8 @@ acquire_biotime_rds <- function(biotime_rds_path, BIOTIME_RDS_URL) {
 }
 
 acquire_biotime_meta <- function(biotime_csv_path, BIOTIME_META_URL) {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A07 BioTIME metadata", BIOTIME_META_URL), add = TRUE)
   stop_if_offline("BioTIME study metadata (.csv)", biotime_csv_path, BIOTIME_META_URL)
   dl_meta <- tryCatch(
     httr::GET(

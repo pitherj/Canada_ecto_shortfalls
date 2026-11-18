@@ -25,6 +25,18 @@ history (`git log`) holds the full record of every change.
   `ECM_CHECKSUMS_OVERWRITE=true`. `preflight_check.R` compares every file's size
   on each run, and the checksums with `ECM_PREFLIGHT_CHECKSUMS=true` (about a
   minute). The list is tracked in git.
+- **Unpinned downloads pinned or recorded (F3). No change to results.** GADM is
+  now requested as `version = "4.1"` (A01); a fresh GADM 4.1 download (scratch
+  folder, 18 November) was identical to the archived outline: same 13 units,
+  attributes and all 4,023,434 vertices. The Natural Earth Canada outline comes
+  from the renv-pinned rnaturalearthdata package; the lakes layer and BioTIME
+  have no versioned download address, so their versions are recorded in comments
+  (BioTIME 2.0, 2025 release) and every future download is logged. New
+  `record_downloads()` (00_helpers.R), called on exit by every download function
+  in `scripts/acquire/`, appends each new or changed raw file (date, step,
+  address, size, SHA-256) to `data_raw/DOWNLOAD_LOG.csv` (tracked; empty until
+  the next download) and updates its row in `CHECKSUMS.csv`. Tested in a scratch
+  folder; 01, 07 and 16 re-run offline with CHECKSUMS.csv unchanged and 99 PASS.
 - **Platform support stated (F5).** README: tested on macOS (Apple silicon) only;
   Linux expected to work but untested; Windows needs WSL because the pipeline
   calls `awk`, `grep` and `wc`. The README's list of scripts that call `awk`

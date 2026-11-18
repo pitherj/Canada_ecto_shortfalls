@@ -40,6 +40,8 @@
 # =============================================================================
 
 acquire_bien2_ranges <- function() {
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  on.exit(record_downloads("A05 BIEN2 range maps", NA_character_), add = TRUE)
 
   # ---- Paths -------------------------------------------------------------------
 
