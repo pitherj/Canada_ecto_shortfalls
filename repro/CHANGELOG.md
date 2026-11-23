@@ -6,6 +6,30 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-11-20 — Table S4 tied to the June GenBank download
+
+- **Table S4 GenBank counts use only records added by the main download date
+  (`10`, `A10`). Changes results.** The genus-by-genus GenBank queries for
+  Table S4 (first run 14 November) had no date limit, so they included records
+  posted after our main GenBank download (30 June 2026). Five of the eight
+  "Canadian" records behind the category "Canadian ITS sequences in GenBank,
+  not in our dataset" were posted after June (*Turbinellus* QB002302,
+  *Phylloporus* PZ626955 and QB219489, *Melanogaster* QB288561 and QB288562).
+  The queries now add `1900/01/01:<cutoff>[PDAT]`, with the cutoff read from
+  the main download's fetch log; a genus logged with a different query is
+  re-downloaded automatically, so the cutoff follows any future refresh of the
+  main download. A check before the change confirmed that, for the genera
+  tested, every record added by 30 June that mentions Canada is in the June
+  download. Effects: 38 genera checked; in our data under another name 15 -> 14
+  (*Gastroboletus* now has only one sequence in our SHs, below the two
+  required); Canadian ITS in GenBank, not in our dataset 6 -> 3 (*Gomphus*,
+  *Plicariella*, *Wynnella*); ITS only from outside Canada 14 -> 18; none 3;
+  genera listed 23 -> 24; genera lacking Canadian ITS 17 -> 21; Figure S5
+  plotted points with/without sequence data 4,555/58 -> 4,543/148. New value
+  `s4_genbank_cutoff`.
+
+---
+
 ## 2026-11 — Part F reproducibility hardening (independent audit, 16 November)
 
 - **Host synonyms merged through VASCAN (follow-up to C2; `06`, `A04`).

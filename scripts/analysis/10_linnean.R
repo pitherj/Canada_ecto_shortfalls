@@ -329,7 +329,11 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
   # cannot settle this automatically, so sequences do. For each candidate genus:
   #   1. Download its fungal ITS records from GenBank, worldwide ("Genus"
   #      [Organism] plus the ITS terms used in 03_genbank_sh_assignment.R), with each
-  #      record's location field and coordinates. Cached in
+  #      record's location field and coordinates. Only records added to
+  #      GenBank on or before the date of our main GenBank download are used,
+  #      so that every count describes GenBank as it stood when our dataset
+  #      was built (the date is read from the main download's fetch log).
+  #      Cached in
   #      paths$table_s4_genbank_dir; a genus not yet in the cache is downloaded
   #      automatically.
   #   2. Assign each sequence's ITS2 to a UNITE SH with the rule used for our
@@ -378,9 +382,19 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
   # Download the records of any candidate genus not yet in the query log
   # (acquire/A10_genbank_genus_queries.R; nothing is downloaded when every
   # genus is already logged).
+  # Cutoff date: the day our main GenBank download was made (its fetch log,
+  # written by acquire/A02), in the YYYY/MM/DD form GenBank searches expect.
+  gb_fetch_log <- readLines(paths$snap_gb_fetch_log, warn = FALSE)
+  gb_cutoff_date <- as.Date(substr(sub("^\\s*Fetch timestamp\\s*:\\s*", "",
+    grep("Fetch timestamp", gb_fetch_log, value = TRUE)[1]), 1, 10))
+  if (is.na(gb_cutoff_date)) stop("Could not read the main GenBank download date from ",
+                                  paths$snap_gb_fetch_log)
+  gb_cutoff <- format(gb_cutoff_date, "%Y/%m/%d")
+
   source(here::here("scripts", "acquire", "A10_genbank_genus_queries.R"), local = TRUE)
   gq <- acquire_genus_queries(candidate_genera, qlog, recs, log_path, rec_path,
-                              seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH)
+                              seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH,
+                              cutoff = gb_cutoff)
   qlog <- gq$qlog
   recs <- gq$recs
   # Sequences of the candidate genera, labelled with short keys.
@@ -649,7 +663,9 @@ write_values(dplyr::bind_rows(
   value_row("s4_no_canadian_its", "Table S4: genera with no Canadian ITS sequence anywhere in GenBank",
             sum(dv_s4_all$category %in% c("ITS sequences exist, none from Canada", "No ITS sequences found"))),
   value_row("s4_retrieved", "Table S4: date the GenBank genus records were retrieved",
-            format_date(max(dv_s4_all$retrieved_on, na.rm = TRUE)))
+            format_date(max(dv_s4_all$retrieved_on, na.rm = TRUE))),
+  value_row("s4_genbank_cutoff", "Table S4: GenBank records added on or before this date (date of the main GenBank download)",
+            format_date(gb_cutoff_date))
 ), "linnean")
 write_table(dplyr::select(dv_s4, genus, gbif_records, gbif_species, n_genbank_hits,
                           n_canadian, category), "table_s4")

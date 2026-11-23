@@ -1,2 +1,5 @@
 "downloaded","source","url","file","bytes","sha256"
 "2026-11-18 10:26:44","A04 VASCAN accepted names","https://data.canadensys.net/vascan/api/0.1/search.json","snapshots/host_names_vascan.csv",21176,"e9c34b2272af521d8c22a2844d71f10202e3f7f7ec689a954142167bb4613282"
+"2026-11-20 15:03:46","A10 GenBank genus queries (NCBI)",NA,"genbank_genus_queries/genus_query_log.csv",14249,"5b9f09a8135f37226bbee8ccb76976df4d220e58f59f8f3e3425bc579f1ae6c0"
+"2026-11-20 15:03:46","A10 GenBank genus queries (NCBI)",NA,"genbank_genus_queries/genus_records.csv",313639,"15fe83a0ab55061bac6269d4683c2d509829b61d48823388b88de573863fb151"
+"2026-11-20 15:03:46","A10 GenBank genus queries (NCBI)",NA,"genbank_genus_queries/genus_sequences.fasta",4164839,"c180e1521c2a5477c76250a342f1856c5b8bdb8a2b718bb3af82a2bbefe90733"

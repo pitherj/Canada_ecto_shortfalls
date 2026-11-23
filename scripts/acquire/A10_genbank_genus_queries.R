@@ -6,12 +6,22 @@
 #   Table S4. Sourcing this file runs nothing.
 #
 #   For each Table S4 candidate genus not yet in the query log, it searches
-#   GenBank for the genus's fungal ITS records (at most MAX_SEQS_PER_GENUS),
+#   GenBank for the genus's fungal ITS records released on or before
+#   `cutoff` (at most MAX_SEQS_PER_GENUS),
 #   drops whole-genome records (longer than MAX_ITS_LENGTH, or WGS "master"
 #   records), downloads the sequences and their location fields, checks every
 #   requested sequence arrived, and appends them to the three files in
 #   data_raw/genbank_genus_queries/ (the log row last). Genera already in the
-#   log are not queried again. The candidate genera come from the analysis
+#   log with the same query (same cutoff) are not queried again; a genus
+#   logged with a different query is re-downloaded and its old rows replaced.
+#
+#   `cutoff` is the date of our main GenBank download (A02), so that Table S4
+#   describes GenBank as it stood when our dataset was built. GenBank's
+#   [PDAT] field is the date a record was added to GenBank. When the main
+#   download is refreshed, the cutoff moves with it and every genus is
+#   re-queried automatically.
+#
+#   The candidate genera come from the analysis
 #   (Step 6b of 10), which is why this is a function called from 10.
 #
 #   With every candidate genus already in the log (the archived state),
@@ -25,7 +35,8 @@
 # =============================================================================
 
 acquire_genus_queries <- function(candidate_genera, qlog, recs, log_path, rec_path,
-                                  seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH) {
+                                  seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH,
+                                  cutoff) {
   # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
   on.exit(record_downloads("A10 GenBank genus queries (NCBI)", NA_character_), add = TRUE)
   # gb_summaries(): accession, length, location field and coordinates for a
@@ -50,7 +61,24 @@ acquire_genus_queries <- function(candidate_genera, qlog, recs, log_path, rec_pa
     })
   }
 
-  to_query <- setdiff(candidate_genera, qlog$genus)
+  # genus_query(): the exact GenBank search for one genus. Records added to
+  # GenBank after `cutoff` (format YYYY/MM/DD) are excluded.
+  genus_query <- function(g) {
+    paste0('"', g, '"[Organism] AND "Fungi"[Organism] ',
+           'AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields]) ',
+           'AND 1900/01/01:', cutoff, '[PDAT]')
+  }
+
+  # A genus needs downloading if it is not in the log, or if it was logged
+  # with a different query (e.g. an older cutoff). For the latter, its old
+  # rows are removed first so they are replaced, not duplicated.
+  logged_query <- stats::setNames(qlog$query, qlog$genus)
+  to_query <- candidate_genera[
+    !candidate_genera %in% qlog$genus |
+    logged_query[candidate_genera] != vapply(candidate_genera, genus_query, character(1))]
+  to_query <- to_query[!is.na(to_query)]
+  qlog <- dplyr::filter(qlog, !genus %in% to_query)
+  recs <- dplyr::filter(recs, !genus %in% to_query)
   if (length(to_query) > 0L) {
     stop_if_offline(paste0("GenBank ITS records for ", length(to_query),
                            " Table S4 candidate genera (e.g. ", to_query[1], ")"),
@@ -61,8 +89,7 @@ acquire_genus_queries <- function(candidate_genera, qlog, recs, log_path, rec_pa
     message("Table S4: downloading GenBank ITS records for ", length(to_query), " genera")
     seq_cache <- read_fasta_tbl(seq_path)
     for (g in to_query) {
-      q <- paste0('"', g, '"[Organism] AND "Fungi"[Organism] ',
-                  'AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields])')
+      q <- genus_query(g)
       res <- fetch_with_retry(function() rentrez::entrez_search(
                db = "nuccore", term = q, retmax = MAX_SEQS_PER_GENUS),
              paste("GenBank search for", g))
@@ -97,6 +124,10 @@ acquire_genus_queries <- function(candidate_genera, qlog, recs, log_path, rec_pa
       }
       # Save sequences and records first, the log row last: a genus counts as
       # downloaded only once all three are written.
+      # Keep only sequences still referenced by a record, so sequences of a
+      # replaced query do not linger in the file.
+      keep <- c(recs$accession, meta$accession)
+      seq_cache <- seq_cache[sub("\\s.*$", "", seq_cache$header) %in% keep, ]
       write_fasta_tbl(seq_cache, seq_path)
       recs <- dplyr::bind_rows(recs, dplyr::mutate(meta, genus = g))
       readr::write_csv(recs, rec_path, na = "")

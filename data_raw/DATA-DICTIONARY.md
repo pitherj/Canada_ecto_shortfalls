@@ -796,8 +796,9 @@ absent.
 **Used by**: `10_linnean.R` (Step 6b), which also writes all three files
 **Source**: NCBI GenBank nucleotide database, queried through Entrez (`rentrez`)
 **Licence**: No NCBI-imposed restrictions; submitters may retain rights
-**Access date**: First built 14 November 2026; each genus records its own `retrieved_on` date
-**Downloaded by**: Automatic. A genus not yet in `genus_query_log.csv` is downloaded on the next run. Needs `ENTREZ_KEY`.
+**Access date**: Rebuilt 20 November 2026; each genus records its own `retrieved_on` date
+**Records covered**: only records added to GenBank on or before the date of the main GenBank download (30 June 2026, read from `snapshots/genbank_fetch_log.txt`), so Table S4 describes the same GenBank as our dataset
+**Downloaded by**: Automatic. A genus not yet in `genus_query_log.csv`, or logged with a different query (for example, after the main GenBank download is refreshed and the cutoff date moves), is downloaded on the next run and its old rows replaced. Needs `ENTREZ_KEY`.
 **Must stay writable**: yes (new candidate genera are added)
 
 **Why it exists.** Table S4 lists EcM genera with Canadian GBIF specimens that
@@ -808,7 +809,7 @@ authority is needed). These files hold the downloaded GenBank records.
 
 | File | Description |
 |---|---|
-| `genus_query_log.csv` | One row per genus: `genus`, `query` (exact Entrez string: `"Genus"[Organism] AND "Fungi"[Organism] AND (ITS terms)`), `query_translation` (NCBI's interpretation; shows when NCBI maps a name to another taxon, e.g. Bankera → Phellodon), `n_hits`, `n_downloaded` (at most 1,000; records over 5,000 bp and whole-genome master records are excluded), `retrieved_on`. Written last for each genus, so a genus counts as downloaded only once all three files are saved. |
+| `genus_query_log.csv` | One row per genus: `genus`, `query` (exact Entrez string: `"Genus"[Organism] AND "Fungi"[Organism] AND (ITS terms) AND 1900/01/01:<cutoff>[PDAT]`, where `[PDAT]` is the date a record was added to GenBank), `query_translation` (NCBI's interpretation; shows when NCBI maps a name to another taxon, e.g. Bankera → Phellodon), `n_hits`, `n_downloaded` (at most 1,000; records over 5,000 bp and whole-genome master records are excluded), `retrieved_on`. Written last for each genus, so a genus counts as downloaded only once all three files are saved. |
 | `genus_records.csv` | One row per downloaded record: `genus`, `uid`, `accession` (with version), `slen` (length, bp), `country` (GenBank location field, `/geo_loc_name`), `lat_lon`. |
 | `genus_sequences.fasta` | The sequences, with GenBank's headers (`>ACCESSION.VERSION description`). |
 
