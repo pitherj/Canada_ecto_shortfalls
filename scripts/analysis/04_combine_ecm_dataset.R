@@ -259,6 +259,13 @@ write_values(dplyr::bind_rows(
             dv_loc(dv_gb_drop, "no location field or coordinates")),
   value_row("gb_dropped_outside", "GenBank records dropped: no location field, coordinates outside Canada",
             dv_loc(dv_gb_drop, "no location field; coordinates outside Canada")),
+  # GenBank EcM records counted in non-spatial totals but left out of spatial
+  # analyses: kept on their location field with coordinates outside the
+  # buffered boundary, or kept with no coordinates at all.
+  value_row("gb_ecm_coords_outside", "GenBank EcM records kept on location field, coordinates outside Canada",
+            sum(dv_emf$source == "GenBank" & dv_emf$coord_in_canada %in% FALSE)),
+  value_row("gb_ecm_no_coords", "GenBank EcM records with no coordinates",
+            sum(dv_emf$source == "GenBank" & is.na(dv_emf$coord_in_canada))),
   value_row("family_rule_sh", "SH codes admitted by the EcM family rule",
             dplyr::n_distinct(dv_fam$sh_code, na.rm = TRUE)),
   value_row("family_rule_records", "Records admitted by the EcM family rule", nrow(dv_fam)),
