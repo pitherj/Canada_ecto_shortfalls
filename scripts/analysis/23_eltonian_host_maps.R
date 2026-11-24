@@ -97,17 +97,12 @@ em_species_with_data <- unique(
   host_long$host_clean[host_long$matched & !is.na(host_long$host_clean)]
 )
 
-# Tree / non-tree host species subsets (used for bivariate maps)
-em_canada_tree_species    <- host_tbl$species[host_tbl$growth_form %in% "tree"]
-em_canada_nontree_species <- host_tbl$species[!host_tbl$growth_form %in% "tree"]
-em_species_with_data_tree    <- em_species_with_data[em_species_with_data %in% em_canada_tree_species]
-em_species_with_data_nontree <- em_species_with_data[em_species_with_data %in% em_canada_nontree_species]
 
 # ---- A7. Load species stack and derive all richness rasters ------------------
 # The per-species binary stack (one layer per host species, named by species)
 # is produced by 07_host_range_rasters.R alongside bien_host_richness_0.5deg.tif.
-# All subset richness rasters are derived by filtering layers + summing, with
-# no range re-rasterization needed here.
+# The data-richness raster is derived by filtering layers + summing, with no
+# range re-rasterization needed here.
 
 if (!file.exists(paths$bien_species_stack)) {
   stop("Species stack not found: ", paths$bien_species_stack,
@@ -142,29 +137,6 @@ data_richness_wgs84 <- sum_species_layers(
 )
 names(data_richness_wgs84) <- "data_richness"
 terra::writeRaster(data_richness_wgs84, paths$bien_data_rich, overwrite = TRUE)
-
-# Tree-only richness (all tree host species)
-richness_tree_wgs84 <- sum_species_layers(
-  species_stack, em_canada_tree_species, zero_to_na = TRUE
-)
-names(richness_tree_wgs84) <- "richness"
-
-# Tree-only data richness (tree host species in our EcM dataset)
-data_richness_tree_wgs84 <- sum_species_layers(
-  species_stack, em_species_with_data_tree, zero_to_na = FALSE
-)
-names(data_richness_tree_wgs84) <- "data_richness"
-
-# Non-tree richness and data richness
-richness_nontree_wgs84 <- sum_species_layers(
-  species_stack, em_canada_nontree_species, zero_to_na = TRUE
-)
-names(richness_nontree_wgs84) <- "richness"
-
-data_richness_nontree_wgs84 <- sum_species_layers(
-  species_stack, em_species_with_data_nontree, zero_to_na = FALSE
-)
-names(data_richness_nontree_wgs84) <- "data_richness"
 
 # ---- A8. Proportion raster and raster summary --------------------------------
 
@@ -203,8 +175,10 @@ readr::write_csv(raster_summary,
                  file.path(paths$out_eltonian, "eltonian_host_raster_summary.csv"))
 
 # ---- A9. Bivariate map (host richness x proportion with data) ----------------
-# Two panels: (1) all EcM host species, (2) tree host species only.
-# Breaks are computed independently for each panel so each uses its own tertiles.
+# One map covering all EcM host species (trees, shrubs and herbs together).
+# Each 0.5-degree cell is classed by host richness (tertiles of the mapped cells)
+# and by the proportion of its host species that have root-derived EcM data
+# (thirds: 0-33%, 33-67%, 67-100%), giving the 3 x 3 colour key below.
 
 canada_albers <- sf::st_transform(canada_bound, crs_albers)
 
@@ -214,11 +188,11 @@ bivar_colors <- c(
   "1-3" = "#d272aa", "2-3" = "#ad6aad", "3-3" = "#7759a1"
 )
 
-# Helper: build one bivariate map panel + inset legend
-# richness_r, data_r are WGS84 SpatRasters; title_label is a string; bg sets
-# the panel/plot background colour (white for the manuscript version, grey
-# for the Figure 5 schematic source version -- see build_bivariate_figure()).
-make_bivar_panel <- function(richness_r, data_r, title_label, bg = "white") {
+# Helper: build the bivariate map + inset legend
+# richness_r, data_r are WGS84 SpatRasters; bg sets the plot background colour
+# (white for the manuscript version, grey for the Figure 5 schematic source
+# version).
+make_bivar_panel <- function(richness_r, data_r, bg = "white") {
 
   prop_r <- terra::clamp(data_r / richness_r, lower = 0, upper = 1)
   names(prop_r) <- "proportion"
@@ -240,7 +214,7 @@ make_bivar_panel <- function(richness_r, data_r, title_label, bg = "white") {
   data_alb   <- terra::mask(data_alb, canada_v_b)
   prop_alb   <- terra::mask(prop_alb, canada_v_b)
 
-  # Breaks computed from this panel's values only
+  # Richness breaks: tertiles of the mapped cells' values
   rv <- terra::values(rich_alb)
   rv <- rv[!is.na(rv) & rv > 0]
   rich_breaks <- c(-Inf, stats::quantile(rv, probs = c(1/3, 2/3), names = FALSE), Inf)
@@ -282,10 +256,8 @@ make_bivar_panel <- function(richness_r, data_r, title_label, bg = "white") {
                      linewidth = 0.3) +
     ggplot2::scale_fill_manual(values = bivar_colors, guide = "none") +
     ggplot2::coord_sf(crs = crs_albers) +
-    ggplot2::labs(title = title_label) +
     ggplot2::theme_void() +
     ggplot2::theme(
-      plot.title      = ggplot2::element_text(size = 10, face = "bold", hjust = 0.5),
       plot.background = ggplot2::element_rect(fill = bg, colour = NA)
     ) +
     patchwork::inset_element(p_leg,
@@ -293,25 +265,17 @@ make_bivar_panel <- function(richness_r, data_r, title_label, bg = "white") {
   p_map
 }
 
-# build_bivariate_figure(bg) assembles the two-panel (non-tree / tree)
-# composite at the given background colour.
+# build_bivariate_figure(bg) draws the all-hosts map at the given background
+# colour. richness_wgs84 (07) counts every mapped host species per cell;
+# data_richness_wgs84 (Step A7) counts those with root-derived EcM data.
 build_bivariate_figure <- function(bg) {
-  p_all  <- make_bivar_panel(richness_nontree_wgs84, data_richness_nontree_wgs84,
-                             "Non-tree EcM host species", bg = bg)
-  p_tree <- make_bivar_panel(richness_tree_wgs84, data_richness_tree_wgs84,
-                             "Tree EcM host species", bg = bg)
-
-  (p_all / p_tree) +
-    patchwork::plot_layout(ncol = 1) +
-    patchwork::plot_annotation(
-      theme = ggplot2::theme(plot.background = ggplot2::element_rect(fill = bg, colour = NA))
-    )
+  make_bivar_panel(richness_wgs84, data_richness_wgs84, bg = bg)
 }
 
 save_fig_formats(paths$fig_host_bivariate, build_bivariate_figure("white"),
-                 width = 10, height = 14, dpi = 300, bg = "white")
+                 width = 10, height = 7.5, dpi = 300, bg = "white")
 
 # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
 # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
 ggplot2::ggsave(paths$fig_host_bivariate_grey, build_bivariate_figure(fig5_grey_bg),
-                width = 10, height = 14, dpi = 300, bg = fig5_grey_bg)
+                width = 10, height = 7.5, dpi = 300, bg = fig5_grey_bg)
