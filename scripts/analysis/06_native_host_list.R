@@ -536,6 +536,44 @@ dv_dual_list   <- if (length(dv_dual_list) > 1)
   paste0(paste(dv_dual_list[-length(dv_dual_list)], collapse = ", "), " and ",
          dv_dual_list[length(dv_dual_list)]) else dv_dual_list
 dv_shrub <- sum(dv_hs$growth_form == "shrub", na.rm = TRUE)
+# Helper: write a vector of names as italic prose ("*A*, *B* and *C*").
+dv_italic_list <- function(x) {
+  x <- paste0("*", x, "*")
+  if (length(x) > 1)
+    paste0(paste(x[-length(x)], collapse = ", "), " and ", x[length(x)]) else x
+}
+
+# What excluding the label "EcM, AM undetermined" costs (SM1, SM2 row E3).
+# This mirrors the "EcM,AM" block above. A species counts as having the label
+# as its "only EcM evidence" if it carries that label and no unambiguous EcM
+# label. Worldwide, species whose genus already qualifies through Table S2
+# (the genus route) are set aside, leaving the species the label alone would
+# admit; how many of those are in genera Table S2 calls "AM" is also counted.
+# Among native Canadian plants: how many have the label as their only EcM
+# evidence, how many of those are not already hosts, and how many of those
+# are in genera Table S2 classes as other than EcM or EcM-AM (the rule that
+# makes a host "lower confidence", row E13). Names are matched exactly, as for
+# "EcM,AM" above.
+dv_undet_only <- setdiff(unique(dv_raw$binomial[dv_raw$MycorrhizalType %in% "EcM, AM undetermined"]),
+                         unique(dv_raw$binomial[dv_raw$MycorrhizalType %in%
+                           c("EcM", "EcM, no AM colonization", "ErM,EcM")]))
+dv_undet_world <- dv_undet_only[!sub(" .*", "", dv_undet_only) %in% genus_qualifying_s2]
+dv_genus_call  <- function(sp) genus_calls_all$mycorrhizal_type[
+  match(sub(" .*", "", sp), genus_calls_all$Genus)]
+dv_undet_world_am <- sum(dv_genus_call(dv_undet_world) %in% "AM")
+dv_undet_native <- intersect(dv_undet_only, native_species)
+dv_undet_added  <- sort(setdiff(dv_undet_native, dv_hs$species))
+dv_undet_call   <- dv_genus_call(dv_undet_added)
+dv_undet_nonecm <- sum(!is.na(dv_undet_call) & !dv_undet_call %in% c("EcM", "EcM-AM"))
+
+# Lower-confidence hosts in genera Table S2 calls ericoid mycorrhizal ("ErM";
+# SM1). A single EcM record for such a species is doubtful evidence.
+dv_low_erm <- dv_hs |>
+  dplyr::filter(host_confidence == "lower", genus_call_table_s2 %in% "ErM")
+dv_low_erm_genera <- dv_low_erm |>
+  dplyr::count(genus = sub(" .*", "", species)) |>
+  dplyr::arrange(dplyr::desc(n), genus) |>
+  dplyr::pull(genus)
 # The three genera with the most lower-confidence host species (ties broken
 # alphabetically), written as italic prose for the main text's examples.
 dv_low_gen <- dv_hs |>
@@ -580,5 +618,22 @@ write_values(dplyr::bind_rows(
             length(dv_dual_added)),
   value_row("dual_added_genera", "Genera of those species", length(dv_dual_genera)),
   value_row("dual_added_genera_list", "Those genera, most species first (italic, for prose)",
-            dv_dual_list)
+            dv_dual_list),
+  value_row("undet_only_world",
+            "Species worldwide whose only FungalRoot EcM evidence is 'EcM, AM undetermined', genus not qualifying through Table S2",
+            length(dv_undet_world)),
+  value_row("undet_only_world_am", "Of those, species in genera Table S2 calls AM", dv_undet_world_am),
+  value_row("undet_only_native", "Native species whose only FungalRoot EcM evidence is 'EcM, AM undetermined'",
+            length(dv_undet_native)),
+  value_row("undet_added", "Of those, species not already hosts through the genus route",
+            length(dv_undet_added)),
+  value_row("undet_added_nonecm_genus",
+            "Of those, species in genera Table S2 classes as other than EcM or EcM-AM", dv_undet_nonecm),
+  value_row("undet_added_list", "Those species, alphabetical (italic, for prose)",
+            dv_italic_list(dv_undet_added)),
+  value_row("host_lower_conf_erm", "Lower-confidence host species in genera Table S2 calls ErM",
+            nrow(dv_low_erm)),
+  value_row("host_lower_conf_erm_genera_list",
+            "Genera of those species, most species first (italic, for prose)",
+            dv_italic_list(dv_low_erm_genera))
 ), "host_list")
