@@ -189,9 +189,8 @@ readr::write_csv(raster_summary,
 #     FIXED classes, 0-10%, 10-25%, 25-50% and 50-100%, the same in both panels.
 #     Fixed classes keep the overall size of the shortfall visible (most cells
 #     fall in the lowest two classes), which quantile classes would hide.
-# (Chosen on 30 Nov 2026 from trial versions in 2026-10_revisions/
-# temp_figure4_two_panel/; the previous figure was one all-hosts map with
-# richness tertiles and proportion thirds.)
+# (Chosen on 30 Nov 2026 after comparing trial versions; the previous figure
+# was one all-hosts map with richness tertiles and proportion thirds.)
 
 canada_albers <- sf::st_transform(canada_bound, crs_albers)
 
