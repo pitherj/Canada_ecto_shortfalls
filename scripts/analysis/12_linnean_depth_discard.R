@@ -19,7 +19,7 @@
 #
 # OUTPUTS
 #   data_derived/values/depth_discard_values.csv   n and quartiles (always written)
-#   figures/Figure-S3_depth_discard.png   (paths$fig_depth_discard; drawn if absent)
+#   figures/Figure-S3_depth_discard.png   (paths$fig_depth_discard; redrawn every run)
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Figure S3 and its caption; the depth-discard numbers in the main text.
@@ -89,8 +89,8 @@ write_values(dplyr::bind_rows(
             unname(discard_q[["75%"]]))
 ), "depth_discard")
 
-# ---- 5. Histogram (drawn only if the figure does not exist yet) -------------
-if (!file.exists(paths$fig_depth_discard)) {
+# ---- 5. Histogram (redrawn on every run, so it always matches the data) -----
+{
   p_hist <- ggplot2::ggplot(dilution_df, ggplot2::aes(x = pct_discarded)) +
     ggplot2::geom_histogram(binwidth = 2, boundary = 0,
                             fill = "grey60", colour = "white", linewidth = 0.1) +

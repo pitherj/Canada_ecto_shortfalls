@@ -76,8 +76,7 @@
 #
 # NOTES
 #   - Deterministic: no random sampling, so no seed is required.
-#   - Sentinel-file guard: the climate-gap figure (Steps 6-9) is rebuilt only if
-#     BOTH versions do not yet exist. Delete one or both to force regeneration.
+#   - Figures 3 and S4 are redrawn on every run, so they always match the data.
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Figure 3, Figure S4, Table S1, in-text Hutchinsonian results.
@@ -469,11 +468,8 @@ NEVER_SAMPLED_COLOUR <- "grey85"   # climate present in Canada but never sampled
 fig_out      <- paths$fig_climate_gap
 fig_out_grey <- paths$fig_climate_gap_grey
 
-# Sentinel guard: skip Steps 6-9 entirely only if BOTH versions of the
-# climate-gap figure already exist. Delete one or both to force regeneration.
-# Steps 6-9 always run, so the climate-coverage numbers (Step 8) are always
-# computed and saved; the Figure 3 files are written only if absent.
-draw_fig3 <- !(file.exists(fig_out) && file.exists(fig_out_grey))
+# Steps 6-10 always run: the climate-coverage numbers are computed and saved,
+# and both versions of Figure 3 are redrawn, on every run.
 {
 
   # ---- Step 6: Build the aggregated, Canada-masked climate grid ------------
@@ -843,15 +839,13 @@ draw_fig3 <- !(file.exists(fig_out) && file.exists(fig_out_grey))
       )
   }
 
-  if (draw_fig3) {
-    save_fig_formats(fig_out, build_combined("white"),
-                     width = 15, height = 10, dpi = 300, bg = "white")
+  save_fig_formats(fig_out, build_combined("white"),
+                   width = 15, height = 10, dpi = 300, bg = "white")
 
-    # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-    # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
-    ggplot2::ggsave(fig_out_grey, build_combined(fig5_grey_bg),
-                    width = 15, height = 10, dpi = 300, bg = fig5_grey_bg)
-  }
+  # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
+  # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+  ggplot2::ggsave(fig_out_grey, build_combined(fig5_grey_bg),
+                  width = 15, height = 10, dpi = 300, bg = fig5_grey_bg)
 
   # ---- Step 10: Climate-coverage summary (C5) --------------------------------
   # How much of Canada's climate space has never been sampled: climate zones

@@ -6,6 +6,21 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-12-07 — Figures redrawn on every run
+
+- **Every figure is redrawn each time its script runs (`11`, `12`, `13`, `14`,
+  `20`, `25`). No result change.** These six scripts used to skip a figure
+  whenever its image file already existed, so a figure could fall behind its
+  data when inputs changed (found when Figures 2 and 3 were dated 15 November
+  although their scripts and inputs changed on 17 November; on checking, both
+  were still correct). Drawing is cheap (seconds per script, about 5 minutes
+  for `25` because of the TIFF files), so the skips were removed. The expensive
+  checkpoints (for example the 13 GB matrix scan behind Figure S2 in `14`) are
+  unchanged. Check: after the change, all six scripts were re-run; every figure
+  file (Figures 1-3, S1-S5 and the grey Figure 5 panels) and every derived data
+  file in `values/`, `linnean/`, `wallacean/` and `hutchinsonian/` came out
+  byte-for-byte identical to the files before the change.
+
 ## 2026-11-20 — Table S4 tied to the June GenBank download
 
 - **Table S4 GenBank counts use only records added by the main download date

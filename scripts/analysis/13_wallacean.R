@@ -368,8 +368,8 @@ if (!file.exists(out_global_gf_sp) || file.size(out_global_gf_sp) == 0L ||
 # Occupancy = number of distinct 30 arc-second grid cells (~1 km^2) a taxon
 # occupies. Requires the global occupancy CSVs written in Step 5 above.
 # =============================================================================
-if (!file.exists(paths$fig_wallacean_occ) &&
-    file.exists(out_global_gf_sp) && file.exists(out_global_gf_sh)) {
+# Redrawn on every run (it takes seconds), so it always matches the data.
+if (file.exists(out_global_gf_sp) && file.exists(out_global_gf_sh)) {
 
   library(patchwork)   # provides the | and / plot-composition operators
 

@@ -7,8 +7,9 @@
 #   record to data_derived/run_log.csv (script, status, seconds, started),
 #   and the software environment to data_derived/run_env.csv.
 #   Every script is checkpoint-guarded to varying degrees, so re-running skips
-#   work whose output already exists; delete a specific output in
-#   data_derived/ or figures/ to force that step to recompute.
+#   expensive work whose output already exists; delete a specific output in
+#   data_derived/ to force that step to recompute. Figures are cheap and are
+#   redrawn on every run, so they always match the current data.
 #
 #   Downloads are OFF (see stop_if_offline() in scripts/00_helpers.R): a
 #   missing raw file stops the run rather than being fetched again.

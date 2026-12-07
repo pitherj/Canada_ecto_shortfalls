@@ -29,8 +29,9 @@
 #
 # RE-RUN WHEN
 #   GlobalFungi, the UNITE build, FungalTraits, the EcM rules or the sample
-#   filters change. Delete the checkpoint and the figure to rebuild. Step 3
-#   reads the 13 GB matrix: 5-15 minutes.
+#   filters change. Delete the checkpoint to rebuild it; rebuilding it
+#   reads the 13 GB matrix: 5-15 minutes. The figure (Step 3) is redrawn on
+#   every run from the checkpoint.
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -199,7 +200,8 @@ if (file.exists(out_sample_ids)) {
 # STEP 3: World sampling density map (Mollweide, 100 km grid)
 # =============================================================================
 
-if (!file.exists(out_fig_world)) {
+# Redrawn on every run, so the map always matches the current checkpoint.
+{
 
   # 3a. Convert EcM sample points to sf, reproject to Mollweide
   pts_world <- sf::st_as_sf(

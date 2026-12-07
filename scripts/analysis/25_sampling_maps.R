@@ -33,16 +33,16 @@
 # NOTE
 #   Coordinates are validated against the Canada boundary once, at dataset
 #   assembly (04_combine_ecm_dataset.R), so here we simply filter on
-#   coord_in_canada == TRUE. Each map is skipped if BOTH its white and grey
-#   files (and, for Figure S5, its plotted-count table) already exist.
+#   coord_in_canada == TRUE. Both maps, and the Figure S5 plotted-count
+#   table, are rebuilt on every run (about 5 minutes, mostly writing TIFFs).
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Figure 1, Figure S5 (and the Figure S5 caption counts).
 #
 # RE-RUN WHEN
 #   The EcM dataset (04), the GBIF tables or Table S4 categories (10), or the
-#   Canada boundary (01) change. Figures are skipped when they exist: delete
-#   the Figure 1/S5 files and linnean_gbif_plotted_counts.csv to rebuild.
+#   Canada boundary (01) change. Every run rebuilds both maps, so no files
+#   need deleting first.
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -70,20 +70,10 @@ sf::sf_use_s2(FALSE)
 
 MAP_DPI <- 300
 
-# ---- Which maps need building? ----------------------------------------------
-# Each map is rebuilt if either its white or grey version is missing.
-need_g0   <- !file.exists(paths$fig_sampling_map) ||
-             !file.exists(paths$fig_sampling_map_grey)
-# Rebuild the GBIF panel if either version of the figure or its plotted-record
-# count table (used to caption Figure S5 in the Supplemental Materials) is missing.
-need_gbif <- !file.exists(paths$fig_gbif_specimens) ||
-             !file.exists(paths$fig_gbif_specimens_grey) ||
-             !file.exists(paths$gbif_plotted_counts)
-
 # =============================================================================
 # Shared basemap layers
 # =============================================================================
-if (need_g0 || need_gbif) {
+{
 
   canada_bound  <- sf::st_read(paths$canada_bound, quiet = TRUE) |> sf::st_make_valid()
   canada_albers <- sf::st_transform(canada_bound, crs_albers)
@@ -130,7 +120,7 @@ map_theme_fn <- function(bg) {
 # =============================================================================
 # Figure 1 — EcM sequence sampling locations (GlobalFungi + GenBank)
 # =============================================================================
-if (need_g0) {
+{
   # One point per unique coordinate per source (coordinates pre-validated)
   locs_g0 <- dplyr::bind_rows(
     dplyr::filter(emf, source == "GenBank",     coord_in_canada == TRUE) |>
@@ -183,8 +173,7 @@ if (need_g0) {
 # sequences fall in SHs already in our data, or that have Canadian ITS
 # sequences in GenBank, are plotted as "with sequence data".
 # =============================================================================
-if (!need_gbif) {
-} else if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
+if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
                              paths$gbif_ecm_nosequence_confirmed)))) {
   gbif_labels <- c("Genera with sequence data in Canada",
                    "Genera without sequence data in Canada")

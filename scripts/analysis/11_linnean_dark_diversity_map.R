@@ -48,8 +48,9 @@ sf::sf_use_s2(FALSE)
 DARK_AGGREG_FACTOR <- 100   # aggregate the raster to ~100 km before reprojection
 MAP_DPI            <- 300
 
-if (file.exists(paths$fig_dark_diversity) && file.exists(paths$fig_dark_diversity_grey)) {
-} else if (!file.exists(paths$van_galen_tif)) {
+# The map is redrawn on every run (it takes seconds), so it always reflects
+# the current inputs.
+if (!file.exists(paths$van_galen_tif)) {
   stop("van Galen raster not found: ", paths$van_galen_tif)
 } else {
 
