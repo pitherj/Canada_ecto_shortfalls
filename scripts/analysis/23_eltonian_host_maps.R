@@ -21,8 +21,9 @@
 #       grid-cell summary of host-habitat coverage (step A8)
 #   data_derived/spatial/bien_host_data_richness_0.5deg.tif   — host spp. with EcM data
 #   data_derived/spatial/bien_host_data_proportion_0.5deg.tif — proportion with EcM data
-#   figures/Figure-04_host_bivariate_map.png      (paths$fig_host_bivariate)      -- white bg, used in manuscript
-#   figures/Figure-04_host_bivariate_map_grey.png (paths$fig_host_bivariate_grey) -- #F2F2F2 bg, Figure 5 panel source
+#   data_derived/values/host_maps_values.csv — values for the Figure 4 caption
+#   figures/Figure-04_host_bivariate_map.png      (paths$fig_host_bivariate)      -- white bg, two panels, used in manuscript
+#   figures/Figure-04_host_bivariate_map_grey.png (paths$fig_host_bivariate_grey) -- #F2F2F2 bg, all-hosts panel only, Figure 5 panel source
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Figure 4 (and its grey panel for Figure 5); the sensitivity check in 24.
@@ -41,6 +42,7 @@ OUTPUTS <- c(
   "data_derived/eltonian/eltonian_host_raster_summary.csv",
   "data_derived/spatial/bien_host_data_proportion_0.5deg.tif",
   "data_derived/spatial/bien_host_data_richness_0.5deg.tif",
+  "data_derived/values/host_maps_values.csv",
   "figures/Figure-04_host_bivariate_map.jpg",
   "figures/Figure-04_host_bivariate_map.png",
   "figures/Figure-04_host_bivariate_map.tif",
@@ -174,82 +176,128 @@ raster_summary <- tibble::tibble(
 readr::write_csv(raster_summary,
                  file.path(paths$out_eltonian, "eltonian_host_raster_summary.csv"))
 
-# ---- A9. Bivariate map (host richness x proportion with data) ----------------
-# One map covering all EcM host species (trees, shrubs and herbs together).
-# Each 0.5-degree cell is classed by host richness (tertiles of the mapped cells)
-# and by the proportion of its host species that have root-derived EcM data
-# (thirds: 0-33%, 33-67%, 67-100%), giving the 3 x 3 colour key below.
+# ---- A9. Bivariate maps (host richness x proportion with data) --------------
+# Figure 4 has two panels, drawn the same way:
+#   (a) higher-confidence host species only (host_confidence == "higher" in the
+#       host list from 06; lower-confidence hosts are left out);
+#   (b) all host species.
+# Each 0.5-degree cell is classed on two axes, giving the 4 x 4 colour key:
+#   - host richness: four classes at the quartiles of the mapped cells of BOTH
+#     panels pooled (each cell counted once per panel), so that the two panels
+#     share one set of classes and one legend;
+#   - proportion of the cell's host species with root-derived EcM data: four
+#     FIXED classes, 0-10%, 10-25%, 25-50% and 50-100%, the same in both panels.
+#     Fixed classes keep the overall size of the shortfall visible (most cells
+#     fall in the lowest two classes), which quantile classes would hide.
+# (Chosen on 30 Nov 2026 from trial versions in 2026-10_revisions/
+# temp_figure4_two_panel/; the previous figure was one all-hosts map with
+# richness tertiles and proportion thirds.)
 
 canada_albers <- sf::st_transform(canada_bound, crs_albers)
 
-bivar_colors <- c(
-  "1-1" = "#e8e8e8", "2-1" = "#ace4e4", "3-1" = "#5ac8c8",
-  "1-2" = "#dfb0d6", "2-2" = "#a5add3", "3-2" = "#5698b9",
-  "1-3" = "#d272aa", "2-3" = "#ad6aad", "3-3" = "#7759a1"
-)
+# Higher-confidence rasters, built from the same species stack as Step A7.
+# zero_to_na = TRUE for richness follows the convention of richness_wgs84 (07):
+# cells with no host habitat are NA. Data richness keeps 0 (habitat, no data).
+host_list_tbl <- readr::read_csv(paths$host_species, show_col_types = FALSE)
+hc_species    <- host_list_tbl$species[host_list_tbl$host_confidence == "higher"]
+richness_hc_wgs84 <- sum_species_layers(species_stack, hc_species, zero_to_na = TRUE)
+data_hc_wgs84     <- sum_species_layers(species_stack,
+                                        intersect(em_species_with_data, hc_species),
+                                        zero_to_na = FALSE)
 
-# Helper: build the bivariate map + inset legend
-# richness_r, data_r are WGS84 SpatRasters; bg sets the plot background colour
-# (white for the manuscript version, grey for the Figure 5 schematic source
-# version).
-make_bivar_panel <- function(richness_r, data_r, bg = "white") {
+# Number of host species with a mapped range in each panel (layers in the stack).
+n_mapped_hc  <- sum(names(species_stack) %in% hc_species)
+n_mapped_all <- sum(names(species_stack) %in% host_list_tbl$species)
 
+# Colour key. Four corner colours from Joshua Stevens' blue-red bivariate
+# scheme, chosen because they span a wide range of lightness, so that all 16
+# classes stay distinguishable:
+#   low richness, low proportion   #e8e8e8 (light grey)
+#   high richness, low proportion  #64acbe (blue)
+#   low richness, high proportion  #c85a5a (red)
+#   high richness, high proportion #574249 (dark brown-grey)
+# The other 12 colours are blended evenly between the corners in CIE-Lab colour
+# space (built so that equal numeric steps look roughly equally different).
+# Names are "richness class-proportion class", e.g. "4-1".
+n_cls <- 4
+corner_lab <- colorspace::coords(as(colorspace::hex2RGB(
+  c("#e8e8e8", "#64acbe", "#c85a5a", "#574249")), "LAB"))
+bivar_colors <- unlist(lapply(1:n_cls, function(pc) {
+  v <- (pc - 1) / (n_cls - 1)                       # position on proportion axis
+  sapply(1:n_cls, function(rc) {
+    u <- (rc - 1) / (n_cls - 1)                     # position on richness axis
+    lab <- (1 - u) * (1 - v) * corner_lab[1, ] + u * (1 - v) * corner_lab[2, ] +
+           (1 - u) * v       * corner_lab[3, ] + u * v       * corner_lab[4, ]
+    colorspace::hex(colorspace::LAB(lab[1], lab[2], lab[3]), fixup = TRUE)
+  }) |> stats::setNames(paste0(1:n_cls, "-", pc))
+}))
+
+# Fixed proportion classes (upper limits of the lower three). A value exactly
+# on a limit goes in the lower class.
+prop_limits <- c(0.10, 0.25, 0.50)
+
+# prep_cells(): project one panel's rasters to the map projection, clip them to
+# the Canada boundary, and return one row per mapped cell (richness > 0).
+# The 0.5-deg BIEN grid carries cells outside Canada (ranges crossing into the
+# contiguous US, and coarse cells straddling the border); this is a
+# Canada-scoped figure, so those are masked out.
+prep_cells <- function(richness_r, data_r) {
   prop_r <- terra::clamp(data_r / richness_r, lower = 0, upper = 1)
-  names(prop_r) <- "proportion"
-
   rich_alb <- terra::project(richness_r, crs_albers, method = "near")
   data_alb <- terra::project(data_r,     crs_albers, method = "near")
   prop_alb <- terra::project(prop_r,     crs_albers, method = "bilinear")
-  names(rich_alb) <- "richness"
-  names(data_alb) <- "n_with_data"
-  names(prop_alb) <- "proportion"
-
-  # Clip to the Canada boundary (study-area restriction, not a projection fix).
-  # The 0.5-deg BIEN host-richness grid carries ~565 richness > 0 cells outside
-  # Canada (host ranges crossing into the contiguous US, plus half-cell straddle
-  # of the coarse cells along the border). This is a Canada-scoped figure, so
-  # those out-of-country cells are masked out.
   canada_v_b <- terra::vect(canada_albers)
   rich_alb   <- terra::mask(rich_alb, canada_v_b)
   data_alb   <- terra::mask(data_alb, canada_v_b)
   prop_alb   <- terra::mask(prop_alb, canada_v_b)
-
-  # Richness breaks: tertiles of the mapped cells' values
-  rv <- terra::values(rich_alb)
-  rv <- rv[!is.na(rv) & rv > 0]
-  rich_breaks <- c(-Inf, stats::quantile(rv, probs = c(1/3, 2/3), names = FALSE), Inf)
-  prop_breaks <- c(-Inf, 1/3, 2/3, Inf)
-
-  bdf <- as.data.frame(c(rich_alb, data_alb, prop_alb), xy = TRUE) |>
+  as.data.frame(c(rich_alb, data_alb, prop_alb), xy = TRUE) |>
     stats::setNames(c("x", "y", "richness", "n_with_data", "proportion")) |>
     dplyr::filter(!is.na(richness), richness > 0) |>
+    dplyr::mutate(proportion = dplyr::if_else(is.na(proportion), 0, proportion))
+}
+
+cells_hc  <- prep_cells(richness_hc_wgs84, data_hc_wgs84)
+cells_all <- prep_cells(richness_wgs84,    data_richness_wgs84)
+
+# Shared richness quartiles from the two panels pooled. The script stops if
+# tied values make two limits equal, because the classes would then not be
+# quartiles.
+pooled_richness <- c(cells_hc$richness, cells_all$richness)
+rich_q <- stats::quantile(pooled_richness, probs = (0:n_cls) / n_cls, names = FALSE)
+if (any(duplicated(rich_q[2:n_cls])))
+  stop("Tied richness quartiles: ", paste(rich_q, collapse = ", "), call. = FALSE)
+rich_breaks <- c(-Inf, rich_q[2:n_cls], Inf)
+prop_breaks <- c(-Inf, prop_limits, Inf)
+
+rich_labels <- paste0(round(rich_q[1:n_cls]), "–", round(rich_q[2:(n_cls + 1)]))
+prop_pct    <- round(100 * c(0, prop_limits, 1))
+prop_labels <- paste0(prop_pct[1:n_cls], "–", prop_pct[2:(n_cls + 1)], "%")
+
+# Legend: the 4 x 4 key, identical for both panels.
+legend_df <- expand.grid(x = factor(1:n_cls), y = factor(1:n_cls)) |>
+  dplyr::mutate(bi_class = paste0(as.integer(x), "-", as.integer(y)))
+p_leg <- ggplot2::ggplot(legend_df, ggplot2::aes(x = x, y = y, fill = bi_class)) +
+  ggplot2::geom_tile(colour = "white", linewidth = 1) +
+  ggplot2::scale_fill_manual(values = bivar_colors, guide = "none") +
+  ggplot2::scale_x_discrete(labels = rich_labels) +
+  ggplot2::scale_y_discrete(labels = prop_labels) +
+  ggplot2::labs(x = "Host richness", y = "Prop. with data") +
+  ggplot2::coord_fixed() +
+  ggplot2::theme_minimal(base_size = 8) +
+  ggplot2::theme(panel.grid = ggplot2::element_blank(),
+                 axis.text  = ggplot2::element_text(colour = "black"),
+                 axis.title = ggplot2::element_text(colour = "black", size = 7))
+
+# make_bivar_panel(): one map with the legend inset. bdf is a panel's cells
+# from prep_cells(); bg sets the background colour (white for the manuscript,
+# grey for the Figure 5 source version).
+make_bivar_panel <- function(bdf, bg = "white") {
+  bdf <- bdf |>
     dplyr::mutate(
-      proportion = dplyr::if_else(is.na(proportion), 0, proportion),
-      rich_class = as.integer(cut(richness,   breaks = rich_breaks, labels = 1:3)),
-      prop_class = as.integer(cut(proportion, breaks = prop_breaks, labels = 1:3)),
-      bi_class   = paste0(rich_class, "-", prop_class)
-    )
-
-  rich_q      <- round(stats::quantile(rv, probs = c(0, 1/3, 2/3, 1), names = FALSE))
-  rich_labels <- paste0(rich_q[1:3], "\u2013", rich_q[2:4])
-  prop_labels <- c("0\u201333%", "33\u201367%", "67\u2013100%")
-
-  legend_df <- expand.grid(x = factor(1:3), y = factor(1:3)) |>
-    dplyr::mutate(bi_class = paste0(as.integer(x), "-", as.integer(y)))
-
-  p_leg <- ggplot2::ggplot(legend_df, ggplot2::aes(x = x, y = y, fill = bi_class)) +
-    ggplot2::geom_tile(colour = "white", linewidth = 1) +
-    ggplot2::scale_fill_manual(values = bivar_colors, guide = "none") +
-    ggplot2::scale_x_discrete(labels = rich_labels) +
-    ggplot2::scale_y_discrete(labels = prop_labels) +
-    ggplot2::labs(x = "Host richness", y = "Prop. with data") +
-    ggplot2::coord_fixed() +
-    ggplot2::theme_minimal(base_size = 8) +
-    ggplot2::theme(panel.grid = ggplot2::element_blank(),
-                   axis.text  = ggplot2::element_text(colour = "black"),
-                   axis.title = ggplot2::element_text(colour = "black", size = 7))
-
-  p_map <- ggplot2::ggplot() +
+      rich_class = as.integer(cut(richness,   breaks = rich_breaks, labels = 1:n_cls)),
+      prop_class = as.integer(cut(proportion, breaks = prop_breaks, labels = 1:n_cls)),
+      bi_class   = paste0(rich_class, "-", prop_class))
+  ggplot2::ggplot() +
     ggplot2::geom_sf(data = canada_albers, fill = "grey95", colour = NA) +
     ggplot2::geom_raster(data = bdf, ggplot2::aes(x = x, y = y, fill = bi_class)) +
     ggplot2::geom_sf(data = canada_albers, fill = NA, colour = "grey40",
@@ -257,25 +305,40 @@ make_bivar_panel <- function(richness_r, data_r, bg = "white") {
     ggplot2::scale_fill_manual(values = bivar_colors, guide = "none") +
     ggplot2::coord_sf(crs = crs_albers) +
     ggplot2::theme_void() +
-    ggplot2::theme(
-      plot.background = ggplot2::element_rect(fill = bg, colour = NA)
-    ) +
-    patchwork::inset_element(p_leg,
-                             left = 0.72, bottom = 0.62, right = 0.99, top = 0.87)
-  p_map
+    ggplot2::theme(plot.background = ggplot2::element_rect(fill = bg, colour = NA)) +
+    patchwork::inset_element(p_leg, left = 0.70, bottom = 0.58, right = 0.99, top = 0.90)
 }
 
-# build_bivariate_figure(bg) draws the all-hosts map at the given background
-# colour. richness_wgs84 (07) counts every mapped host species per cell;
-# data_richness_wgs84 (Step A7) counts those with root-derived EcM data.
-build_bivariate_figure <- function(bg) {
-  make_bivar_panel(richness_wgs84, data_richness_wgs84, bg = bg)
-}
+# Figure 4: the two panels stacked, (a) above (b), each labelled with its
+# host set and the number of mapped host species.
+fig4 <- patchwork::wrap_elements(make_bivar_panel(cells_hc)) /
+  patchwork::wrap_elements(make_bivar_panel(cells_all)) +
+  patchwork::plot_annotation(tag_levels = list(c(
+    paste0("(a) Higher-confidence host species only (n = ", n_mapped_hc, " mapped)"),
+    paste0("(b) All host species (n = ", n_mapped_all, " mapped)")))) &
+  ggplot2::theme(plot.tag = ggplot2::element_text(size = 13, hjust = 0),
+                 plot.tag.position = c(0.02, 0.98))
 
-save_fig_formats(paths$fig_host_bivariate, build_bivariate_figure("white"),
-                 width = 10, height = 7.5, dpi = 300, bg = "white")
+save_fig_formats(paths$fig_host_bivariate, fig4,
+                 width = 10, height = 15, dpi = 300, bg = "white")
 
 # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-# schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
-ggplot2::ggsave(paths$fig_host_bivariate_grey, build_bivariate_figure(fig5_grey_bg),
+# schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere. It is the
+# all-hosts panel (b) alone, as a single map, with the same classes and key.
+ggplot2::ggsave(paths$fig_host_bivariate_grey,
+                make_bivar_panel(cells_all, bg = fig5_grey_bg),
                 width = 10, height = 7.5, dpi = 300, bg = fig5_grey_bg)
+
+# ---- Values for the documents ------------------------------------------------
+# The Figure 4 caption reads these by key (see write_values() in 00_helpers.R).
+prop_class_text <- paste0(paste(prop_labels[-n_cls], collapse = ", "), " and ",
+                          prop_labels[n_cls])
+write_values(dplyr::bind_rows(
+  value_row("fig4_n_mapped_hc", "Figure 4a: higher-confidence host species with a mapped range",
+            n_mapped_hc),
+  value_row("fig4_n_mapped_all", "Figure 4b: all host species with a mapped range", n_mapped_all),
+  value_row("fig4_prop_classes", "Figure 4: fixed proportion-with-data classes (for prose)",
+            prop_class_text),
+  value_row("fig4_rich_classes", "Figure 4: host richness classes, shared quartiles (for prose)",
+            paste0(paste(rich_labels[-n_cls], collapse = ", "), " and ", rich_labels[n_cls]))
+), "host_maps")
