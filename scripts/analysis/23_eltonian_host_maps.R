@@ -210,17 +210,20 @@ n_mapped_all <- sum(names(species_stack) %in% host_list_tbl$species)
 
 # Colour key. Four corner colours from Joshua Stevens' blue-red bivariate
 # scheme, chosen because they span a wide range of lightness, so that all 16
-# classes stay distinguishable:
+# classes stay distinguishable. Red and blue are placed so that the "hottest"
+# colour marks the highest-priority cells (many host species, little data) and
+# the "coolest" marks the lowest-priority cells (few host species, much data):
 #   low richness, low proportion   #e8e8e8 (light grey)
-#   high richness, low proportion  #64acbe (blue)
-#   low richness, high proportion  #c85a5a (red)
+#   high richness, low proportion  #c85a5a (red: highest priority)
+#   low richness, high proportion  #64acbe (blue: lowest priority)
 #   high richness, high proportion #574249 (dark brown-grey)
+# (Red and blue swapped on 7 Dec 2026 at Jason's request.)
 # The other 12 colours are blended evenly between the corners in CIE-Lab colour
 # space (built so that equal numeric steps look roughly equally different).
 # Names are "richness class-proportion class", e.g. "4-1".
 n_cls <- 4
 corner_lab <- colorspace::coords(as(colorspace::hex2RGB(
-  c("#e8e8e8", "#64acbe", "#c85a5a", "#574249")), "LAB"))
+  c("#e8e8e8", "#c85a5a", "#64acbe", "#574249")), "LAB"))
 bivar_colors <- unlist(lapply(1:n_cls, function(pc) {
   v <- (pc - 1) / (n_cls - 1)                       # position on proportion axis
   sapply(1:n_cls, function(rc) {
