@@ -620,9 +620,8 @@ dv_s4_levels <- c("In our data under another name",
                   "No ITS sequences found")
 dv_s4_cat <- table(factor(dv_s4_all$category, levels = dv_s4_levels))
 dv_s4 <- dplyr::filter(dv_s4_all, category != dv_s4_levels[1])
-# FungalTraits size, and the GBIF download (size before filtering, and its date,
-# read from the time stamp of the file inside the archived zip)
-dv_ft <- readr::read_csv(paths$fungaltraits, show_col_types = FALSE)
+# The GBIF download (size before filtering, and its date, read from the time
+# stamp of the file inside the archived zip)
 dv_gbif <- readr::read_csv(gbif_ckpt, na = "NA", show_col_types = FALSE,
   col_types = readr::cols(decimalLatitude = "d", decimalLongitude = "d", .default = "c"))
 dv_zip_date <- as.Date(utils::unzip(paths$gbif_zip, list = TRUE)$Date[1])
@@ -645,7 +644,6 @@ write_values(dplyr::bind_rows(
   value_row("vangalen_n", "van Galen et al. (2025) Canadian forest and tundra samples", nrow(dv_vg)),
   value_row("vangalen_pct", "Mean % of EcM OTUs unassigned in those samples (whole percent)",
             round(100 * mean(dv_vg$Prop_EcM_OTUs_unassigned))),
-  value_row("ft_genera", "Genera in FungalTraits v1.2", dplyr::n_distinct(dv_ft$GENUS)),
   value_row("gbif_records", "GBIF download: occurrence records before filtering", nrow(dv_gbif)),
   value_row("gbif_datasets", "GBIF download: datasets contributing records", dplyr::n_distinct(dv_gbif$datasetKey)),
   value_row("gbif_retrieved", "GBIF download: date created", format_date(dv_zip_date)),

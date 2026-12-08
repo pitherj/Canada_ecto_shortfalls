@@ -6,6 +6,21 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-12-07 — FungalTraits genus count taken from the paper, not calculated
+
+- **The manuscript's FungalTraits genus count is now fixed text, "10,210 fungal
+  genera", as given in the Põlme et al. (2020) abstract (`10`; value key
+  `ft_genera` removed). Changes the reported number (was 10,765).** The old
+  value counted distinct genus names in our FungalTraits v1.2 table. That count
+  is not what the sentence describes. It includes about 150 stramenopile genera
+  (Oomycota, Labyrinthulidia, Hypochytriomycota, Developea, Pirsonida), which
+  are not fungi. It also includes genera with no trait data: 1,322 rows have no
+  primary lifestyle. The paper reports 10,210 fungal and 151 stramenopile genera.
+  Jason chose to cite the paper's figure (7 December). Script 10 still reads
+  FungalTraits for the EcM genus list; only the separate genus count was
+  removed. The next `99_verify_reproducibility.R` run will report
+  `values::ft_genera` as MISSING against the baseline. That is expected.
+
 ## 2026-12-07 — Figures redrawn on every run
 
 - **Every figure is redrawn each time its script runs (`11`, `12`, `13`, `14`,
