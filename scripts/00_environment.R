@@ -15,7 +15,7 @@
 #   Used by run_all.R (writes data_derived/run_env.csv next to run_log.csv)
 #   and by 99_verify_reproducibility.R (writes repro/<baseline|verify>_env.csv).
 #   It is self-contained (base R and jsonlite only), so 99 can use it without
-#   loading the rest of the pipeline. Part F, task F1 of the November 2026 audit.
+#   loading the rest of the pipeline.
 #
 #   The tool versions are those installed when the run happens. Steps whose
 #   results are reused from saved files (e.g. the GenBank SH assignment in 03)

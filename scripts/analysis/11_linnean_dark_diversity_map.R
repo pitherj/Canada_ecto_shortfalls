@@ -116,7 +116,7 @@ if (!file.exists(paths$van_galen_tif)) {
                    width = 12, height = 9, dpi = MAP_DPI, bg = "white")
 
   # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-  # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+  # schematic (see fig5_grey_bg in 00_helpers.R); not used elsewhere.
   ggplot2::ggsave(paths$fig_dark_diversity_grey, build_plot(fig5_grey_bg),
                   width = 12, height = 9, dpi = MAP_DPI, bg = fig5_grey_bg)
 }

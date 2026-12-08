@@ -2,14 +2,11 @@
 # 23_eltonian_host_maps.R  —  Eltonian shortfall: host-coverage rasters, Figure 4
 # =============================================================================
 # PURPOSE
-#   Maps host–fungus knowledge onto geographic space (steps A5-A9 of the
-#   former 18_eltonian.R): which parts of Canada hold EcM host habitat, and
-#   what proportion of the host species present in each 0.5-degree grid cell
-#   have EcM sequence data? The host species counted as "having data" are
-#   exactly those flagged `matched` in the host-matching table built by
-#   21_eltonian_canada.R, so the maps and the interaction analyses share one
-#   definition of a documented host. (That is why this step follows 21 rather
-#   than sitting beside 07_host_range_rasters.R.)
+#   Host-coverage rasters and Figure 4 (steps A5-A9): per 0.5-degree grid cell
+#   in Canada, the number of EcM host species and the proportion of them with
+#   EcM sequence data. Methods: SM1, "Eltonian shortfall".
+#   "Having data" means flagged `matched` in the host-matching table built by
+#   21_eltonian_canada.R, so this script runs after 21.
 #
 # INPUTS
 #   data_derived/checkpoints/eltonian_canada_objects.rds (21);
@@ -61,7 +58,7 @@ library(patchwork)
 sf::sf_use_s2(FALSE)
 
 # Host-name cleaning is handled by the shared canonicalize_host() helper in
-# 00_setup.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
+# 00_helpers.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
 # values use underscores as token separators in some records, so we convert
 # underscores to spaces before passing into canonicalize_host().
 clean_host_name <- function(x) canonicalize_host(gsub("_", " ", x))
@@ -89,7 +86,7 @@ richness_wgs84 <- terra::rast(paths$bien_richness)
 names(richness_wgs84) <- "richness"
 
 # ---- A6. Identify host species with EcM data in our dataset ------------------
-# `host_long` (Step A2) is the host-matching table: one row per host string
+# `host_long` (21, Step A2) is the host-matching table: one row per host string
 # extracted from the EcM dataset, with `host_clean` canonicalized and `matched`
 # flagging strings that resolve to a species on the BIEN-based Canadian EcM
 # host list. The species that matched are exactly the host species for which we
@@ -182,15 +179,11 @@ readr::write_csv(raster_summary,
 #       host list from 06; lower-confidence hosts are left out);
 #   (b) all host species.
 # Each 0.5-degree cell is classed on two axes, giving the 4 x 4 colour key:
-#   - host richness: four classes at the quartiles of the mapped cells of BOTH
-#     panels pooled (each cell counted once per panel), so that the two panels
-#     share one set of classes and one legend;
+#   - host richness: four classes at the quartiles of the mapped cells of both
+#     panels pooled (each cell counted once per panel), so the panels share
+#     one set of classes and one legend;
 #   - proportion of the cell's host species with root-derived EcM data: four
-#     FIXED classes, 0-10%, 10-25%, 25-50% and 50-100%, the same in both panels.
-#     Fixed classes keep the overall size of the shortfall visible (most cells
-#     fall in the lowest two classes), which quantile classes would hide.
-# (Chosen on 30 Nov 2026 after comparing trial versions; the previous figure
-# was one all-hosts map with richness tertiles and proportion thirds.)
+#     fixed classes, 0-10%, 10-25%, 25-50% and 50-100%, the same in both panels.
 
 canada_albers <- sf::st_transform(canada_bound, crs_albers)
 
@@ -208,19 +201,13 @@ data_hc_wgs84     <- sum_species_layers(species_stack,
 n_mapped_hc  <- sum(names(species_stack) %in% hc_species)
 n_mapped_all <- sum(names(species_stack) %in% host_list_tbl$species)
 
-# Colour key. Four corner colours from Joshua Stevens' blue-red bivariate
-# scheme, chosen because they span a wide range of lightness, so that all 16
-# classes stay distinguishable. Red and blue are placed so that the "hottest"
-# colour marks the highest-priority cells (many host species, little data) and
-# the "coolest" marks the lowest-priority cells (few host species, much data):
+# Colour key: four corner colours (blue-red bivariate scheme of J. Stevens):
 #   low richness, low proportion   #e8e8e8 (light grey)
-#   high richness, low proportion  #c85a5a (red: highest priority)
-#   low richness, high proportion  #64acbe (blue: lowest priority)
+#   high richness, low proportion  #c85a5a (red)
+#   low richness, high proportion  #64acbe (blue)
 #   high richness, high proportion #574249 (dark brown-grey)
-# (Red and blue swapped on 7 Dec 2026 at Jason's request.)
 # The other 12 colours are blended evenly between the corners in CIE-Lab colour
-# space (built so that equal numeric steps look roughly equally different).
-# Names are "richness class-proportion class", e.g. "4-1".
+# space. Names are "richness class-proportion class", e.g. "4-1".
 n_cls <- 4
 corner_lab <- colorspace::coords(as(colorspace::hex2RGB(
   c("#e8e8e8", "#c85a5a", "#64acbe", "#574249")), "LAB"))
@@ -239,10 +226,8 @@ bivar_colors <- unlist(lapply(1:n_cls, function(pc) {
 prop_limits <- c(0.10, 0.25, 0.50)
 
 # prep_cells(): project one panel's rasters to the map projection, clip them to
-# the Canada boundary, and return one row per mapped cell (richness > 0).
-# The 0.5-deg BIEN grid carries cells outside Canada (ranges crossing into the
-# contiguous US, and coarse cells straddling the border); this is a
-# Canada-scoped figure, so those are masked out.
+# the Canada boundary (the 0.5-degree BIEN grid includes cells outside Canada),
+# and return one row per mapped cell (richness > 0).
 prep_cells <- function(richness_r, data_r) {
   prop_r <- terra::clamp(data_r / richness_r, lower = 0, upper = 1)
   rich_alb <- terra::project(richness_r, crs_albers, method = "near")
@@ -325,7 +310,7 @@ save_fig_formats(paths$fig_host_bivariate, fig4,
                  width = 10, height = 15, dpi = 300, bg = "white")
 
 # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-# schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere. It is the
+# schematic (see fig5_grey_bg in 00_helpers.R); not used elsewhere. It is the
 # all-hosts panel (b) alone, as a single map, with the same classes and key.
 ggplot2::ggsave(paths$fig_host_bivariate_grey,
                 make_bivar_panel(cells_all, bg = fig5_grey_bg),

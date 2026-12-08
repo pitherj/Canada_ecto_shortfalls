@@ -2,14 +2,11 @@
 # Diagnostic: what would ITS1-only GlobalFungi samples add?
 # =============================================================================
 # PURPOSE
-#   The pipeline keeps only GlobalFungi samples sequenced for ITS2 (alone or
-#   with ITS1), because GlobalFungi assigns ITS1 and ITS2 sequences to SHs
-#   independently, and because it lets GenBank records be processed the same
-#   way (ITS2 only). This check measures what that choice leaves out: it takes
-#   the Canadian samples sequenced for ITS1 only, applies every other filter
-#   used in 02_globalfungi_canada.R (unmanipulated; soil or root), keeps their EcM
-#   records (same EcM definition as 04, classify_ecm() in 00_setup.R), and
-#   counts what they would add to the EcM dataset.
+#   Counts what Canada's GlobalFungi samples sequenced for ITS1 only would add
+#   to the EcM dataset. It applies every other filter used in
+#   02_globalfungi_canada.R (unmanipulated; soil or root) and keeps their EcM
+#   records (same EcM definition as 04, classify_ecm() in 00_helpers.R).
+#   Methods: SM1, "GlobalFungi records".
 #
 # INPUTS
 #   paths$gf_metadata      GlobalFungi v5 sample metadata (data_raw)
@@ -24,7 +21,7 @@
 #                                                    their UNITE taxonomy
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   The SM1 paragraph and reviewer response on excluding ITS1-only samples.
+#   The SM1 paragraph on excluding ITS1-only samples.
 #
 # RE-RUN WHEN
 #   The EcM dataset changes (any re-run of 02-04), or GlobalFungi is updated.

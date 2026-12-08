@@ -12,7 +12,7 @@
 # INPUTS
 #   paths$emf_combined      combined dataset after the rule (04)
 #   paths$genbank_excluded  GenBank records dropped by the rule (04)
-#   paths$fungaltraits      for the EcM definition (classify_ecm(), 00_setup.R)
+#   paths$fungaltraits      for the EcM definition (classify_ecm(), 00_helpers.R)
 #   emf                     the EcM dataset (04)
 #
 # OUTPUTS (paths$out_diagnostics/)
@@ -22,7 +22,7 @@
 #                                         coordinates fall outside Canada
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   SM1 text on the GenBank location rule; reviewer responses on the search.
+#   SM1 text on the GenBank location rule.
 #
 # RE-RUN WHEN
 #   04_combine_ecm_dataset.R is re-run.

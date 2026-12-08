@@ -4,13 +4,9 @@
 # PURPOSE
 #   Take the fungal ITS records from GenBank that mention Canada (retrieved by
 #   acquire/A02_genbank_canada.R, which this script calls first), extract the
-#   ITS2 region with ITSx (the GenBank-side match to GlobalFungi's ITS2
-#   restriction), and assign each ITS2 fragment to a UNITE SH with vsearch at
-#   98.5% identity (GlobalFungi's SH criterion). Ties are resolved with
-#   dark-taxon awareness and a genus-level fallback (Step 6). Which records are
-#   actually Canadian is decided later, in 04, from each record's own location
-#   field and coordinates. Full rationale and citations: the GenBank methods in
-#   SM1 (manuscript/supplemental_SM1.qmd).
+#   ITS2 region with ITSx, and assign each ITS2 fragment to a UNITE SH with
+#   vsearch at 98.5% identity. Ties are resolved in Step 6. Which records are
+#   Canadian is decided later, in 04. Methods: SM1, "GenBank records".
 #
 # INPUTS
 #   paths$unite_fasta, paths$unite_taxonomy  (pinned UNITE build; 02)
@@ -28,7 +24,7 @@
 #     its_region and taxonomic_resolution, and rows with sh_code = NA where a
 #     record is resolved only to genus. Two host columns: host_taxon_raw (from
 #     the `host` qualifier, else parsed from isolation_source) and host_taxon
-#     (canonicalized by canonicalize_host() in 00_setup.R; used downstream).
+#     (canonicalized by canonicalize_host() in 00_helpers.R; used downstream).
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Every result built on the EcM dataset (via 04); Table 1 (GenBank columns).
@@ -40,7 +36,7 @@
 #   Then re-run 04 onward.
 #
 # RETRIEVAL
-#   The search, the downloads and their completeness checks (former Steps 1-3b)
+#   The search, the downloads and their completeness checks (Steps 1-3b)
 #   are in acquire/A02_genbank_canada.R. This script calls it first; with
 #   complete snapshot files it downloads nothing.
 #
@@ -78,11 +74,9 @@ OUTPUTS <- c(
   "data_derived/values/genbank_values.csv"
 )
 
-# UNITE FASTA: pinned reference, not auto-detected (see 00_setup.R). This MUST match
-# paths$unite_fasta used by 02_globalfungi_canada.R —
-# if the two roles pointed to different UNITE builds, combined "GF + GB"
-# SH counts would be inflated by spurious cross-build mismatches, since SH
-# numbering is not stable across builds.
+# UNITE FASTA: pinned reference, not auto-detected (see 00_paths.R). It must be
+# the same file 02_globalfungi_canada.R uses, because SH numbering differs
+# between builds.
 unite_fasta_path <- paths$unite_fasta
 if (!file.exists(unite_fasta_path)) {
   stop(
@@ -94,10 +88,7 @@ if (!file.exists(unite_fasta_path)) {
 }
 
 # Minimum length (bp) an ITSx-extracted ITS2 fragment must reach to be used
-# for SH assignment. ITSx occasionally calls a spuriously short "ITS2 region"
-# (as short as a few bp) on low-quality input; matching such a fragment
-# against UNITE at 98.5% would trivially tie with thousands of unrelated SH
-# codes, so fragments below this floor are excluded before assignment.
+# for SH assignment; shorter fragments are excluded before assignment.
 ITS2_MIN_LENGTH <- 100L
 
 # ITSx's HMMER backend errors on any single input sequence longer than
@@ -105,15 +96,10 @@ ITS2_MIN_LENGTH <- 100L
 # the loose text search exceed this, and are excluded before ITSx.
 ITSX_MAX_INPUT_LENGTH <- 50000L
 
-# Maximum tolerated fraction of vsearch hits left unmatched after the UNITE
-# taxonomy join (Step 5 below). Unlike the GlobalFungi join in 02_globalfungi_canada.R
-# (where SH
-# codes are pre-assigned externally and a residual mismatch is expected and
-# documented), GenBank's SH codes are assigned in-house via vsearch against
-# this same file, so the join is self-consistent by construction and should
-# be ~100% matched. Any non-trivial unmatched fraction here indicates a
-# broken invariant (e.g. unite_fasta_genbank pointing to a different file
-# than the one vsearch actually ran against) rather than an expected gap.
+# Maximum fraction of vsearch hits allowed to remain unmatched after the UNITE
+# taxonomy join (Step 6); the run stops if it is exceeded. vsearch assigns
+# against the same pinned file, so any unmatched fraction means
+# unite_sh_taxonomy.csv was built from a different file.
 SH_MAX_UNMATCHED_FRAC <- 0.01
 
 # Additional path variables
@@ -139,18 +125,8 @@ acquire_genbank_canada()
 gb_meta <- readr::read_csv(gb_meta_path, show_col_types = FALSE)
 
 # ---- Step 4: Extract the ITS2 region with ITSx ------------------------------
-#
-# GenBank sequences carry no marker-subregion metadata, so — unlike GlobalFungi,
-# whose records are already restricted to the ITS2 (or ITSboth) barcoding
-# region — the text search sweeps in ITS1-only, ITS2-only and full-ITS records
-# together. A length-based proxy cannot reliably separate ITS1-only from ITS2
-# sequences, because fungal ITS1 is itself commonly > 200 bp. ITSx
-# (Bengtsson-Palme et al. 2013) is therefore used to detect and extract the ITS2
-# sub-region directly (Fungi HMM profiles) — the GenBank-side analogue of
-# GlobalFungi's ITS2/ITSboth restriction. ITSx is run once against the whole
-# FASTA (faster than looping in R). See the GenBank methods in
-# manuscript/supplemental_SM1.qmd ("GenBank records") for the full
-# rationale and citations.
+# ITSx (Fungi HMM profiles) detects and extracts the ITS2 sub-region. It is run
+# once against the whole FASTA (faster than looping in R).
 
 if (!file.exists(gb_itsx_its2) || !file.exists(gb_itsx_its1)) {
 
@@ -162,7 +138,7 @@ if (!file.exists(gb_itsx_its2) || !file.exists(gb_itsx_its1)) {
          "  'ITSx' script (and its bundled HMM-profile directory) on your PATH.")
 
   # Drop any input sequence longer than ITSX_MAX_INPUT_LENGTH before ITSx
-  # (see the constant's comment above for why this is necessary and harmless).
+  # (see the constant above).
   raw_seqs <- read_fasta_tbl(gb_fasta_path)
   itsx_input <- raw_seqs |> dplyr::filter(nchar(seq) <= ITSX_MAX_INPUT_LENGTH)
   itsx_input_path <- file.path(paths$checkpoints, "genbank_itsx_input.fasta")
@@ -190,13 +166,7 @@ if (!file.exists(gb_itsx_its2) || !file.exists(gb_itsx_its1)) {
 
 # ---- Step 4b: Apply the ITS2 minimum-length floor and sanitize before vsearch
 # Builds the vsearch query FASTA. Every eligible record is matched on its ITS2
-# fragment ALONE, regardless of whether ITS1 was also detected. GlobalFungi
-# classifies ITS1 and ITS2 as two separate, independently BLASTn-classified
-# pools and never concatenates them (Vetrovsky et al. 2020), so ITS2 fragments
-# are matched alone rather than concatenated with ITS1. Note that ITS1
-# fragments are NOT independently classified here — a documented simplification
-# relative to GlobalFungi (see the GenBank methods in
-# manuscript/supplemental_SM1.qmd).
+# fragment alone, whether or not ITS1 was also detected.
 
 if (!file.exists(gb_vsearch_query)) {
 
@@ -220,18 +190,12 @@ if (!file.exists(gb_vsearch_query)) {
 
 # ---- Step 5: UNITE SH assignment via vsearch (98.5% identity) -------------
 #
-# Threshold matches GlobalFungi's documented SH-assignment criterion (BLASTn,
-# >= 98.5% identity; globalfungi.com methods).
-# --strand both                 : also search the reverse-complement strand;
-#                                 a plus-strand-only search silently drops
-#                                 queries whose true best match is on the
-#                                 minus strand.
-# --maxaccepts 0 --maxrejects 0 : exhaustive search — vsearch's defaults stop
+# --strand both                 : also search the reverse-complement strand.
+# --maxaccepts 0 --maxrejects 0 : exhaustive search (vsearch's defaults stop
 #                                 at the first hit clearing --id, which is not
-#                                 guaranteed to be the single best match.
-#                                 Slower, but worth the one-off cost.
+#                                 always the best match).
 # --top_hits_only               : report every reference tied for the best
-#                                 identity (enables the Step 6 tie resolution).
+#                                 identity (used by the Step 6 tie resolution).
 
 if (!file.exists(gb_vsearch_path)) {
 
@@ -277,12 +241,9 @@ if (!file.exists(paths$gb_long_out)) {
   hits      <- dplyr::left_join(hits, sh_lookup, by = "sh_code")
 
   # ---- Coverage-check gate -------------------------------------------------
-  # This join should be ~100% matched by construction: vsearch assigned
-  # these SH codes against the same pinned UNITE file that
-  # unite_sh_taxonomy.csv was built from. A non-trivial unmatched fraction
-  # means that invariant is broken (e.g. the two path entries have drifted
-  # apart, or unite_sh_taxonomy.csv is stale relative to the file vsearch
-  # actually ran against) — see 00_setup.R.
+  # vsearch assigned these SH codes against the same pinned UNITE file that
+  # unite_sh_taxonomy.csv was built from, so the join should be complete. A
+  # non-trivial unmatched fraction means the two files differ (see 00_paths.R).
   pct_unmatched_gb <- mean(is.na(hits$kingdom))
   if (pct_unmatched_gb > SH_MAX_UNMATCHED_FRAC) {
     stop(sprintf(
@@ -314,26 +275,16 @@ if (!file.exists(paths$gb_long_out)) {
     ) |>
     dplyr::select(-.sp, -.gn)
 
-  # ---- Species-level tie resolution, with dark-taxa fix and genus fallback --
-  # Exhaustive search + --top_hits_only reports every UNITE reference tied for
-  # the best identity for a query (several rows per query is common). Each tied
-  # hit is reduced to a "tie identity" unit:
-  #   - NAMED species (not ending in "_sp"): the species string. Two tied hits
-  #     with the same species but different SH codes are NOT ambiguous
-  #     (intraspecific ITS variation can split a species across SH clusters).
-  #   - DARK ("_sp") species: the SH code itself, per UNITE's convention
-  #     (Nilsson et al. 2019; Ryberg & Nilsson 2018) that dark-taxon identity is
-  #     defined by SH cluster membership, not by the uninformative "_sp"
-  #     placeholder — two tied "_sp" hits from different SH codes ARE different
-  #     dark taxa and must not be collapsed together.
-  # A record is retained at SH-level resolution if all tied hits share one tie
-  # identity. If they disagree there but every tied hit shares a genus, the
-  # record is retained at GENUS-only resolution (sh_code and species set to NA)
-  # rather than dropped — "climb to the lowest unambiguous rank" (Heeger et al.
-  # 2019). Records ambiguous even at genus level are excluded and logged to
+  # ---- Species-level tie resolution, dark-taxon handling and genus fallback --
+  # Several UNITE references can tie for the best identity for one query. Each
+  # tied hit is reduced to a "tie identity":
+  #   - named species (not ending in "_sp"): the species string;
+  #   - "_sp" species: the SH code itself.
+  # If all tied hits share one tie identity, the record is kept at SH level.
+  # If they differ but share a genus, it is kept at genus level (sh_code and
+  # species set to NA). Otherwise it is excluded and logged to
   # gb_ambiguous_path. taxonomic_resolution ("sh"/"genus") records which case
-  # applies. See the GenBank methods in
-  # manuscript/supplemental_SM1.qmd for the full rationale.
+  # applies.
   tie_summary <- hits |>
     dplyr::mutate(
       is_dark      = grepl("_sp$", species) | is.na(species),
@@ -353,12 +304,10 @@ if (!file.exists(paths$gb_long_out)) {
   hits_ambiguous <- hits |> dplyr::filter(query_id %in% ambiguous_ids)
   readr::write_csv(hits_ambiguous, gb_ambiguous_path)
 
-  # ---- Diagnostic: does ITS2-only matching (discarding ITS1) cost resolution?
-  # Reporting-only cross-tabulation of taxonomic_resolution (sh/genus/excluded)
-  # against whether the accession also had a genuine ITS1 detection. If
-  # genus/excluded rates are similar regardless of ITS1 presence, the ITS2-only
-  # simplification is not measurably costing resolution; no pipeline behaviour
-  # depends on this file.
+  # ---- Diagnostic: taxonomic_resolution by ITS1 presence ---------------------
+  # Cross-tabulation of taxonomic_resolution (sh/genus/excluded) against whether
+  # the accession also had a genuine ITS1 detection. Reporting only; no pipeline
+  # behaviour depends on this file.
   its1_accessions <- unique(sub("\\.\\d+\\|.*$", "", read_fasta_tbl(gb_itsx_its1)$header))
   query_accession_lookup <- dplyr::distinct(hits, query_id, accession)
   resolution_diag <- query_accession_lookup |>
@@ -402,11 +351,8 @@ if (!file.exists(paths$gb_long_out)) {
   if (!exists("gb_meta")) gb_meta <- readr::read_csv(gb_meta_path, show_col_types = FALSE)
   hits <- dplyr::left_join(hits, gb_meta, by = "accession")
 
-  # ITS-region provenance flag, analogous to GlobalFungi's barcoding_region
-  # (ITS2 vs ITSboth). Purely informational: every record is matched against
-  # UNITE on its ITS2 fragment alone regardless of this flag (see Step 4b). It
-  # records whether ITSx also found a genuine standalone ITS1 region in the
-  # same source sequence.
+  # ITS-region provenance flag (ITS2 vs ITSboth): whether ITSx also found a
+  # standalone ITS1 region in the same source sequence. Informational only.
   hits <- dplyr::mutate(hits,
     its_region = dplyr::if_else(accession %in% its1_accessions, "ITSboth", "ITS2")
   )
@@ -419,7 +365,7 @@ if (!file.exists(paths$gb_long_out)) {
   # The raw extracted value is preserved as `host_taxon_raw` for traceability;
   # `host_taxon` carries the canonicalized form used by all downstream scripts
   # (21_eltonian_canada.R, 20_hutchinsonian.R, 25_sampling_maps.R). See
-  # canonicalize_host() in 00_setup.R for the cleaning rules, and
+  # canonicalize_host() in 00_helpers.R for the cleaning rules, and
   # genbank_host_raw() in 00_helpers.R for the parsing (shared with 22).
   hits <- dplyr::mutate(hits,
     host_taxon_raw = genbank_host_raw(host_gb, isolation_src),

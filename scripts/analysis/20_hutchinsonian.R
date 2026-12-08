@@ -1,60 +1,37 @@
 # =============================================================================
-# Hutchinsonian Shortfall: Ecozone and Climate-Space Sampling Coverage
+# 20_hutchinsonian.R  —  Hutchinsonian shortfall: ecozone and climate-space
+#                        sampling coverage
 # =============================================================================
 # PURPOSE
-#   How completely has Canada's ecological space been sampled for
-#   ectomycorrhizal (EcM) fungi? Two complementary partitions of that space are
-#   used, and both ask the same question of it:
-#     Steps 1-5  Ecozones  — Canada's 15 named terrestrial ecozones: which are
-#                sampled at all, which meet the minimum-sample thresholds used
-#                elsewhere in the SI (>=10, >=30), and at what density?
-#     Steps 6-9  Climate   — Canada's two-dimensional temperature x
-#                precipitation space: what proportion of the places sharing
-#                each climate have been sampled, and where in geographic space
-#                do the well- and poorly-covered climates fall?
+#   Measures sampling coverage of EcM fungi across two partitions of Canada:
+#     Steps 1-5  Ecozones — Canada's 15 named terrestrial ecozones: sampling
+#                locations and sites per ecozone, the number meeting >=1, >=10
+#                and >=30 samples, and sampling density.
+#     Steps 6-10 Climate  — Canada's temperature x precipitation space: the
+#                proportion of the grid cells in each climate zone that have
+#                been sampled.
+#   Sampling points are GenBank and GlobalFungi records with
+#   coord_in_canada == TRUE (04). Methods: SM1, "Hutchinsonian shortfall".
 #
-#   Sampling points use both GenBank and GlobalFungi coordinates, restricted to
-#   records whose coordinates were validated inside the GADM Canada boundary at
-#   dataset assembly (coord_in_canada == TRUE, 04_combine_ecm_dataset.R).
-#
-# CLIMATE METHOD (Steps 6-9)
-#   The representation is adapted from Figure 6 in the following preprint:
-# Blitz the Gap: a nation-wide effort to guide citizen science toward the needs
-# of biodiversity science. K. Hebert et al.
-# https://doi.org/10.32942/X2T09G
-#
-#   1. Define Canada's climate space from two WorldClim v2.1 layers:
+# CLIMATE STEPS (6-10)
+#   1. Canada's climate space from two WorldClim v2.1 layers:
 #        BIO1  = mean annual temperature (MAT, deg C)
 #        BIO12 = mean annual precipitation (MAP, mm)
-#      The native 30 arc-second raster is AGGREGATED to ~10 arc-minutes
-#      (AGG_FACTOR = 20) so the spatial grain matches the colleagues' workflow.
-#   2. Bin the two-dimensional climate space into an N_CLIMATE_BINS x
-#      N_CLIMATE_BINS grid (equal-width bins per axis). Each occupied bin is a
-#      "climate zone". count_canada = number of grid cells per zone.
+#      The 30 arc-second raster is aggregated to ~10 arc-minutes
+#      (AGG_FACTOR = 20).
+#   2. The climate space is binned into an N_CLIMATE_BINS x N_CLIMATE_BINS
+#      grid (equal-width bins per axis). Each occupied bin is a "climate
+#      zone"; count_canada = number of grid cells per zone.
 #   3. A grid cell is "sampled" if >= 1 EcM sample falls in it.
-#      coverage(zone) = (sampled cells in zone) / (Canada cells in zone),
-#      i.e. the proportion of the places sharing a climate that have been
-#      sampled at all. coverage lies in [0, 1]; 0 = climate present but never
-#      sampled.
-#   4. Produce a 6-panel figure laid out as 2 rows x 3 columns:
+#      coverage(zone) = (sampled cells in zone) / (Canada cells in zone).
+#   4. Figure 3 has six panels, 2 rows x 3 columns:
 #        Columns: Available climate frequency | GlobalFungi | GF + GenBank
 #        Row 1 (a, b, c): geographic maps
 #        Row 2 (d, e, f): the same quantity in climate space
-#      The "Available climate" column shows climate frequency (count_canada =
-#      Canadian cells per zone, i.e. how common each climate is); this is the
-#      denominator of coverage and is analogous to the colleagues' Fig S5 a/c.
-#      The GlobalFungi and GF + GenBank columns show sampling coverage.
-#      In panel d, zones never sampled by GlobalFungi + GenBank combined (the
-#      grey, coverage == 0 zones in panel f) are additionally outlined in
-#      white, so the unsampled climates are visible directly in panel d
-#      without needing to cross-reference panel f.
-#
-# CLIMATE SCOPES (Steps 6-9)
-#   - "GlobalFungi": GF samples with >= 1 EcM SH code (named or not). Because the
-#     downstream dataset (emf) is already EcM-only, every GF sample qualifies.
-#   - "GlobalFungi + GenBank": the GF samples above plus GenBank EcM records.
-#   In both scopes the sampling unit for coverage is the climate grid cell
-#   (a cell counts once regardless of how many samples fall in it).
+#      In panel d, zones never sampled by GlobalFungi + GenBank combined are
+#      outlined in white.
+#   Two scopes: "GlobalFungi" (GF samples; all carry EcM SH codes) and
+#   "GlobalFungi + GenBank". A cell counts once however many samples fall in it.
 #
 # INPUTS
 #   emf                                                    (auto-loaded by 00_setup.R)
@@ -155,7 +132,7 @@ ecoregions_named <- dplyr::left_join(
 # st_set_agr("constant") declares that each polygon's attributes (e.g. the
 # ecoregion name) apply to every part of it, so they stay valid on the clipped
 # pieces. Without it sf warns "attribute variables are assumed to be spatially
-# constant"; the result is the same either way (audit task F6).
+# constant"; the result is the same either way.
 ecoregions_clipped <- sf::st_intersection(
   sf::st_set_agr(sf::st_buffer(sf::st_make_valid(ecoregions_named), 0), "constant"),
   sf::st_set_agr(sf::st_buffer(sf::st_make_valid(canada_albers),    0), "constant")
@@ -289,49 +266,28 @@ save_fig_formats(paths$fig_ecozone_sampling, build_sampling_map("white"),
                  width = 12, height = 9, dpi = 300, bg = "white")
 
 # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-# schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+# schematic (see fig5_grey_bg in 00_helpers.R); not used elsewhere.
 ggplot2::ggsave(paths$fig_ecozone_sampling_grey, build_sampling_map(fig5_grey_bg),
                 width = 12, height = 9, dpi = 300, bg = fig5_grey_bg)
 
 # ---- Step 3: Ecozone-level sampling summary -------------------------------
-# Of Canada's
-# n_ecozones named ecozones (from ecoregions_clipped, Step 2), how many have
-# *any* EcM fungal sampling, and how many meet minimum-sample thresholds of
-# >=10 and >=30 sites (30 being the common minimum-occurrence rule for
-# distribution models discussed in SM1)?
-#
-# Three sample definitions are reported side by side, because "sample" is
-# ambiguous across the SI:
+# Per ecozone: whether it has any EcM sampling, and whether it meets >=10 and
+# >=30 samples, under three sample definitions:
 #   1. GlobalFungi + GenBank combined, raw unique sampling locations
-#      (locs_src_sf, Step 2 -- the same data as Table S1 and the sampling
-#      map, Figure S4).
-#   2. GlobalFungi only, project-standard 3-decimal-binned "sites"
-#      (add_site_id(), 00_helpers.R) -- the unit the >=10 / >=30
-#      thresholds are usually applied to.
-#   3. GlobalFungi + GenBank combined, 3-decimal-binned "sites" -- same
-#      combined scope as (1), but using the project's canonical site unit
-#      instead of raw coordinates.
+#      (locs_src_sf, Step 2; the same data as Table S1 and Figure S4).
+#   2. GlobalFungi only, 3-decimal-binned "sites" (add_site_id(), 00_helpers.R).
+#   3. GlobalFungi + GenBank combined, 3-decimal-binned sites.
 
 # Helper: assign a set of points (sf, any CRS) to an ecozone and count points
 # per ecozone.
 #
-# IMPORTANT: the join is against the detailed, UNCLIPPED ecoregion layer
-# (`ecoregions_named`), NOT `ecoregions_clipped`. `ecoregions_clipped` is the
-# ecoregions re-intersected with `canada_simple`, which is built with
-# simplifyGeom(tolerance = 0.1 deg). That leaves the 49th-parallel border as a
-# few sparse vertices with very long straight edges; a segment straight in
-# lon/lat bows up to ~46 km northward when reprojected to Albers, so the clip
-# trims a wide border strip and silently drops genuine near-border points (all
-# GenBank) from the join. Joining against the unclipped ecoregions removes that
-# discrepancy and matches how 10_linnean.R assigns ecozones; `ecoregions_clipped`
-# is retained only for drawing the map fills.
+# The join is against the detailed, unclipped ecoregion layer
+# (`ecoregions_named`), not `ecoregions_clipped`, which is used only for the
+# map fills: clipping to the Canada outline drops some near-border points.
 #
-# `snap_tol_m`: a point falling just offshore of the ecoregion coastline (inside
-# Canada only because the coarse boundary bulges over water) matches no polygon
-# under st_within. Such points are snapped to the nearest ecozone, but only
-# within snap_tol_m, so this fallback can never silently absorb a genuinely
-# mislocated coordinate. Distances are in metres because ecoregions_named is in
-# the (metre-based) Albers projection.
+# `snap_tol_m`: a point inside Canada that falls in no ecoregion polygon (for
+# example just offshore) is snapped to the nearest ecozone, but only within
+# snap_tol_m metres (ecoregions_named is in the Albers projection).
 count_points_per_ecozone <- function(pts_sf, snap_tol_m = 5000) {
   pts_sf <- sf::st_transform(pts_sf, sf::st_crs(ecoregions_named))
   joined <- sf::st_join(pts_sf, dplyr::select(ecoregions_named, NAME_EN),
@@ -447,20 +403,18 @@ readr::write_csv(ecozone_sample_counts,
 # =============================================================================
 # Climate-space sampling coverage (Steps 6-9)
 # =============================================================================
-# Steps 1-5 above measure sampling coverage across Canada's ecozones. Steps 6-9
-# ask the same question of Canada's *climate* space, and show where in
-# geographic space the well- and poorly-covered climates fall. See the METHOD
-# and SCOPES notes in the header block at the top of this script.
+# Steps 6-10: sampling coverage of Canada's climate space (see CLIMATE STEPS
+# in the header).
 # =============================================================================
 
 # ---- Tunable parameters for the climate-space analysis ----------------------
 AGG_FACTOR      <- 20L   # 30 arc-sec -> ~10 arc-min (20 * 30" = 600" = 10')
 N_CLIMATE_BINS  <- 50L   # bins per climate axis (50 x 50 grid of climate zones)
 
-# Colour palettes match the colleagues' figures (via the colorspace package):
-#   - "Batlow" sequential  -> available climate frequency (their Figs S4/S5)
+# Colour palettes (colorspace package):
+#   - "Batlow" sequential  -> available climate frequency
 #   - "Temps"  divergingx   -> sampling coverage, reversed so poor = red and
-#                              full = teal (their Fig 6)
+#                              full = teal
 FREQ_PALETTE         <- "Batlow"
 COVERAGE_PALETTE     <- "Temps"
 NEVER_SAMPLED_COLOUR <- "grey85"   # climate present in Canada but never sampled
@@ -607,9 +561,8 @@ fig_out_grey <- paths$fig_climate_gap_grey
   cov_comb <- compute_coverage(comb_pts, "GlobalFungi + GenBank")
 
   # ---- Available climate frequency (the "denominator" of coverage) ----------
-  # count_canada = number of Canadian grid cells per climate zone, i.e. how
-  # COMMON each climate is across Canada. This is the "available climate space"
-  # shown in the colleagues' Figures S4/S5 (a = climate space, c = geographic).
+  # count_canada = number of Canadian grid cells per climate zone (the
+  # denominator of coverage).
   zone_freq <- zone_canada |>
     dplyr::mutate(
       xbin = as.integer(sub("_.*$", "", bin)),
@@ -651,7 +604,7 @@ fig_out_grey <- paths$fig_climate_gap_grey
     sf::st_union(sf::st_buffer(sf::st_make_valid(canada_albers_clim), 0))
   )
 
-  # -- Two fill scales (colorspace palettes, matching the colleagues) ---------
+  # -- Two fill scales (colorspace palettes) ----------------------------------
   # Compact horizontal colourbars: each is drawn ONCE, inside a climate-space
   # panel (frequency -> panel d, coverage -> panel e); the other panels that
   # share the scale suppress it with guides(fill = "none").
@@ -659,9 +612,9 @@ fig_out_grey <- paths$fig_climate_gap_grey
                                    barheight = grid::unit(0.3, "cm"),
                                    title.position = "top")
 
-  # Coverage scale: "Temps" divergingx, reversed (poor = red, full = teal), as
-  # in their Fig 6. Fixed 0-1 limits so the GF and GF + GenBank panels are
-  # directly comparable; mid = 0.5 centres the light tone of the ramp.
+  # Coverage scale: "Temps" divergingx, reversed (poor = red, full = teal).
+  # Fixed 0-1 limits so the GF and GF + GenBank panels share one scale;
+  # mid = 0.5 centres the light tone of the ramp.
   cov_fill_scale <- colorspace::scale_fill_continuous_divergingx(
     palette  = COVERAGE_PALETTE, rev = TRUE, mid = 0.5,
     limits   = c(0, 1),
@@ -672,9 +625,8 @@ fig_out_grey <- paths$fig_climate_gap_grey
     guide    = cbar
   )
 
-  # Frequency scale: "Batlow" sequential (rare = dark, common = light), as in
-  # their Figs S4/S5. Square-root transformed because count_canada is strongly
-  # right-skewed (median 10, max ~1500).
+  # Frequency scale: "Batlow" sequential (rare = dark, common = light),
+  # square-root transformed.
   freq_fill_scale <- colorspace::scale_fill_continuous_sequential(
     palette  = FREQ_PALETTE, rev = FALSE, trans = "sqrt",
     na.value = "transparent",
@@ -778,9 +730,7 @@ fig_out_grey <- paths$fig_climate_gap_grey
 
   # -- Available-climate climate-space panel (every zone coloured) ------------
   # Zones never sampled by GlobalFungi + GenBank combined (coverage == 0 in
-  # panel f, shown there as solid grey) are additionally outlined in white
-  # here, so the reader can see directly -- without cross-referencing panel f
-  # -- which climates remain completely unsampled.
+  # panel f) are outlined in white.
   build_freq_clim_panel <- function(show_legend = FALSE, bg = "white") {
     p <- ggplot2::ggplot(zone_freq) +
       ggplot2::geom_tile(
@@ -843,11 +793,11 @@ fig_out_grey <- paths$fig_climate_gap_grey
                    width = 15, height = 10, dpi = 300, bg = "white")
 
   # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-  # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+  # schematic (see fig5_grey_bg in 00_helpers.R); not used elsewhere.
   ggplot2::ggsave(fig_out_grey, build_combined(fig5_grey_bg),
                   width = 15, height = 10, dpi = 300, bg = fig5_grey_bg)
 
-  # ---- Step 10: Climate-coverage summary (C5) --------------------------------
+  # ---- Step 10: Climate-coverage summary --------------------------------------
   # How much of Canada's climate space has never been sampled: climate zones
   # with no sample, and the share of Canada's land cells lying in those zones,
   # for GlobalFungi alone and for GlobalFungi + GenBank combined.

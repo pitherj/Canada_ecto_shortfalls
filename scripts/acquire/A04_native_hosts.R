@@ -30,14 +30,12 @@
 #     (DOI 10.5886/zw3aqw; see the comment above the function), and saves
 #     data_raw/snapshots/host_names_vascan.csv: one row per name searched and
 #     per VASCAN match, with VASCAN's taxonomic status and accepted name. 06
-#     uses it to merge host names that VASCAN treats as one species (Part F of
-#     the November 2026 audit). Returns the table.
-#
-#   The first three are Steps 2-3, 5 and 7a of the former 06_host_species.R.
+#     uses it to merge host names that VASCAN treats as one species. Returns
+#     the table.
 # =============================================================================
 
 acquire_native_status <- function(native_ckpt) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A04 BIEN species list and NSR native status", NA_character_), add = TRUE)
   stop_if_offline("BIEN Canadian plant list and NSR native status", native_ckpt,
                   "BIEN and the Native Species Resolver (NSR)")
@@ -75,9 +73,8 @@ acquire_native_status <- function(native_ckpt) {
     what             = "NSR native-status lookup"
   )
 
-  # Persist EVERY queried species with its status, not just the natives. The
-  # natives are derived on read (above). Storing the full result is what makes
-  # this checkpoint self-describing and auditable.
+  # Every queried species is saved with its status; natives are selected on
+  # read (above).
   native_status_tbl <- nsr_status |>
     dplyr::select(species, native_status) |>
     dplyr::distinct(species, .keep_all = TRUE)
@@ -89,7 +86,7 @@ acquire_native_status <- function(native_ckpt) {
 
 acquire_bien_growthforms <- function(em_canada_species, growthform_ckpt,
                                      growthform_queried_ckpt) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A04 BIEN growth forms", NA_character_), add = TRUE)
   stop_if_offline("BIEN growth-form traits for the host species",
                   c(growthform_ckpt, growthform_queried_ckpt), "BIEN")
@@ -140,13 +137,10 @@ acquire_bien_growthforms <- function(em_canada_species, growthform_ckpt,
 }
 
 acquire_gift_growthforms <- function(gift_gf_ckpt) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A04 GIFT growth forms", NA_character_), add = TRUE)
   stop_if_offline("GIFT growth-form traits", gift_gf_ckpt, "GIFT database")
-  # Retried rather than abandoned: if a failed GIFT query were skipped, every
-  # species GIFT would have resolved would fall to the coarser congener-modal
-  # fallback (Step 7b), changing growth_form provenance with nothing in the
-  # output to show it.
+  # Retried rather than skipped.
   gift_raw <- fetch_with_retry(
     function() GIFT::GIFT_traits(trait_IDs  = "1.2.1",
                                  agreement  = 0.66,
@@ -175,24 +169,15 @@ acquire_gift_growthforms <- function(gift_gf_ckpt) {
 }
 
 # ---- VASCAN accepted names for the host species -----------------------------------
-# VASCAN (the Database of Vascular Plants of Canada) is the Canadian checklist
-# that the Native Species Resolver itself uses for Canadian native status, so
-# native status and naming come from the same authority.
+# Names are read from the CC0 copy of VASCAN (the Database of Vascular Plants
+# of Canada) that Canadensys publishes on GBIF (dataset key below, DOI
+# 10.5886/zw3aqw); licence notes in data_raw/DATA-DICTIONARY.md.
 #
-# Which copy of VASCAN, and why: the names are read from the copy of VASCAN
-# that Canadensys publishes on GBIF (dataset key below, DOI 10.5886/zw3aqw),
-# which is released under CC0 (no conditions). The VASCAN website's own search
-# service is licensed CC BY-SA 3.0, whose ShareAlike condition cannot be met
-# alongside the NonCommercial licence our derived data must carry. Checked on
-# 7 December 2026: the two copies give the same host list.
-#
-# How the lookup works: each host name is searched for, as an exact name, in
-# that checklist through GBIF's species service, one name per request. Every
-# matching name is kept, with its taxonomic status (accepted, synonym, ...) and
-# the accepted name it points to. A name can match more than one entry
-# (homonyms, or a "pro parte" synonym that points to several accepted names);
-# every such row is kept, so 06 can see the ambiguity and leave those names
-# alone. The checklist version used is written to DOWNLOAD_LOG.csv.
+# Each host name is searched for, as an exact name, through GBIF's species
+# service, one name per request. Every matching entry is kept, with its
+# taxonomic status (accepted, synonym, ...) and the accepted name it points to;
+# where a name matches several entries, all rows are kept and 06 leaves that
+# name alone. The checklist version is written to DOWNLOAD_LOG.csv.
 VASCAN_GBIF_DATASET <- "3f8a1297-3259-4700-91fc-acc4170b27ce"
 
 acquire_vascan_names <- function(species, vascan_ckpt) {
@@ -206,7 +191,7 @@ acquire_vascan_names <- function(species, vascan_ckpt) {
   if (is.null(ds)) stop("Could not read the VASCAN checklist version from GBIF; nothing saved.",
                         call. = FALSE)
   version <- paste0("VASCAN v", ds$version, " on GBIF (CC0), published ", substr(ds$pubDate, 1, 10))
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads(paste("A04 VASCAN accepted names:", version),
                            paste0(api, "/species?datasetKey=", VASCAN_GBIF_DATASET)), add = TRUE)
 

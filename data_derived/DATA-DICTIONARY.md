@@ -7,7 +7,9 @@ reported in the manuscript and its Supplemental Materials.
 
 Files are organized by subdirectory. Each entry names the script that produces
 it. Many steps are checkpoint-guarded — a script skips work whose output already
-exists — so to force regeneration, delete the relevant file.
+exists. To force a step to regenerate its outputs, name it in `ECM_FORCE` (see
+`scripts/README.md` > Running), which deletes that step's declared outputs just
+before it runs.
 
 ## Licence
 
@@ -173,7 +175,7 @@ built around the same core columns. Columns unique to one file are marked.
 |---|---|---|
 | `canada_simple.gpkg` | `01_spatial_layers.R` | Dissolved, simplified Canada national boundary (WGS84). Single-feature polygon. |
 | `lakes_canada_albers.gpkg` | `01_spatial_layers.R` | Major Canadian lakes, Canada Albers projection. |
-| `ecoregions_processed.gpkg` | `01_spatial_layers.R` | Canadian ecoregion polygons (WGS84) with ecozone names joined; carries the fields listed under `data_raw/ecoregions/ecoregions.dbf` in `data_raw/DATA-DICTIONARY.md`, plus `NAME_EN`/`NAME_FR` joined in. |
+| `ecoregions_processed.gpkg` | `01_spatial_layers.R` | Canadian ecoregion polygons (WGS84) with ecozone names joined; carries the fields listed for `ecoregions.dbf` in the Ecoregions section of `data_raw/DATA-DICTIONARY.md`, plus `NAME_EN`/`NAME_FR` joined in. |
 | `ecozone_names.csv` | `01_spatial_layers.R` | Ecozone code → English/French name lookup (copy of `data_raw/ecoregions/Ecoregions/ecozone_names.dbf`; see that file's field table). |
 | `bien_host_richness_0.5deg.tif` | `07_host_range_rasters.R` | Single-band raster: number of native EcM host species with a BIEN2 range per 0.5° cell. |
 | `bien_host_species_stack.tif` | `07_host_range_rasters.R` | Multi-layer raster: one binary (0/1) presence layer per host species (layer names = species). |
@@ -185,10 +187,10 @@ built around the same core columns. Columns unique to one file are marked.
 ## `checkpoints/` — Intermediate pipeline files
 
 Exempted from field-level tables (see note above). Retained to make re-runs
-cheap; delete a file to force its step to re-execute. Everything here can be
+cheap; forcing a step (`ECM_FORCE`) deletes the checkpoints it declares. Everything here can be
 rebuilt from `data_raw/`. The results of live queries (GenBank, GBIF name
-matching, BIEN/NSR, GIFT), which cannot, were moved to `data_raw/snapshots/` on
-14 November 2026 (see `data_raw/DATA-DICTIONARY.md`).
+matching, BIEN/NSR, VASCAN, GIFT), which cannot be rebuilt, are kept in
+`data_raw/snapshots/` instead (see `data_raw/DATA-DICTIONARY.md`).
 Includes: `globalfungi_canada_ids.txt`, `globalfungi_canada_SH_abundance.txt`,
 `globalfungi_canada_metadata.csv`, `unite_sh_taxonomy.csv` (SH → taxonomy lookup
 parsed from the UNITE FASTA), `globalfungi_sh_unmatched.csv` (`02_globalfungi_canada.R`);
@@ -202,8 +204,8 @@ parsed from the UNITE FASTA), `globalfungi_sh_unmatched.csv` (`02_globalfungi_ca
 disagreed even at genus level), `genbank_its1_resolution_crosstab.csv`
 (reporting-only diagnostic: `taxonomic_resolution` outcome × standalone-ITS1
 presence) (`03_genbank_sh_assignment.R`);
-`fungalroot_dwca_extracted/` (fresh per-run extraction of the FungalRoot DwC-A
-zip: `occurrences.csv`, `measurements.csv`, `media.csv`, `eml.xml`, `meta.xml`,
+`fungalroot_dwca_extracted/` (extraction of the FungalRoot DwC-A zip, made
+when the extracted files are absent: `occurrences.csv`, `measurements.csv`, `media.csv`, `eml.xml`, `meta.xml`,
 `dna_data.csv`), `fungalroot_species_raw.csv`,
 `fungalroot_table_s2.csv` (`05_fungalroot_hosts.R`);
 `bien2_ecm_host_ranges.gpkg` (`07_host_range_rasters.R`);
@@ -248,7 +250,7 @@ than reused, so they never hold results from an earlier lookup table.
 | `gbif_records`, `gbif_species` | integer | GBIF specimen records, and distinct species names, for the genus |
 | `ecm_basis` | character | Always `"genus"`: GBIF genera count as EcM only if FungalTraits lists them (the family rule is not applied to GBIF genera) |
 | `n_genbank_hits` | integer | GenBank records returned for the genus (`"Genus"[Organism]` + fungal ITS terms, worldwide; NCBI taxonomy may map the name to another genus, e.g. Bankera → Phellodon) |
-| `n_downloaded` | integer | Records downloaded (at most 1,000 per genus; whole-genome and master records excluded) |
+| `n_downloaded` | integer | Records downloaded (at most 1,000 per genus; records over 5,000 bp and whole-genome master records excluded) |
 | `retrieved_on` | date | Date of the GenBank query |
 | `n_sequences` | integer | Downloaded records with a sequence |
 | `n_sh_assigned` | integer | Sequences assigned to a UNITE SH (ITS2, vsearch 98.5%, same rule as `03_genbank_sh_assignment.R`) |
@@ -261,7 +263,7 @@ than reused, so they never hold results from an earlier lookup table.
 
 | Field | Type | Description |
 |---|---|---|
-| `metric` | character | Name of the reported statistic (39 rows — e.g. "Unique UNITE v10 SH codes (combined dataset)", "GlobalFungi: singleton SH codes (% of GF Canadian SHs)", "GBIF: physical EcM specimen records — genera WITH sequence data (Canada)"; see `10_linnean.R` for the full list) |
+| `metric` | character | Name of the reported statistic (39 rows — e.g. "Unique UNITE v10 SH codes (combined dataset, all records)", "GlobalFungi: singleton SH codes (% of GF Canadian SHs)", "GBIF: physical EcM specimen records — genera WITH sequence data (Canada)"; see `10_linnean.R` for the full list) |
 | `value` | character | Reported value (count or percentage; stored as text to allow mixed numeric/formatted entries) |
 
 #### `linnean_genus_coverage.csv` — fields
@@ -337,7 +339,7 @@ GBIF section for the full field list — identical schema), plus:
 |---|---|---|---|
 | `raunkiaeran_trait_coverage.csv` | `trait` | character | FungalTraits column name |
 | | `trait_label` | character | Human-readable trait label |
-| | `trait_class` | character | Trait category (e.g. Guild, Body, Habitat) |
+| | `trait_class` | character | Trait category: `Ecological/interaction` or `Morphological/structural` |
 | | `n_documented` | integer | Genera with a non-missing value for this trait |
 | | `n_total` | integer | Total Canadian EcM genera |
 | | `pct_documented` | numeric | `n_documented / n_total × 100` |
@@ -358,7 +360,7 @@ GBIF section for the full field list — identical schema), plus:
 
 | File | Description |
 |---|---|
-| `eltonian_interactions.rds` | Assembled host–fungus interaction objects, retained in R's native format for downstream reuse without re-deriving them from the matrices above. |
+| `eltonian_interactions.rds` | Assembled host–fungus interaction objects, retained in R's native format for downstream reuse without re-deriving them from the matrices below. |
 | `eltonian_summary.csv` | Interaction-coverage statistics: host × named-species matrix fill rate, % of observed pairs supported by a single record, plus genus-level analogues and mycobiont-focal counts (Canada + global scope). Long-format `metric,value` table (45 metrics). Backs the in-text Eltonian numbers, including the mycobiont paragraph. |
 | `eltonian_host_list.csv` | Copy of `ecm_native_canada_host_species.csv` as loaded for this analysis (see that file's field table). |
 | `eltonian_host_matching.csv` | Host-name matching results for the ANALYSIS set: raw input, cleaned name, match status against the native host list, restricted to root-derived evidence (GlobalFungi root samples; GenBank records whose isolation source names root or ectomycorrhizal material). Every reported fungus–host association derives from this file. |
@@ -413,7 +415,7 @@ GBIF section for the full field list — identical schema), plus:
 | `eltonian_pair_confidence.csv` | `pair_set` | character | "host x SH code" or "host x named fungal species" |
 | | `pair_confidence` | character | "unambiguous" or "ambiguous" |
 | | `n_pairs`, `pct` | integer, numeric | Pair count and its percentage within that pair set |
-| `eltonian_sensitivity_confidence.csv` | `metric`, `value` | character, numeric | Headline statistic and its value under all evidence vs unambiguous evidence only |
+| `eltonian_sensitivity_confidence.csv` | `metric`, `value` | character, numeric | Headline statistic and its value; each statistic appears twice, once from all evidence and once from unambiguous evidence only (named in `metric`) |
 | `eltonian_genus_occurrence_counts.csv` | `host_genus`, `fungal_genus` | character | Host/fungus genus pair |
 | | `n_occurrences` | integer | Supporting record count |
 | `eltonian_global_fungi_to_hosts.csv` | `fungal_species` | character | Named EcM fungal species |
@@ -520,7 +522,7 @@ is not adopted are given in SM1 and in the script header.
 
 | File | Description |
 |---|---|
-| `prestonian_summary.csv` | Temporal-coverage summary (backs the in-text 99.9% figure). Long-format `metric,value` table (14 metrics). |
+| `prestonian_summary.csv` | Temporal-coverage summary (backs the in-text Prestonian percentages). Long-format `metric,value` table (14 metrics). |
 | `prestonian_biotime_matches.csv` | BioTIME raw records matched to Canadian EcM taxa (carries BioTIME's native record-level fields — see below). |
 | `prestonian_study_metadata.csv` | Matched BioTIME study metadata. |
 | `prestonian_taxon_summary.csv` | Per-taxon coverage across matched BioTIME studies. |
@@ -578,7 +580,7 @@ is not adopted are given in SM1 and in the script header.
 
 | File | Description |
 |---|---|
-| `darwinian_summary.csv` | Genomic-resource coverage summary (backs the in-text 95.4% figure). Long-format `metric,value` table (12 metrics). |
+| `darwinian_summary.csv` | Genomic-resource coverage summary (backs the in-text name-based Darwinian percentages). Long-format `metric,value` table (12 metrics). |
 | `darwinian_mycocosm_matches.csv` | All MycoCosm records whose genus matches a Canadian EcM genus. |
 | `darwinian_species_matches.csv` | Canadian EcM species matched to a MycoCosm genome record. |
 | `darwinian_genus_summary.csv` | Per-genus MycoCosm genome-record counts. |
@@ -630,7 +632,7 @@ CC BY-NC 4.0 licence.
 | `metric` | character | One of 16 metrics, in this order: genomes in EcM genera present in Canada; genomes with a same-strain ITS accession; genomes assigned to a UNITE SH; genomes not assigned; Canadian SHs (all); SHs with ≥ 1 genome (count, %); named SHs (count, with ≥ 1 genome, %); un-named SHs (count, with ≥ 1 genome, %, % **without** a genome); un-named SHs in a genus with no MycoCosm genome (a lower bound on absence that needs no sequence matching); named species (UNITE label) with ≥ 1 genome via SH match (for comparison with the name-based count in `darwinian_summary.csv`) |
 | `value` | numeric | Count, or percentage rounded to one decimal place |
 
-**Record count**: 16 rows. Values on 7 December 2026: 187 genomes, 64 assigned
+**Record count**: 16 rows. Values in the archived file: 187 genomes, 64 assigned
 to an SH; 33 of 2,719 Canadian SHs have a genome (32 of 1,535 named; 1 of
 1,184 un-named); 708 un-named SHs are in genera with no genome.
 
@@ -647,7 +649,7 @@ to an SH; 33 of 2,719 Canadian SHs have a genome (32 of 1,535 named; 1 of
 | `has_genome` | logical | `n_genomes > 0` | No |
 | `genus_has_genome` | logical | `TRUE` if any MycoCosm genome carries this SH's genus name (a name-based check, independent of sequence matching); `NA` when the SH has no genus label | Yes |
 
-**Record count**: one row per SH code in `emf_canada_em_only.csv` (2,719 on 7 December 2026;
+**Record count**: one row per SH code in `emf_canada_em_only.csv` (2,719 in the archived file;
 matches the Linnean summary).
 
 #### `darwinian_genome_sh_assignments.csv` and `darwinian_genomes_not_assessed.csv` — fields
@@ -669,20 +671,18 @@ Both files share these fields. The not-assessed file holds only the rows whose
 | `notes` | character | Carried from the lookup table | Yes |
 
 **Record count**: 187 rows in the assignments file; 123 in the not-assessed file
-(7 December 2026). Outcomes: 64 `sh_assigned`, 62 `no_unite_hit_at_98.5`,
+(the archived files). Outcomes: 64 `sh_assigned`, 62 `no_unite_hit_at_98.5`,
 38 `no_its_accession (no_verified_hit)`, 20 `no_its_accession (no_strain_code)`,
 2 `ambiguous_tie`, 1 `no_its2_extracted`.
-
----
-
 
 ---
 
 ## `diagnostics/` — stand-alone checks
 
 Written by the two scripts in `scripts/diagnostics/`, which `run_all.R` does not
-run (see `scripts/diagnostics/README.md`). They report checks cited in SM1 or the
-reviewer responses; no manuscript number is read from them.
+run (see `scripts/diagnostics/README.md`). They report checks cited in SM1; no
+manuscript number is read from them. The folder stays empty until those scripts
+are run.
 
 | File | Written by | Fields |
 |---|---|---|
@@ -696,7 +696,7 @@ reviewer responses; no manuscript number is read from them.
 
 ## `values/` and `tables/` — what the manuscript, SM1 and SM2 print
 
-Added November 2026. The documents compute nothing; every number and table
+The documents compute nothing; every number and table
 they print is read from these two folders (through `manuscript/_values.R`).
 
 ### `values/<topic>_values.csv`

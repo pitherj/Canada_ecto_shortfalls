@@ -4,9 +4,8 @@
 # PURPOSE
 #   Summarize the whole of GlobalFungi v5 as a comparator for the Canadian
 #   dataset in Table 1, using the same sample filters and EcM definition as
-#   the Canadian data. Two independently guarded stages:
-# Two independently-guarded stages, each following the per-step sentinel
-# pattern used throughout this pipeline:
+#   the Canadian data. Two independently guarded stages, each skipped when
+#   its output exists:
 #
 #   Stage 1 (cheap — header/taxonomy/metadata only; seconds):
 #     - Total global GlobalFungi v5 samples (raw, all taxa)
@@ -22,17 +21,14 @@
 #       (produced by 14_wallacean_density_map.R).
 #     Output: data_derived/checkpoints/gf_global_comparator_cheap.csv
 #
-#   Stage 2 (expensive — full 13 GB matrix scan via data.table::fread(select=...);
-#   5-15+ minutes on a modern laptop, per the runtime note in
-#   14_wallacean_density_map.R):
+#   Stage 2 (expensive — one awk pass over the full 13 GB matrix; 5-15+
+#   minutes):
 #     - Total global EcM detection records (sample x SH-code pairs with
 #       abundance > 0), restricted to quality-filtered samples
 #     - Total global EcM raw read abundance (sum of abundance values)
 #     - Total global quality-filtered samples with >=1 EcM detection
-#       (the global analogue of the Canadian "GlobalFungi samples,
-#       quality-filtered, with EcM fungal records" count in Table S1;
-#       derived from the same in-memory EcM-column matrix subset used for
-#       the two metrics above, so no additional matrix read is required)
+#       (the global counterpart of the Canadian "GlobalFungi samples,
+#       quality-filtered, with EcM fungal records" row of Table 1)
 #
 # INPUTS
 #   paths$unite_taxonomy (02); paths$fungaltraits;
@@ -44,7 +40,7 @@
 #   data_derived/checkpoints/gf_global_comparator_volume.csv  (Stage 2)
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   Table 1 (GlobalFungi-wide column), Table S1.
+#   Table 1 (GlobalFungi-wide column).
 #
 # RE-RUN WHEN
 #   14 is re-run, or GlobalFungi, the UNITE build, FungalTraits, the EcM rules
@@ -71,14 +67,13 @@ out_volume <- paths$gf_global_comparator_volume
 
 # A small helper used by both stages to identify which UNITE SH codes belong
 # to EcM genera, and which of those are present as columns in the abundance
-# matrix. Kept as a local function (not added to 00_setup.R) since it is
-# only used by this script and 14_wallacean_density_map.R, which
-# implements the same logic inline rather than via a shared helper.
+# matrix. Kept as a local function because only this script uses it;
+# 14_wallacean_density_map.R implements the same logic inline.
 identify_ecm_columns <- function() {
   unite_tax <- readr::read_csv(paths$unite_taxonomy, show_col_types = FALSE) |>
     dplyr::mutate(genus_clean = tolower(sub("^g__", "", genus)))
 
-  # Same EcM definition as the Canadian dataset (classify_ecm(), 00_setup.R).
+  # Same EcM definition as the Canadian dataset (classify_ecm(), 00_helpers.R).
   ecm_ref <- ecm_reference()
   ecm_sh_codes <- unite_tax |>
     dplyr::filter(classify_ecm(genus, family, ecm_ref) %in% c("genus", "family")) |>
@@ -190,7 +185,7 @@ if (!(file.exists(out_volume))) {
   #   (1) count of positive cells (detection records),
   #   (2) sum of all EcM read counts,
   #   (3) number of samples with >= 1 positive EcM cell.
-  # Loading ~13,000 columns as a wide matrix overruns R's 2^31-byte string limit,
+  # Loading thousands of columns as a wide matrix overruns R's 2^31-byte string limit,
   # so we compute all three in a single awk streaming pass instead. awk reads the
   # quality-filtered sample IDs into a set, then for each matching row tallies the
   # EcM columns. Output: "records<TAB>reads<TAB>samples".

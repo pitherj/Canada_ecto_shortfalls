@@ -1,47 +1,32 @@
 # =============================================================================
-# Darwinian Shortfall, part 2: genome coverage by Species Hypothesis (SH)
+# 18_darwinian_sequence_match.R  —  Darwinian shortfall: genome coverage by SH
 # =============================================================================
 # PURPOSE
-#   17_darwinian_name_match.R matches MycoCosm genomes to our EcM species by NAME. That
-#   cannot say anything about the ~1,190 Canadian SHs that UNITE leaves
-#   un-named (labels such as "Cortinarius_sp"), because an un-named SH has no
-#   species name to match. A reviewer asked how many of the un-named units have
-#   genome data. Name matching can also miss a genome whose species UNITE files
-#   under an un-named SH (e.g. Cenococcum geophilum has a MycoCosm genome, but
-#   our Canadian data contain only "Cenococcum_sp").
+#   Matches MycoCosm genomes to Canadian SHs by sequence. For each MycoCosm
+#   genome in an EcM genus it finds an ITS sequence deposited in GenBank for
+#   the same strain, extracts the ITS2 region, and assigns it to a UNITE SH
+#   with the rule used in 03_genbank_sh_assignment.R (ITSx, then vsearch at
+#   98.5% identity against the same pinned UNITE file). A Canadian SH "has a
+#   genome" if at least one genome's ITS2 falls into it. Methods: SM1,
+#   "Darwinian shortfall".
 #
-#   This script matches by SEQUENCE instead. For each MycoCosm genome in an EcM
-#   genus it finds an ITS sequence deposited in GenBank for the SAME STRAIN,
-#   extracts the ITS2 region, and assigns it to a UNITE SH with exactly the
-#   rule used for our GenBank data in 03_genbank_sh_assignment.R (ITSx, then vsearch at
-#   98.5% identity against the same pinned UNITE file). A Canadian SH then
-#   "has a genome" if at least one genome's ITS2 falls into it. Named and
-#   un-named SHs are therefore judged by one identical rule.
-#
-# HOW THE GENOME-TO-ITS LINK IS FOUND (and kept between runs)
-#   The link is stored in a lookup table, one row per genome:
-#     data_raw/mycocosm_its/mycocosm_its_lookup.csv
-#   On each run, only genomes NOT already in the table are searched for in
-#   GenBank. Rows already present are reused unchanged, so results are stable
-#   between runs and a twice-yearly update only queries newly added genomes.
+# THE GENOME-TO-ITS LOOKUP
+#   The link is stored in data_raw/mycocosm_its/mycocosm_its_lookup.csv, one
+#   row per genome. On each run, only genomes not already in the table are
+#   searched for in GenBank (acquire/A08_genome_its.R); existing rows are
+#   reused unchanged. To force a genome to be searched again, delete its row.
 #
 #   Automatic search, per genome:
 #     1. Split the MycoCosm name into genus, epithet and strain code
 #        ("Laccaria bicolor S238N v1.0" -> Laccaria / bicolor / S238N).
 #     2. Query GenBank: organism + strain code + ITS terms.
-#     3. Accept a hit ONLY if the record's own strain / isolate / voucher /
-#        culture-collection field matches the strain code (see
-#        strain_matches() for the exact rule). The organism name alone is never
-#        enough: that would just be name matching again.
+#     3. Accept a hit only if the record's own strain / isolate / voucher /
+#        culture-collection field matches the strain code (strain_matches()).
 #     4. If several records pass, prefer those whose title says they include
 #        ITS2, then the longest.
 #
-# GENOMES NOT ASSESSED
-#   Genomes the automatic search cannot link to an SH (no same-strain ITS
-#   record, no ITS2 region, no UNITE match, or a tie between SHs) are written,
-#   with the reason, to paths$darwinian_not_assessed. They are reported as not
-#   assessed; nothing is resolved by hand, so every update runs unattended.
-#   To force a genome to be searched again, delete its row from the lookup.
+#   Genomes that cannot be linked to an SH are written, with the reason, to
+#   paths$darwinian_not_assessed.
 #
 # INPUTS
 #   paths$mycocosm_list   — MycoCosm genome list (copied by hand; see 17_darwinian_name_match.R)
@@ -65,7 +50,7 @@
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   The SH-level Darwinian result (main text, beside the named-species
-#   result) and the reviewer response on un-named SHs.
+#   result).
 #
 # RE-RUN WHEN
 #   The EcM dataset changes (04), the MycoCosm list is refreshed (new genomes
@@ -97,26 +82,21 @@ OUTPUTS <- c(
 )
 
 # ---- Settings ---------------------------------------------------------------
-# These match 03_genbank_sh_assignment.R so that genome ITS sequences are treated exactly as
-# our Canadian GenBank sequences were.
+# The same values as 03_genbank_sh_assignment.R.
 ITS2_MIN_LENGTH <- 100L     # ITS2 fragments shorter than this are not used
 SH_IDENTITY     <- 0.985    # vsearch identity threshold for SH assignment
 
 # Automatic GenBank search limits.
-#   STRAIN_MIN_CHARS: strain codes shorter than this (after removing spaces and
-#     punctuation, e.g. "11") match too many unrelated records to be trusted;
-#     those genomes are reported as not assessed.
-#   MAX_HITS_PER_QUERY: if GenBank cannot find the strain phrase it may quietly
-#     drop that term and return every ITS record for the species. A hit count
-#     above this limit is treated as that failure, and the genome is reported
-#     as not assessed rather than downloading thousands of summaries.
-#   MAX_ITS_LENGTH: records longer than this are whole-genome or scaffold
-#     records, not ITS deposits, and are ignored.
+#   STRAIN_MIN_CHARS: genomes whose strain code (after removing spaces and
+#     punctuation) is shorter than this are reported as not assessed.
+#   MAX_HITS_PER_QUERY: a query returning more hits than this is treated as a
+#     failed strain search, and the genome is reported as not assessed.
+#   MAX_ITS_LENGTH: longer records are ignored.
 STRAIN_MIN_CHARS   <- 3L
 MAX_HITS_PER_QUERY <- 500L
 MAX_ITS_LENGTH     <- 5000L
 
-# File locations (paths list in 00_setup.R). The lookup and sequences are
+# File locations (paths list in 00_paths.R). The lookup and sequences are
 # raw data (live-query results), so they live in data_raw/, in their own
 # folder because data_raw/mycocosm/ is write-protected.
 its_dir        <- paths$mycocosm_its_dir
@@ -129,7 +109,7 @@ out_cover   <- paths$darwinian_sh_coverage
 out_summary <- paths$darwinian_sh_summary
 out_review  <- paths$darwinian_not_assessed
 
-# read_fasta_tbl() and write_fasta_tbl() are defined in 00_setup.R.
+# read_fasta_tbl() and write_fasta_tbl() are defined in 00_helpers.R.
 
 # The strain helpers norm_strain() and strain_matches() are in
 # acquire/A08_genome_its.R, with the GenBank search that uses them.
@@ -137,7 +117,7 @@ out_review  <- paths$darwinian_not_assessed
 # Step 1: MycoCosm genomes in EcM genera, with name parts split out
 # =============================================================================
 # The genus universe is the set of genera in our Canadian dataset, as in
-# 17_darwinian_name_match.R, so both scripts start from the same 186-or-so genomes.
+# 17_darwinian_name_match.R, so both scripts start from the same genomes.
 #
 # Genomes are identified by their full MycoCosm name (taxon_name), not by the
 # `id` column: `id` is only the row number from the manual copy-and-paste, and
@@ -245,7 +225,7 @@ if (length(missing_acc) > 0L) {
 # Steps 4-5: Extract ITS2 (ITSx), assign to UNITE SHs (vsearch, 98.5%), and
 #            decide which SH(s) each genome is credited to
 # =============================================================================
-# assign_its2_to_sh() (00_setup.R) applies the rule used for our own GenBank
+# assign_its2_to_sh() (00_helpers.R) applies the rule used for our own GenBank
 # data in 03_genbank_sh_assignment.R: ITS2 only, fragments of at least ITS2_MIN_LENGTH bp,
 # vsearch at SH_IDENTITY against the pinned UNITE FASTA, every reference tied
 # for the best match kept. Ties: each tied hit is reduced to a "tie identity"
@@ -254,7 +234,7 @@ if (length(missing_acc) > 0L) {
 # code among them (a named species can be split across several SHs);
 # otherwise it is credited to none ("ambiguous_tie").
 #
-# These steps re-run every time (seconds for ~150 sequences), so a changed
+# These steps re-run every time (they take seconds), so a changed
 # lookup table can never leave stale results behind. Each sequence is
 # labelled with a short key ("g1", "g2", ...) so results join back to the
 # genome without parsing GenBank headers.

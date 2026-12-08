@@ -11,9 +11,9 @@ pipeline generates goes to `data_derived/` instead.
 > | Subdirectory | Written by | When |
 > |---|---|---|
 > | `bien2_ranges/` | `acquire/A05_bien2_ranges.R` | only when a host species' range is not yet downloaded; `download_log.csv` is rewritten only on those runs |
-> | `biotime/` | `16_prestonian.R` | only if the BioTIME `.rds` is absent |
-> | `mycocosm_its/` | `18_darwinian_sequence_match.R` | only when the MycoCosm list contains genomes not yet in the lookup table (always true on a first run, and after a MycoCosm refresh that adds genomes) |
-> | `genbank_genus_queries/` | `10_linnean.R` | only when a Table S4 candidate genus is not yet in its query log |
+> | `biotime/` | `acquire/A07_biotime.R` (called by `16_prestonian.R`) | only if the BioTIME `.rds` is absent |
+> | `mycocosm_its/` | `acquire/A08_genome_its.R` (called by `18_darwinian_sequence_match.R`) | only when the MycoCosm list contains genomes not yet in the lookup table (always true on a first run, and after a MycoCosm refresh that adds genomes) |
+> | `genbank_genus_queries/` | `acquire/A10_genbank_genus_queries.R` (called by `10_linnean.R`) | only when a Table S4 candidate genus is not yet in its query log |
 >
 > Locking those will abort the pipeline with a "Cannot open file for writing"
 > error when a download is needed (downloads are switched off by default; see
@@ -39,7 +39,7 @@ copies are already present here. FungalTraits is a pinned file and is never
 downloaded by the pipeline.
 
 > **Integrity note.** Two large files dominate this directory: the GlobalFungi
-> SH abundance matrix (~13 GB) and the WorldClim climate raster (~1.3 GB). If a
+> SH abundance matrix (~13 GB) and the WorldClim climate raster (~1.4 GB). If a
 > download is truncated the pipeline can fail silently, so expected sizes are
 > given for each entry below.
 
@@ -111,7 +111,7 @@ data_raw/                                   # external inputs (see permissions n
 ├── mycocosm_its/                            # genome → GenBank ITS link (18_darwinian_sequence_match.R)
 │   ├── mycocosm_its_lookup.csv              # auto-built
 │   └── mycocosm_its_sequences.fasta         # cached ITS sequences
-├── climate/                                 # WorldClim 2.1 (~1.3 GB)
+├── climate/                                 # WorldClim 2.1 (~1.4 GB)
 │   └── wc2.1_country/CAN_wc2.1_30s_bio.tif
 ├── bien2_ranges/                            # BIEN2 modelled ranges (acquire/A05_bien2_ranges.R)
 │   ├── download_log.csv
@@ -139,7 +139,7 @@ data, and are tracked in git:
 | File | Written by | Contents |
 |---|---|---|
 | `CHECKSUMS.csv` | `scripts/make_checksums.R`; rows updated by `record_downloads()` | Every raw file: `file` (path within `data_raw/`), `bytes`, `sha256` (SHA-256 checksum, a fingerprint of its contents). `preflight_check.R` compares the raw files against it. |
-| `DOWNLOAD_LOG.csv` | `record_downloads()` (`00_helpers.R`), called by every download function in `scripts/acquire/` | One row per raw file a download step wrote: `downloaded` (date and time), `source` (the step), `url`, `file`, `bytes`, `sha256`. Started 18 November 2026; earlier downloads are recorded in `RETRIEVAL_DATES.csv` and the source descriptions below. |
+| `DOWNLOAD_LOG.csv` | `record_downloads()` (`00_helpers.R`), called by every download function in `scripts/acquire/` | One row per raw file a download step wrote: `downloaded` (date and time), `source` (the step), `url`, `file`, `bytes`, `sha256`. Covers downloads from 18 November 2026 on; earlier downloads are recorded in `RETRIEVAL_DATES.csv` and the source descriptions below. |
 | `RETRIEVAL_DATES.csv` | by hand, for files that hold no date of their own | `source`, `file`, `retrieved_on`, `evidence`. Read by `retrieval_date()` so the documents can print download dates. |
 
 ---
@@ -363,7 +363,7 @@ and Soudzilovskaia et al. (2020) supplementary Table S2 (genus-level route).
 
 | File | Description |
 |---|---|
-| `744edc21-8dd2-474e-8a0b-b8c3d56a3c2d.232.zip` | GBIF Darwin Core Archive (occurrence-level FungalRoot data). `05_fungalroot_hosts.R` extracts this fresh into `data_derived/checkpoints/fungalroot_dwca_extracted/` on each run rather than keeping a loose extracted copy here. |
+| `744edc21-8dd2-474e-8a0b-b8c3d56a3c2d.232.zip` | GBIF Darwin Core Archive (occurrence-level FungalRoot data). `05_fungalroot_hosts.R` extracts it into `data_derived/checkpoints/fungalroot_dwca_extracted/` when that folder does not already hold the extracted files, rather than keeping a loose extracted copy here. |
 | `nph16569-sup-0002-tabless1-s4.xlsx` | Soudzilovskaia et al. (2020) supplementary tables; sheet `Table S2` is the genus-level mycorrhizal-type recommendation table read by the pipeline. |
 
 The DwC-A carries the standard Darwin Core `occurrences.csv`/`measurements.csv`
@@ -475,10 +475,10 @@ page (e.g. before "CIRM-BRFM"); `18_darwinian_sequence_match.R` strips these bef
 ## MycoCosm genome → GenBank ITS lookup (SH-level Darwinian shortfall)
 
 **Location**: `data_raw/mycocosm_its/`
-**Used by**: `18_darwinian_sequence_match.R` (which also writes both files)
+**Used by**: `18_darwinian_sequence_match.R`, which calls `acquire/A08_genome_its.R` to write both files
 **Source**: NCBI GenBank nucleotide database, queried through Entrez (`rentrez`)
 **Licence**: No NCBI-imposed restrictions; submitters may retain rights (as for the other GenBank inputs)
-**Access date**: First built 14 November 2026; each row records its own `retrieved_on` date
+**Access date**: 14 November 2026; each row records its own `retrieved_on` date
 **Downloaded by**: Automatic, on the first run and whenever new genomes appear in the MycoCosm list. Needs `ENTREZ_KEY`.
 **Git-ignored**: Yes (all of `data_raw/`)
 
@@ -530,9 +530,9 @@ then the longest.
 | `status` | character | `matched` (strain-verified record found); `no_strain_code` (name has no usable strain code, or one shorter than 3 characters); `no_verified_hit` (no hit, or no hit with a matching strain field); `too_many_hits` (over 500 hits, a sign that GenBank ignored the strain term) | No |
 | `source` | character | Always `auto` (written by the automatic search) | No |
 | `retrieved_on` | date | Date the automatic search ran (YYYY-MM-DD) | No |
-| `notes` | character | When several records passed the strain check, the other accessions; for manual rows, how the accession was found | Yes |
+| `notes` | character | When several records passed the strain check, the other accessions | Yes |
 
-**Integrity** (files of 14 November 2026): 188 rows (one per MycoCosm
+**Integrity** (the archived files): 188 rows (one per MycoCosm
 genome searched in a Canadian EcM genus). Statuses:
 130 `matched`, 38 `no_verified_hit`, 20 `no_strain_code`. The FASTA holds 129
 sequences, one fewer than the matched rows, because two *Laccaria bicolor*
@@ -549,7 +549,7 @@ errors.
 ## WorldClim 2.1 climate rasters
 
 **Location**: `data_raw/climate/wc2.1_country/CAN_wc2.1_30s_bio.tif`
-**Size**: ~1.3 GB
+**Size**: ~1.4 GB
 **Source**: https://worldclim.org/data/worldclim21.html → Country data → Canada
 **Citation**: Fick SE & Hijmans RJ (2017) *International Journal of Climatology* 37: 4302–4315.
 **Licence**: Custom — academic and other non-commercial use only; **redistribution not permitted without prior permission** — https://worldclim.org/about.html
@@ -794,10 +794,10 @@ absent.
 ## GenBank ITS records for the Table S4 candidate genera
 
 **Location**: `data_raw/genbank_genus_queries/`
-**Used by**: `10_linnean.R` (Step 6b), which also writes all three files
+**Used by**: `10_linnean.R` (Step 6b), which calls `acquire/A10_genbank_genus_queries.R` to write all three files
 **Source**: NCBI GenBank nucleotide database, queried through Entrez (`rentrez`)
 **Licence**: No NCBI-imposed restrictions; submitters may retain rights
-**Access date**: Rebuilt 20 November 2026; each genus records its own `retrieved_on` date
+**Access date**: 20 November 2026; each genus records its own `retrieved_on` date
 **Records covered**: only records added to GenBank on or before the date of the main GenBank download (30 June 2026, read from `snapshots/genbank_fetch_log.txt`), so Table S4 describes the same GenBank as our dataset
 **Downloaded by**: Automatic. A genus not yet in `genus_query_log.csv`, or logged with a different query (for example, after the main GenBank download is refreshed and the cutoff date moves), is downloaded on the next run and its old rows replaced. Needs `ENTREZ_KEY`.
 **Must stay writable**: yes (new candidate genera are added)
@@ -817,15 +817,11 @@ authority is needed). These files hold the downloaded GenBank records.
 To refresh a genus, delete its rows from all three files (or delete the folder
 to refresh all) and re-run `10_linnean.R`.
 
-The superseded hand-curated Table S4 inputs (12 November 2026: Index Fungorum
-responses, synonym table, `09b` query cache) are in
-`../ECM_manuscript_attic/data_raw_table_s4_check_2026-11-12/`.
-
 ---
 
 ## Live-query snapshots (`data_raw/snapshots/`)
 
-**Location**: `data_raw/snapshots/` (moved from `data_derived/checkpoints/` on 14 November 2026)
+**Location**: `data_raw/snapshots/`
 
 Six inputs come from web services rather than downloadable files. Each
 script writes its query results here on a first run (when the file is absent)
@@ -847,10 +843,10 @@ deposited in the Borealis archive for that reason (see `ARCHIVING.md`).
 | **NCBI GenBank** (Entrez) | `acquire/A02_genbank_canada.R` | Canadian fungal ITS records and their metadata | `genbank_emf_canada_ids.txt` (UID list), `genbank_emf_canada.fasta`, `genbank_emf_canada_metadata.csv`, `genbank_no_sequence_available.csv` (UIDs with no retrievable sequence: whole-genome master accessions), `genbank_fetch_log.txt` (date and exact query) | No NCBI-imposed restrictions; submitters may retain rights |
 | **NCBI GenBank** (Entrez) | `acquire/A09_genbank_global.R` | Global EcM records per genus for the Eltonian comparison | `genbank_global_ecm_meta.csv`, `genbank_global_ecm_genera_queried.csv` (genera asked about, including those with no records) | As above |
 | **GBIF Backbone Taxonomy** | `acquire/A03_fungalroot.R` (`rgbif::name_backbone_checklist()`), called by `05_fungalroot_hosts.R` | Resolves plant name synonymy in FungalRoot to accepted names | `fungalroot_species_backbone.csv` | CC BY 4.0 |
-| **BIEN** | `acquire/A04_native_hosts.R` (`BIEN::BIEN_list_country()`, `BIEN_trait_traitbyspecies()`), called by `06_native_host_list.R` | Vascular plant species recorded for Canada; growth-form traits | `bien_nsr_native_species.csv`, `bien_ecm_growthforms.csv` `bien_ecm_growthforms_queried.csv` (the species sent) | CC BY 4.0 |
+| **BIEN** | `acquire/A04_native_hosts.R` (`BIEN::BIEN_list_country()`, `BIEN_trait_traitbyspecies()`), called by `06_native_host_list.R` | Vascular plant species recorded for Canada; growth-form traits | `bien_nsr_native_species.csv`, `bien_ecm_growthforms.csv`, `bien_ecm_growthforms_queried.csv` (the species sent) | CC BY 4.0 |
 | **NSR** (Native Species Resolver) | `acquire/A04_native_hosts.R` (`NSR::NSR_simple()`, batched 500 spp/request), called by `06_native_host_list.R` | Native vs introduced status for each Canadian species | `bien_nsr_native_species.csv` | CC BY 4.0 |
-| **VASCAN** (Database of Vascular Plants of Canada), the copy Canadensys publishes on GBIF (DOI 10.5886/zw3aqw), searched through GBIF's species service | `acquire/A04_native_hosts.R` (`acquire_vascan_names()`, one exact-name search per host name; the checklist version used is recorded in `DOWNLOAD_LOG.csv`), called by `06_native_host_list.R` | Accepted names for the host species, used to merge names that are the same species (Step 4a) | `host_names_vascan.csv` (columns: `searched_name`, `n_matches`, `match_name`, `match_rank`, `status` (GBIF's taxonomic status, lower case, e.g. `accepted`, `synonym`), `accepted_name`, `accepted_id` (GBIF key of the accepted name); one row per name searched and VASCAN match). Rebuilt 7 December 2026 from VASCAN v37.17 (published 4 August 2026) | CC0 1.0. The VASCAN website's own search service is CC BY-SA 3.0; it was used until 7 December 2026 and replaced because its ShareAlike term conflicts with this archive's NonCommercial licence. Both gave the same host list; the earlier snapshot is in `../ECM_manuscript_attic/data_raw_vascan_website_2026-11-18/` |
-| **GIFT** | `acquire/A04_native_hosts.R` (`GIFT::GIFT_traits()`, trait 1.2.1, `agreement = 0.66`), called by `06_native_host_list.R` | Growth forms for species BIEN does not cover (20 of 235 host species) | `gift_growthforms.csv` | Not indicated by the source |
+| **VASCAN** (Database of Vascular Plants of Canada), the copy Canadensys publishes on GBIF (DOI 10.5886/zw3aqw), searched through GBIF's species service | `acquire/A04_native_hosts.R` (`acquire_vascan_names()`, one exact-name search per host name; the checklist version used is recorded in `DOWNLOAD_LOG.csv`), called by `06_native_host_list.R` | Accepted names for the host species, used to merge names that are the same species (Step 4a) | `host_names_vascan.csv` (columns: `searched_name`, `n_matches`, `match_name`, `match_rank`, `status` (GBIF's taxonomic status, lower case, e.g. `accepted`, `synonym`), `accepted_name`, `accepted_id` (GBIF key of the accepted name); one row per name searched and VASCAN match). Retrieved 7 December 2026 from VASCAN v37.17 (published 4 August 2026) | CC0 1.0. The GBIF copy is used rather than the VASCAN website's own search service, which is CC BY-SA 3.0: its ShareAlike term conflicts with this archive's NonCommercial licence |
+| **GIFT** | `acquire/A04_native_hosts.R` (`GIFT::GIFT_traits()`, trait 1.2.1, `agreement = 0.66`), called by `06_native_host_list.R` | Growth forms for host species whose growth form BIEN does not resolve | `gift_growthforms.csv` | Not indicated by the source |
 
 Two other folders also hold live-query results, kept writable because the
 pipeline adds to them: `data_raw/mycocosm_its/` (`18_darwinian_sequence_match.R`) and
@@ -877,7 +873,8 @@ adds rows whenever MycoCosm lists new genomes (see the "MycoCosm genome →
 GenBank ITS lookup" entry).
 
 **Access dates.** GenBank was queried 30 June 2026 (`acquire/A02_genbank_canada.R`,
-`acquire/A09_genbank_global.R`) and 14 November 2026 (`18_darwinian_sequence_match.R`). The NSR checklist refresh
+`acquire/A09_genbank_global.R`), 14 November 2026 (`18_darwinian_sequence_match.R`) and
+20 November 2026 (`10_linnean.R`, the Table S4 candidate genera). The NSR checklist refresh
 dates above are properties of the service, not of our query.
 
 **API keys.** GenBank access benefits from an `ENTREZ_KEY` (see the root
@@ -890,11 +887,12 @@ access but no credentials.
 |---|---|
 | GlobalFungi metadata + SH matrix | ~13 GB |
 | van Galen dark-taxa raster | ~2.4 GB |
-| WorldClim climate raster | ~1.3 GB |
+| WorldClim climate raster | ~1.4 GB |
 | BioTIME | ~170 MB |
 | admin boundaries (Canada) | ~65 MB |
 | GBIF ZIP | ~90 MB |
-| BIEN2 ranges | ~85 MB |
+| live-query snapshots (`snapshots/`) | ~95 MB |
 | UNITE `_dev` FASTA | ~76 MB |
-| everything else | < 15 MB combined |
-| **Total** | **~16 GB** |
+| BIEN2 ranges | ~36 MB |
+| everything else | ~25 MB combined |
+| **Total** | **~18 GB** |

@@ -2,17 +2,16 @@
 # 21_eltonian_canada.R  —  Eltonian shortfall: host-fungus interactions in Canada
 # =============================================================================
 # PURPOSE
-#   What proportion of potential EcM host–fungus interactions in Canada have
-#   been observed in our dataset?
-#   Host species: BIEN-based native Canadian EcM hosts (06_native_host_list.R)
-#   Fungal taxa:  EcM sequences from GenBank and GlobalFungi in our dataset
+#   Builds the Canadian host x fungus interaction data: the native EcM host
+#   species (06) against the EcM fungal taxa in our dataset, matrices, fill
+#   statistics and coverage. Methods: SM1, "Eltonian shortfall".
 #
-#   This is Part A (steps A1-A4) of the former 18_eltonian.R. Its Part B
-#   (global scope) and Part C (assembly) are now 22_eltonian_global.R, and its
-#   steps A5-A9 (host-coverage rasters and Figure 4) are 23_eltonian_host_maps.R.
-#   The objects those two need are saved at the end of this script.
+#   This script covers the Canadian scope (steps A1-A4). The global scope and
+#   the assembly of both scopes are in 22_eltonian_global.R; the host-coverage
+#   rasters and Figure 4 are in 23_eltonian_host_maps.R. The objects those two
+#   need are saved at the end of this script.
 #
-#   Every association rests on root-derived evidence (ROOT-EVIDENCE RULE).
+#   Associations use root-derived evidence only (ROOT-EVIDENCE RULE).
 #
 # INPUTS
 #   emf (04); data_derived/ecm_native_canada_host_species.csv (06);
@@ -56,23 +55,12 @@
 #   The EcM dataset (04) or the host list (06) change. Then re-run 22 onward.
 #
 # ROOT-EVIDENCE RULE
-# IMPORTANT NOTE on the root-evidence rule:
-#   Every fungus-host association reported by this script rests on root-derived
-#   evidence, by two different mechanisms:
-#     GlobalFungi — samples have a 'dominant_plant_species' field recording
-#       which plant species dominates the sample site. This can only be
-#       interpreted as the likely mycorrhizal host when sample_type == "root"
-#       (i.e. a direct root sample rather than bulk soil or another substrate).
-#       The same logic applies to 'other_plant_species'.
-#     GenBank — there is no controlled sample-type field, so we require the
-#       free-text isolation_source to name root or ectomycorrhizal material
-#       (keyword rule root_kw, Step A2-0). Records from soil, rhizosphere,
-#       non-root tissue, a habitat description, or a blank field are excluded
-#       from all association analyses; they remain in the taxonomic and
-#       geographic assessments carried out by the other scripts.
-#   This constraint is applied throughout both Part A and Part B. Multi-plant
-#   host labels are split so every named plant is a candidate host (Step A2b).
-#   History: repro/CHANGELOG.md.
+#   GlobalFungi — the plant fields (dominant_plant_species,
+#     other_plant_species) are used only for samples with sample_type == "root".
+#   GenBank — a record is used only if its free-text isolation_source names
+#     root or ectomycorrhizal material (keyword rule root_kw, Step A2-0).
+#   The same rule is applied in 22_eltonian_global.R. Multi-plant host labels
+#   are split so every named plant is a candidate host (Step A2b).
 #
 # CONTENTS
 #   A1    host species list            A3-A3d  interaction matrices, fill,
@@ -122,7 +110,7 @@ library(patchwork)
 sf::sf_use_s2(FALSE)
 
 # Host-name cleaning is handled by the shared canonicalize_host() helper in
-# 00_setup.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
+# 00_helpers.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
 # values use underscores as token separators in some records, so we convert
 # underscores to spaces before passing into canonicalize_host().
 clean_host_name <- function(x) canonicalize_host(gsub("_", " ", x))
@@ -143,25 +131,13 @@ n_host_genera  <- dplyr::n_distinct(sub("^(\\S+).*", "\\1", host_tbl$species))
 readr::write_csv(host_tbl, file.path(paths$out_eltonian, "eltonian_host_list.csv"))
 
 # ---- A2. Extract and clean host strings from EMF dataset (Canadian records) --
-# IMPORTANT: dominant_plant_species and other_plant_species are only reliable
-# host indicators for root samples (sample_type == "root"). For soil and other
-# sample types these fields record the dominant plant at the site but do NOT
-# imply a direct mycorrhizal association.
-#
-# Root-evidence rule. A GenBank record contributes a host association only if
-# its free-text isolation_source names root or ectomycorrhizal material, using
-# the SAME keyword rule as the tissue tally in Step A2c below. GlobalFungi host
-# links are root-samples-only, so both databases are held to one evidential
-# standard. This matters because both branches feed `host_long`, and
-# `matched_interactions` (Step A3) is the sole ancestor of every downstream
-# host-association statistic. A fungus sequenced from soil beside a tree is
-# not evidence that the tree was its partner.
+# Applies the root-evidence rule (see the header) to both branches. Both feed
+# `host_long`, and `matched_interactions` (Step A3) is built from it.
 
 # ---- A2-0. Tissue keyword rules (shared by Step A2 and the tally in A2c) -----
-# Defined here, ABOVE their first use, so the host-record restriction in A2 and
-# the descriptive tally in A2c can never drift apart. Word boundaries (\\b) are
-# used where a bare substring would produce false positives -- most importantly
-# "stem", which is a substring of "root system" (184 records).
+# Used by both the host-record restriction in A2 and the tally in A2c. Word
+# boundaries (\\b) are used where a bare substring would match too much (for
+# example "stem" inside "root system").
 #
 #   root_kw   root / ectomycorrhizal material
 #   soil_kw   soil, rhizosphere, or forest-floor duff
@@ -186,24 +162,15 @@ emf_gf_root <- dplyr::filter(emf,
   dplyr::mutate(n_hosts_in_record = n_listed(dominant_plant_species) +
                                     n_listed(other_plant_species),
                 # record_id identifies the source record so every host-fungus
-                # pair can be traced back to it (Part C, task C6): the
+                # pair can be traced back to it: the
                 # GlobalFungi sample, or the GenBank accession below. abundance
                 # is the SH's read count in that sample.
                 record_id = paste0("GF:", sample_ID))
 
-# host_long_all is the FULL inventory of host strings carried by the metadata:
-# every GlobalFungi root-sample plant field, and every GenBank host field
-# whatever the tissue. It is kept because the paper asks two different
-# questions of these strings:
-#
-#   * The host-NAME inventory -- how many distinct plant names appear at all,
-#     and how many are ornamentals, misspellings, or otherwise unusable -- is a
-#     statement about metadata quality, and should see every recorded name.
-#     Supplemental Tables S2 and S3 are built from this.
-#   * The host-ASSOCIATION analysis is a statement about evidence, and takes
-#     only root-derived records (the `root_evidence` flag below).
-#
-# Building one table and filtering it guarantees the two can never drift apart.
+# host_long_all is the full inventory of host strings in the metadata: every
+# GlobalFungi root-sample plant field, and every GenBank host field whatever
+# the tissue. The host-name inventory (Tables S2 and S3) uses all of it; the
+# association analysis uses only rows with root_evidence = TRUE.
 host_long_all <- dplyr::bind_rows(
 
   # dominant_plant_species: root samples only
@@ -225,15 +192,9 @@ host_long_all <- dplyr::bind_rows(
                   root_evidence = TRUE),
 
   # host_taxon: the GenBank host field, for every record that has one. The
-  # root-evidence test is RECORDED here rather than applied here, so that the
-  # descriptive inventory keeps the full set (see the note above). Only records
-  # whose isolation_source names root or ectomycorrhizal material carry
-  # root_evidence = TRUE and so reach the association analyses; the rest (soil,
-  # rhizosphere, habitat descriptions, non-root tissue, or a blank field) are
-  # excluded from every host-association result, though they remain in the
-  # taxonomic and geographic assessments elsewhere in the paper.
-  # A GenBank record has only one host field, so its candidate-plant count is
-  # simply the number of names in that field (almost always exactly one).
+  # root-evidence test is recorded here (root_evidence) rather than applied.
+  # A GenBank record has one host field, so its candidate-plant count is the
+  # number of names in that field.
   emf |>
     dplyr::filter(source == "GenBank", !is.na(host_taxon)) |>
     dplyr::mutate(n_hosts_in_record = n_listed(host_taxon),
@@ -249,38 +210,17 @@ host_long_all <- dplyr::bind_rows(
 )
 
 # ---- A2b. Split multi-species host labels; correct host-name typos ----------
-# Some metadata fields name several plants for a single sample, e.g.
-# "Picea mariana, Picea glauca, Pinus banksiana". canonicalize_host() keeps only
-# the first two words of a string, so without splitting, every plant after the
-# first would be lost (e.g. Picea glauca, named in 36 of the 44 Canadian root
-# samples, would be captured from none of them).
-#
-# We split each label on commas and semicolons and treat every named plant
-# as its own candidate host. Because a fungus found in a sample that listed
-# eight plants is much weaker evidence than one found where only a single plant
-# was named, we record how many plants were named and derive a confidence
-# label. Nothing is discarded; the weaker records are flagged so they can be
-# reported separately or excluded in a sensitivity check.
+# Each label is split on commas and semicolons, and every named plant becomes a
+# candidate host (canonicalize_host() keeps only the first two words of a
+# string, so unsplit labels would lose every plant after the first).
 #
 #   host_items / host_item  the individual plant names cut out of host_raw
 #   host_rank               position within this field's label (1 = first)
-#   n_hosts_in_field        how many plants THIS field named
+#   n_hosts_in_field        how many plants this field named
 #   n_hosts_in_record       how many candidate plants the whole source record
-#                           named (see below)
+#                           named (both GlobalFungi plant fields together)
 #   pair_confidence         "unambiguous" if the source record named exactly
 #                           one candidate plant, "ambiguous" if several
-#
-# WHY THE CONFIDENCE FLAG USES n_hosts_in_record, NOT n_hosts_in_field.
-# A GlobalFungi root sample carries two host fields. Reading them separately
-# would call a sample "unambiguous" whenever dominant_plant_species named a
-# single plant -- even when other_plant_species listed seven more at the same
-# sample. That is exactly the ambiguity the flag exists to record, so the count
-# is taken over the whole record. In this dataset 8 of the 44 Canadian root
-# samples name a single plant; 31 name eight and 5 name eleven.
-#
-# RECOVERING THE PRE-REVISION BEHAVIOUR: filter(host_rank == 1 &
-# n_hosts_in_field == 1) on host_long returns exactly the rows the script
-# produced before the splitting step was added.
 
 host_long_all <- host_long_all |>
   dplyr::mutate(
@@ -294,13 +234,11 @@ host_long_all <- host_long_all |>
   dplyr::filter(nzchar(host_item))
 
 # Misspelled host names. Each cleaned name that is not in the host list is
-# checked by host_typo_corrections() (00_setup.R): it is corrected only when
+# checked by host_typo_corrections() (00_helpers.R): it is corrected only when
 # its epithet is within two letters of exactly one listed congener. Every
 # unmatched name, corrected or not, is written with its record count to
-# eltonian_host_names_unmatched.csv, so new misspellings can be seen at each
-# update. Applied to the Canadian records only: in the global branch (B2) a
-# real non-Canadian species could lie within two letters of a Canadian
-# congener, and correcting it would be wrong.
+# eltonian_host_names_unmatched.csv. 22_eltonian_global.R applies the same rule
+# to the global records.
 host_long_all <- dplyr::mutate(host_long_all, host_clean = clean_host_name(host_item))
 host_typos <- host_typo_corrections(host_long_all$host_clean, host_tbl$species)
 host_typos |>
@@ -339,22 +277,12 @@ readr::write_csv(host_long,
 
 # ---- A2c. Diagnostic: sample_type tally among Canadian GF samples with a -----
 #           dominant_plant_species entry
-# This does NOT change the root-only filtering used above (A2) or anywhere
-# else in the script -- it is purely descriptive, to quantify how much
-# dominant_plant_species data exist for sample types other than "root" (e.g.
-# soil) that are excluded from host matching because, per the note at the top
-# of this script, dominant_plant_species/other_plant_species are only
-# interpretable as a likely host for direct root samples.
-#
-# Counted at the distinct-sample level (sample_ID), not row level, because
-# `emf` carries one row per (sample x SH code): a sample with several
-# co-occurring EcM detections would otherwise be tallied once per detection.
+# Descriptive only; it does not change the root-only filtering. Counted per
+# distinct sample (sample_ID), since `emf` has one row per sample x SH code.
 
-# Denominator for the diagnostic tally and for the host-information-coverage
-# statistic reported in the manuscript (Eltonian intro paragraph): all
-# distinct Canadian GlobalFungi samples with >= 1 EcM fungal SH code detected
-# (i.e. every sample_type, not just those with dominant_plant_species filled
-# in -- that restriction is applied below).
+# Denominator for this tally and for the host-information-coverage statistic:
+# all distinct Canadian GlobalFungi samples with >= 1 EcM SH code, of every
+# sample_type.
 n_gf_samples_total <- emf |>
   dplyr::filter(source == "GlobalFungi") |>
   dplyr::distinct(sample_ID) |>
@@ -369,12 +297,8 @@ sample_type_tally_canada <- emf |>
 readr::write_csv(sample_type_tally_canada,
                  file.path(paths$out_eltonian, "eltonian_sample_type_tally_canada.csv"))
 
-# Companion tally over ALL EcM-positive Canadian GlobalFungi samples, i.e.
-# without the "has a dominant_plant_species entry" restriction applied above.
-# It lets the manuscript state what proportion of the Canadian EcM-bearing
-# samples are root samples, against the worldwide GlobalFungi figure (tallied
-# in 02_globalfungi_canada.R): thin root coverage is a Canadian sampling gap rather
-# than a property of the database.
+# Companion tally over all EcM-positive Canadian GlobalFungi samples, without
+# the "has a dominant_plant_species entry" restriction.
 sample_type_tally_canada_all <- emf |>
   dplyr::filter(source == "GlobalFungi") |>
   dplyr::distinct(sample_ID, sample_type) |>
@@ -388,43 +312,21 @@ readr::write_csv(sample_type_tally_canada_all,
 
 # ---- A2d. Diagnostic: tissue-type tally among Canadian GenBank records with -
 #           host information (host_taxon)
-# Mirrors A2c above, but for GenBank. Unlike GlobalFungi, GenBank has no
-# controlled-vocabulary sample_type field -- the closest analogue is the
-# free-text 'isolation_src' field (NCBI /isolation_source qualifier), which is
-# heterogeneous (65 distinct strings in this dataset, e.g. "root system",
-# "ectomycorrhiza", "soil adjacent to Pinus albicaulis", "40 year-old
-# Douglas-fir stand").
+# GenBank counterpart of A2c, using the free-text isolation_src field. The
+# same root_kw test decides in Step A2 which records contribute host
+# associations: "Root / ectomycorrhizal tissue" and "Root and soil both
+# mentioned" are retained; the other categories are excluded.
 #
-# This tally is not purely descriptive: Step
-# A2 applies exactly the same root_kw test to decide which GenBank records may
-# contribute a host association. The categories below therefore also document
-# what was kept and what was excluded. Records counted under "Root /
-# ectomycorrhizal tissue" and "Root and soil both mentioned" are the ones
-# retained (they match root_kw); the other three categories are excluded.
-#
-# Tissue categories are assigned by keyword search (case-insensitive) on
-# isolation_src, in this priority order:
+# Categories, assigned by case-insensitive keyword search on isolation_src,
+# in this priority order:
 #   Root / ectomycorrhizal tissue  - matches root_kw and no soil keyword
-#   Root and soil both mentioned   - matches BOTH root_kw and soil_kw (e.g.
-#                                     "mycorrhizal root tips of Pinus
-#                                     albicaulis ... and soil adjacent to
-#                                     Pinus albicaulis"). Not a mixed
-#                                     sample: in this dataset all such
-#                                     strings describe root material collected
-#                                     from a site where soil was also sampled,
-#                                     so they are treated as root evidence.
+#   Root and soil both mentioned   - matches both root_kw and soil_kw
 #   Soil / rhizosphere / duff      - matches soil_kw, no root keyword
-#   Non-root tissue                - plainly non-root fungal or plant tissue
-#                                     (sporocarp, leaf, needle, bark, stem,
-#                                     algal thallus); matches tiss_kw only
-#   Habitat description only       - text present but naming no material at
-#                                     all (stand age, forest type, locality),
-#                                     so the tissue sampled is unknown rather
-#                                     than known to be non-root
-#   Not recorded                   - isolation_src missing entirely
+#   Non-root tissue                - matches tiss_kw only
+#   Habitat description only       - text present but naming no material
+#   Not recorded                   - isolation_src missing
 #
-# Counted at the record level (one row = one GenBank accession; confirmed
-# 1:1 in this dataset, unlike the long-format GF rows in A2c).
+# Counted per record (one row = one GenBank accession).
 
 genbank_canada <- dplyr::filter(emf, source == "GenBank")
 n_gb_total <- nrow(genbank_canada)
@@ -447,16 +349,10 @@ genbank_tissue <- genbank_with_host |>
     )
   )
 
-# Three roll-up rows are appended so the manuscript can quote the grouped
-# figures without re-deriving them from the six categories:
-#   "Root-derived (retained ...)"  = the records that pass the root_kw test in
-#                                    Step A2 and so contribute host associations
-#   "Tissue provenance unknown"    = blank field + habitat-only descriptions;
-#                                    these say nothing about the material
+# Three roll-up rows are appended:
+#   "Root-derived (retained ...)"  = records that pass the root_kw test
+#   "Tissue provenance unknown"    = blank field + habitat-only descriptions
 #   "Demonstrably non-root"        = soil / rhizosphere / duff + non-root tissue
-# The second and third are the correction to the submitted text, which lumped
-# them together as "likely derived from samples other than ectomycorrhiza or
-# host roots" -- a claim the habitat-only strings do not support.
 .tcat <- function(...) sum(genbank_tissue$tissue_category %in% c(...))
 
 genbank_tissue_tally_canada <- dplyr::bind_rows(
@@ -494,11 +390,8 @@ genus_matrix <- genus_pairs |>
 readr::write_csv(genus_matrix,
                  file.path(paths$out_eltonian, "eltonian_matrix_genus.csv"))
 
-# A given host x fungus pair may be supported by several records of differing
-# quality (see the confidence flag added in Step A2b). We take the best
-# available evidence: if ANY supporting record came from a sample naming a
-# single plant, the pair is "unambiguous"; if the pair rests entirely on
-# samples that named several candidate plants, it is "ambiguous".
+# A host x fungus pair is "unambiguous" if any supporting record came from a
+# sample naming a single plant, and "ambiguous" otherwise.
 sh_pairs <- matched_interactions |>
   dplyr::filter(!is.na(sh_code)) |>   # genus-resolved GenBank rows carry sh_code = NA
   dplyr::group_by(host_species = host_clean, sh_code) |>
@@ -542,11 +435,9 @@ species_pairs_canada <- sh_pairs |>
   )
 
 # ---- A3c. Species-level matrix, fill statistics, and occurrence counts -------
-# Trimmed host x named-EcM-species matrix, following the same convention as
-# eltonian_matrix_genus.csv / eltonian_matrix_sh.csv above: rows and columns
-# only for taxa with >= 1 observed pair, NOT the full host x species
-# denominator. We report the full 147 x 1079 grid as a numeric fill statistic
-# below rather than materializing it as a mostly-empty CSV.
+# Host x named-EcM-species matrix, trimmed to taxa with >= 1 observed pair
+# (as for the genus and SH matrices). The full-grid fill rate is computed
+# below as a number.
 
 species_matrix <- species_pairs_canada |>
   dplyr::mutate(present = 1L) |>
@@ -574,13 +465,10 @@ n_cells_empty    <- n_matrix_cells - n_cells_filled
 pct_cells_filled <- round(100 * n_cells_filled / n_matrix_cells, 3)
 pct_cells_empty  <- round(100 * n_cells_empty  / n_matrix_cells, 3)
 
-# Per-pair occurrence counts: how many supporting samples/records (rows of
-# matched_interactions, i.e. distinct GlobalFungi sample x SH-detection rows
-# or GenBank accession rows) underlie each observed host-species x
-# fungal-species pair. Built from matched_interactions directly -- NOT from
-# the already-deduplicated sh_pairs / species_pairs_canada -- so occurrence
-# multiplicity is preserved. Uses the same sh_code -> fungal_species
-# resolution (via sh_lookup) as species_pairs_canada above, for consistency.
+# Per-pair occurrence counts: supporting records (distinct GlobalFungi sample x
+# SH-detection rows or GenBank accessions) behind each observed host-species x
+# fungal-species pair. Built from matched_interactions, not from the
+# deduplicated pair tables, so multiplicity is kept.
 species_occurrence_counts <- matched_interactions |>
   dplyr::select(-species) |>
   dplyr::left_join(sh_lookup |> dplyr::select(sh_code, species), by = "sh_code") |>
@@ -593,17 +481,12 @@ species_occurrence_counts <- matched_interactions |>
   ) |>
   dplyr::filter(!is.na(fungal_species)) |>
   dplyr::rename(host_species = host_clean) |>
-  # Alongside the occurrence count we carry the confidence flag,
-  # applying the same best-available-evidence rule used for sh_pairs and
-  # species_pairs_canada. n_records_unambiguous records how many of the
-  # supporting records came from a single-host sample, so a reader can see how
-  # thin the evidence is for a pair that is flagged unambiguous on one record.
+  # Also carries the confidence flag (same rule as sh_pairs) and
+  # n_records_unambiguous: how many supporting records came from a single-host
+  # sample.
   dplyr::group_by(host_species, fungal_species) |>
   dplyr::summarise(
-    # An occurrence is a distinct source record (Part C, task C6). Counting
-    # table rows instead would count one sample several times when several
-    # of its SH codes resolve to the same named species, or when both of its
-    # plant fields name the same plant.
+    # An occurrence is a distinct source record (record_id), not a table row.
     n_occurrences        = dplyr::n_distinct(record_id),
     n_records_unambiguous = dplyr::n_distinct(record_id[pair_confidence == "unambiguous"]),
     pair_confidence      = dplyr::if_else(n_records_unambiguous > 0L,
@@ -612,10 +495,7 @@ species_occurrence_counts <- matched_interactions |>
   ) |>
   dplyr::arrange(dplyr::desc(n_occurrences))
 
-# Sanity check: this should resolve to exactly the same set of distinct pairs
-# as species_pairs_canada (same sh_code -> fungal_species join, same source
-# rows collapsed to the same keys). A mismatch would indicate the two code
-# paths have diverged.
+# Check: these pairs must equal the pairs in species_pairs_canada.
 if (nrow(species_occurrence_counts) != nrow(species_pairs_canada)) {
   warning(sprintf(
     paste("species_occurrence_counts (%d pairs) does not match",
@@ -631,11 +511,8 @@ n_pairs_singleton   <- sum(species_occurrence_counts$n_occurrences == 1L)
 pct_pairs_singleton <- round(100 * n_pairs_singleton / n_pairs_total, 1)
 
 # ---- A3c-bis. Confidence composition of the Canadian pair set ---------------
-# Reported in the manuscript so readers can see how much of the fungus-host
-# evidence rests on samples where several candidate plants were listed. Both
-# pair sets are tallied: the SH-code-level set (the finest fungal resolution)
-# and the named-species-level set (the one whose fill rate the manuscript
-# reports as the headline interaction matrix).
+# Pair counts by confidence, for the SH-code-level and the named-species-level
+# pair sets.
 pair_conf_tally <- dplyr::bind_rows(
   sh_pairs |>
     dplyr::count(pair_confidence, name = "n_pairs") |>
@@ -653,15 +530,10 @@ readr::write_csv(pair_conf_tally,
                  file.path(paths$out_eltonian, "eltonian_pair_confidence.csv"))
 
 # ---- A3c-ter. Sensitivity analysis: unambiguous evidence only ---------------
-# Reviewers will reasonably ask what happens if the associations that rest
-# entirely on multi-plant samples are simply dropped. This block recomputes the
-# headline Canadian numbers from single-host records only. It writes its own
-# small CSV and changes nothing above: the reported analysis remains the full
-# set, with this as the stated sensitivity check.
-#
-# "Unambiguous" here means the source record named exactly one candidate plant:
-# every retained GenBank root record, plus the 8 Canadian GlobalFungi root
-# samples whose two plant fields between them name a single species.
+# Recomputes the headline Canadian numbers from records naming exactly one
+# candidate plant (every retained GenBank root record, plus Canadian GlobalFungi
+# root samples whose two plant fields together name a single species). Writes
+# its own CSV and changes nothing above.
 sens_interactions <- matched_interactions |>
   dplyr::filter(n_hosts_in_record == 1L)
 
@@ -708,23 +580,10 @@ readr::write_csv(eltonian_sensitivity,
                  file.path(paths$out_eltonian, "eltonian_sensitivity_confidence.csv"))
 
 # ---- A3d. Genus-level matrix, fill statistics, and occurrence counts --------
-# Genus x genus analogue of the host x named-species block above (A3c).
-# Both axes are collapsed to genus: the host axis from host_clean (species)
-# to host_genus, the fungal axis is already genus-resolution (emf$genus).
-# Uses matched_interactions (i.e. the SAME species-exact host match, `matched`,
-# used to build genus_pairs/sh_pairs/species_pairs_canada above) collapsed to
-# host_genus -- NOT the looser `match_genus` flag in host_long -- so the
-# matching criterion stays consistent across the SH-, species-, and
-# genus-resolution blocks. The looser match_genus criterion would give
-# slightly different counts -- 12 host genera x 69 fungal genera, 263 filled
-# cells -- because it admits host records whose species name did not resolve to
-# the BIEN list but whose genus did; we use the stricter `matched` criterion
-# here instead.
-#
-# As with the species-level matrix, the saved CSV is trimmed to taxa with
-# >= 1 observed pair; the full-grid fill rate is reported as a numeric
-# statistic in eltonian_summary.csv rather than materialized as a mostly-
-# empty CSV.
+# Host-genus x fungal-genus analogue of A3c, built from matched_interactions
+# (species-exact host match, `matched`) collapsed to host_genus. The saved
+# matrix is trimmed to taxa with >= 1 observed pair; the full-grid fill rate
+# is computed as a number.
 
 genus_genus_pairs_canada <- matched_interactions |>
   dplyr::distinct(host_genus, genus) |>
@@ -782,11 +641,8 @@ host_per_genus          <- dplyr::count(genus_pairs, fungal_genus, name = "n_hos
 # =============================================================================
 # Hand-over to 22 and 23
 # =============================================================================
-# The global analysis (22_eltonian_global.R) and the host maps
-# (23_eltonian_host_maps.R) continue from the objects built above. They were
-# one script until November 2026. Rather than rebuild these objects, this
-# script saves them, unchanged, in one file that 22 and 23 load first. Saving
-# an R object and reading it back returns exactly the same object.
+# Saves the objects that 22_eltonian_global.R and 23_eltonian_host_maps.R
+# continue from, unchanged, in one file.
 ELTONIAN_HANDOVER <- c(
   "host_long",
   "host_tbl",
@@ -875,13 +731,12 @@ dv_root_rec <- { r <- sort(unique(dv_hm$host_clean)); r[dv_is_sp(r)] }
 dv_matched_root <- length(intersect(dv_hs$species, dv_root_rec))
 # Table S2: native host species named in the metadata, and whether any
 # root-derived record names them. Table S3: names not on the native list.
-# "Root-derived evidence" uses the same definition as the manuscript's count
-# (host_names_matched_root): the species-level names in the root-only analysis
-# table (eltonian_host_matching.csv), so the two can never disagree.
+# "Root-derived" uses the species-level names in the root-only analysis table
+# (eltonian_host_matching.csv), as host_names_matched_root does.
 dv_root_names <- dv_root_rec
 dv_s2 <- sort(intersect(dv_hs$species, dv_recorded))
 dv_s3 <- sort(setdiff(dv_recorded, dv_hs$species))
-# Table S2 is the full native host list (Reviewer 1 asked to see it): every
+# Table S2 is the full native host list: every
 # host species, with its growth form, the FungalRoot route by which it
 # qualified, whether it has a BIEN2 modelled range in the species stack, and
 # whether it is named in any record, and in a root-derived record.
@@ -897,11 +752,7 @@ dv_s2_full <- dv_hs |>
                    named_in_root_record = species %in% dv_root_names)
 write_table(dv_s2_full, "table_s2")
 
-# Host-side results for the higher-confidence hosts only (Part C, task C2).
-# 06 marks a host "lower" confidence when it qualified only through a
-# FungalRoot occurrence record and FungalRoot classes its genus as something
-# other than EcM or EcM-AM. The same results are reported here with those
-# hosts left out, so a reader can see how much they matter: the number of
+# Host-side results with lower-confidence hosts (06) left out: the number of
 # hosts lacking root-derived evidence, and the share of the full host x
 # named-fungal-species matrix that is empty.
 dv_hc <- dv_hs$species[dv_hs$host_confidence == "higher"]

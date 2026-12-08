@@ -62,7 +62,7 @@ if (!(file.exists(paths$emf_combined))) {
     gf <- dplyr::rename(gf, lat = latitude, lon = longitude)
 
   # Parse GenBank lat_lon_gb string → numeric lat/lon
-  # parse_gb_latlon() is defined in 00_setup.R and operates on a single value;
+  # parse_gb_latlon() is defined in 00_helpers.R and operates on a single value;
   # apply it row-wise here to build lat/lon columns.
   gb_ll <- dplyr::bind_rows(lapply(gb$lat_lon_gb, parse_gb_latlon))
   gb    <- dplyr::mutate(gb, lat = gb_ll$lat, lon = gb_ll$lon)
@@ -80,15 +80,12 @@ if (!(file.exists(paths$emf_combined))) {
   # Coordinates are always kept, so records stay traceable. Spatial analyses
   # downstream use only records with coord_in_canada == TRUE.
   #
-  # coords_in_canada() (00_setup.R) tests each point against the Canada
-  # boundary (simplified at 1 km in 01_spatial_layers.R) buffered by 2 km. The
-  # buffer absorbs that simplification and small coordinate imprecision at
-  # coastal and island sites.
+  # coords_in_canada() (00_helpers.R) tests each point against the Canada
+  # boundary (01_spatial_layers.R) buffered by 2 km.
   combined$coord_in_canada <- coords_in_canada(combined$lat, combined$lon)
 
   # ---- 1b. GenBank location rule: which GenBank records are Canadian? -------
-  # The GenBank search matches "Canada" anywhere in a record (03_genbank_sh_assignment.R), so
-  # each record's own location evidence decides whether it is kept:
+  # Each GenBank record's own location evidence decides whether it is kept:
   #   - its location field (country_gb, GenBank's /geo_loc_name) begins with
   #     "Canada"                                           -> kept;
   #   - its location field names another country           -> dropped;
@@ -97,16 +94,13 @@ if (!(file.exists(paths$emf_combined))) {
   #   - it has no location field, and its coordinates are
   #     outside Canada                                     -> dropped;
   #   - it has neither a location field nor coordinates    -> dropped.
-  # Where the field and the coordinates disagree, the field decides. Such a
-  # record is kept, but its coordinates fail the check in 1a, so it is left out
-  # of spatial analyses. GlobalFungi records were already restricted to
-  # Canada by their own country field in 02_globalfungi_canada.R.
+  # A record kept on its location field whose coordinates fail the check in 1a
+  # stays in the dataset but is left out of spatial analyses.
   #
   # `location_evidence` records which case applies to each GenBank record.
-  # Dropped records are written, with the reason, to paths$genbank_excluded,
-  # so the exclusion can be audited.
+  # Dropped records are written, with the reason, to paths$genbank_excluded.
   combined <- combined |>
-    dplyr::select(-dplyr::any_of("canada_basis")) |>   # older label from 03
+    dplyr::select(-dplyr::any_of("canada_basis")) |>   # removes canada_basis if present; the current 03 does not write it
     dplyr::mutate(location_evidence = dplyr::case_when(
       source != "GenBank"                                 ~ NA_character_,
       grepl("^Canada", country_gb)                        ~ "location field: Canada",
@@ -132,33 +126,21 @@ if (!(file.exists(paths$emf_combined))) {
 }
 
 # ---- Step 2: Filter for EcM using FungalTraits ------------------------------
-# A record is treated as ectomycorrhizal (EcM) in one of two ways.
-#
+# A record is treated as ectomycorrhizal (EcM) by one of two rules
+# (SM1, "Assigning EcM guild status"):
 #   1. Genus rule. Its UNITE genus is listed as EcM (primary_lifestyle) in
-#      FungalTraits v1.2 (Põlme et al. 2020). This covers almost all records.
+#      FungalTraits v1.2.
+#   2. Family rule. Its genus is absent from FungalTraits, or its SH has no
+#      genus label in UNITE, and at least FAMILY_ECM_MIN_FRAC of the genera
+#      FungalTraits lists in its UNITE family are EcM.
+# A record whose genus is in FungalTraits but not listed as EcM is never
+# admitted. The rules are implemented in ecm_reference() and classify_ecm() in
+# 00_helpers.R (FAMILY_ECM_MIN_FRAC is set there), and shared with
+# 10_linnean.R.
 #
-#   2. Family rule. FungalTraits cannot classify two kinds of record:
-#        - records whose UNITE genus is absent from FungalTraits altogether,
-#          mostly genera named after FungalTraits was compiled (e.g. the
-#          genera split from Cortinarius in 2022, such as Phlegmacium);
-#        - records whose SH has no genus label in UNITE, only a family
-#          (e.g. "Boletaceae_gen_Incertae_sedis").
-#      Such a record is treated as EcM if at least FAMILY_ECM_MIN_FRAC (two
-#      thirds) of the genera FungalTraits lists in the record's UNITE family
-#      are EcM. Two thirds admits families that are EcM in practice, such as
-#      Cortinariaceae (8 of its 12 FungalTraits genera are EcM; the other four
-#      are saprotrophs), and refuses mixed families such as Thelephoraceae
-#      (8 of 14) and Pezizaceae (25 of 48).
-#
-# A record whose genus is in FungalTraits but NOT listed as EcM is never
-# admitted: FungalTraits has classified it. The rules are implemented in
-# ecm_reference() and classify_ecm() in 00_setup.R (FAMILY_ECM_MIN_FRAC is set
-# there), and shared with 10_linnean.R.
-#
-# Records admitted by the family rule have no genus-level traits. They get the
-# family's EcM lineage if every EcM genus in that family shares one lineage,
-# and no exploration type. For SHs with no genus label, `genus` is set to NA
-# (so they are never counted as a genus) and UNITE's label is kept in
+# Records admitted by the family rule get the family's EcM lineage if every EcM
+# genus in that family shares one lineage, and no exploration type. For SHs
+# with no genus label, `genus` is set to NA and UNITE's label is kept in
 # `genus_label_unite`. Column `ecm_basis` records which rule admitted each
 # record ("genus" or "family").
 #
@@ -169,9 +151,9 @@ if (!(file.exists(paths$emf_combined))) {
 
 if (!(file.exists(paths$emf_data))) {
 
-  # FungalTraits v1.2: pinned reference file (see 00_setup.R and
+  # FungalTraits v1.2: pinned reference file (see 00_paths.R and
   # data_raw/fungaltraits/fungaltraits_version.txt for provenance).
-  # ecm_reference() and classify_ecm() are defined in 00_setup.R, so this
+  # ecm_reference() and classify_ecm() are defined in 00_helpers.R, so this
   # script and 10_linnean.R use one identical EcM definition.
   ref <- ecm_reference()
 
@@ -243,7 +225,7 @@ dv_gb_drop <- readr::read_csv(paths$genbank_excluded, show_col_types = FALSE)
 dv_loc <- function(df, ev) sum(df$location_evidence == ev, na.rm = TRUE)
 dv_emf <- read_emf_data()
 dv_fam <- dplyr::filter(dv_emf, ecm_basis == "family")
-# Which studies the Canadian GlobalFungi samples with EcM taxa come from (C8):
+# Which studies the Canadian GlobalFungi samples with EcM taxa come from:
 # GlobalFungi records each sample's source study in paper_ID.
 dv_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE, guess_max = Inf)
 dv_gf_samples <- unique(dv_emf$sample_ID[dv_emf$source == "GlobalFungi"])

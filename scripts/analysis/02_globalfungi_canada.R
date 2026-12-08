@@ -10,13 +10,12 @@
 #
 # INPUTS (data_raw/; downloaded manually, no public API)
 #   GlobalFungi v5 (https://globalfungi.com > Downloads):
-#     GlobalFungi/GlobalFungi_5_sample_metadata.txt         (~75 MB)
+#     GlobalFungi/GlobalFungi_5_sample_metadata.txt         (~78 MB)
 #     GlobalFungi/GlobalFungi_5_SH_abundance_ITS1_ITS2.txt  (~13 GB)
 #   UNITE general FASTA, _dev variant (https://unite.ut.ee/repository.php):
-#     paths$unite_fasta, PINNED to the build GlobalFungi used. UNITE renumbers
-#     and merges SH codes between builds, so another build silently breaks the
-#     taxonomy join. Do not repin without re-validating coverage first (see
-#     the gate at Step 4).
+#     paths$unite_fasta, pinned to the build GlobalFungi used. Another build
+#     numbers SH codes differently and breaks the taxonomy join; re-check the
+#     coverage gate at Step 4 before repinning.
 #
 # OUTPUTS (data_derived/)
 #   checkpoints/unite_sh_taxonomy.csv             SH code -> taxonomy lookup
@@ -59,21 +58,12 @@ OUTPUTS <- c(
 )
 library(data.table)
 
-# Maximum tolerated fraction of GlobalFungi SH codes left unmatched after the
-# UNITE taxonomy join (Step 4 below). The pinned 2024-04-04 build leaves an
-# irreducible residual of 0.93% (723 / 77,793 codes). This threshold sits just
-# above that residual: it tolerates the expected gap, but trips if a future
-# UNITE build (or other upstream change) introduces a large-scale mismatch,
-# which manifests as the great majority of codes failing to join.
+# Maximum fraction of GlobalFungi SH codes allowed to remain unmatched after the
+# UNITE taxonomy join (Step 4); the run stops if it is exceeded.
 SH_MAX_UNMATCHED_FRAC <- 0.02
 
 # ---- Step 0: Locate UNITE FASTA (pinned reference, not auto-detected) -------
-#
-# The UNITE build is pinned explicitly via paths$unite_fasta in
-# 00_setup.R (currently 2024-04-04, _dev variant). Pinning matters because a
-# newer UNITE build renumbers SH codes, which breaks the Step 4 taxonomy join.
-# Repinning to a different build requires re-validating coverage at the Step 4
-# gate below first.
+# paths$unite_fasta in 00_paths.R names the pinned build (see the header).
 
 unite_fasta_path <- paths$unite_fasta
 
@@ -146,21 +136,16 @@ if (!file.exists(paths$unite_taxonomy)) {
 
 # ---- Step 2: Filter GlobalFungi metadata for Canada samples -----------------
 # Keeps Canadian samples that carry an ITS2 read (ITS2 or ITSboth), were not
-# experimentally manipulated, and come from a sample type on the inclusion list
-# below. EcM fungi live in soil and in roots, so only those two sample types
-# are kept. An inclusion list (rather than a list of types to drop) states
-# exactly what was kept, and means a sample type added in a future GlobalFungi
-# release is left out unless it is deliberately added here.
-#
-# So that a new or dropped sample type is never missed, this step also writes
-# a table of every sample type among the Canadian samples that pass the other
-# filters, with the number kept and dropped (paths$gf_sample_type_filter).
+# experimentally manipulated, and come from a sample type in
+# GF_SAMPLE_TYPES_KEPT. Also writes a table of every sample type among the
+# Canadian samples that pass the other filters, with the number kept and
+# dropped (paths$gf_sample_type_filter).
 #
 # NOTE: this step is skipped when paths$gf_meta_out already exists. After
 # changing the filter, delete paths$gf_meta_out, paths$gf_ids_out,
 # paths$gf_sh_subset_out and paths$gf_long_out so that Steps 2-4 rebuild.
 
-# GF_SAMPLE_TYPES_KEPT ("soil", "root") is defined in 00_setup.R, so the
+# GF_SAMPLE_TYPES_KEPT ("soil", "root") is defined in 00_helpers.R, so the
 # global GlobalFungi comparisons (13, 14, 15) use the same list.
 
 if (!file.exists(paths$gf_meta_out)) {
@@ -190,28 +175,15 @@ if (!file.exists(paths$gf_meta_out)) {
 }
 
 # ---- Step 2b: Sample-type composition of GlobalFungi v5 ---------------------
-# The manuscript describes what GlobalFungi is made of ("soil and
-# soil-derived substrates account for X% of its samples, roots for Y%"), and
-# notes that thin root coverage in Canada is a Canadian sampling gap rather
-# than a property of the database. This step computes those percentages from
-# the raw metadata, so the manuscript reads them from a file.
-#
-# Two scopes are tallied and stacked in one long-format file:
+# Tallies sample types at two scopes, stacked in one long-format file:
 #   scope = "worldwide"  every sample in the raw metadata file
-#   scope = "canada"     every sample whose country is Canada. NOTE: this is a
-#                        country filter ONLY -- deliberately NOT the fuller
-#                        Canadian filter used in Step 2 above (which also
-#                        requires an ITS2/ITSboth barcode, unmanipulated
-#                        samples, and keeps soil and root samples only). The
-#                        point of this tally is to describe the database as
-#                        deposited, so the two scopes must be comparable to
-#                        each other.
-# A third scope -- Canadian samples that actually carry EcM taxa -- is tallied
-# in 21_eltonian_canada.R (Step A2c), because it needs the assembled EcM dataset.
+#   scope = "canada"     every sample whose country is Canada (country filter
+#                        only, not the fuller Step 2 filter)
+# A third scope, Canadian samples that carry EcM taxa, is tallied in
+# 21_eltonian_canada.R (Step A2c).
 #
-# Cheap: reads three columns of the ~78 MB metadata file, so it is not
-# checkpoint-guarded against the file's own existence in the same way as the
-# heavy steps; it simply re-runs if the output is absent.
+# Reads three columns of the metadata file, so it is quick; it re-runs
+# whenever its output is absent.
 
 if (!file.exists(paths$gf_sample_type_tally)) {
 
@@ -310,12 +282,9 @@ if (!file.exists(paths$gf_long_out)) {
   canada_long <- dplyr::left_join(canada_long, sh_lookup, by = "sh_code")
 
   # ---- Coverage-check gate -------------------------------------------------
-  # Fail fast rather than silently propagating NA taxonomy downstream: a UNITE
-  # build mismatch can leave the great majority of rows unmatched with no error
-  # raised. Reported at both the
-  # row level (consistent with other diagnostics in this script) and the
-  # unique-SH-code level for diagnosability; unmatched codes are persisted
-  # to a checkpoint rather than just logged.
+  # Stop if too many rows are left without taxonomy (a UNITE build mismatch
+  # raises no error otherwise). Reported at the row level and the unique-SH-code
+  # level; unmatched codes are written to a checkpoint.
   unmatched_rows <- is.na(canada_long$kingdom)
   pct_unmatched  <- mean(unmatched_rows)
   unmatched_sh   <- unique(canada_long$sh_code[unmatched_rows])

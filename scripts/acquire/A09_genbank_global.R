@@ -18,14 +18,13 @@
 #   Otherwise it downloads only if downloads are switched on
 #   (ECM_ALLOW_DOWNLOADS=true); if not, the run stops and names the genera.
 #
-#   Returns the combined table (cached rows plus any new ones). This is the
-#   download branch of Part B4 of the former 18_eltonian.R, unchanged.
+#   Returns the combined table (cached rows plus any new ones).
 # =============================================================================
 
 acquire_genbank_global <- function(genera_to_query, genera_cached,
                                    gb_global_cached, global_gb_ckpt,
                                    global_gb_queried_ckpt) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A09 GenBank global records (NCBI)", NA_character_), add = TRUE)
   if (!is.null(gb_global_cached))
     message("Part B4: global GenBank cache covers ", length(genera_cached),
@@ -55,11 +54,8 @@ acquire_genbank_global <- function(genera_to_query, genera_cached,
         retmax      = 0L,
         use_history = TRUE
       )
-      # A genus with no GenBank records at all is a legitimate, successful
-      # result -- some EcM genera in the dataset are taxonomic synonyms with
-      # nothing deposited under that name. Return an EMPTY TABLE, not NULL:
-      # NULL is reserved for "the query failed", and the completeness guard
-      # below must be able to tell the two apart.
+      # A genus with no GenBank records returns an empty table, not NULL;
+      # NULL means "the query failed" to the completeness guard below.
       if (search$count == 0L) return(tibble::tibble())
 
       # Retrieve metadata for ALL matching records (no per-genus cap). Pagination
@@ -72,9 +68,7 @@ acquire_genbank_global <- function(genera_to_query, genera_cached,
 
       n_failed_pages <- 0L
       for (k in seq_along(starts)) {
-        # Retry rather than skip: a transient NCBI failure would otherwise drop
-        # up to 200 global host-association records for this genus, and the
-        # result is checkpointed, so the loss would be permanent.
+        # Retried rather than skipped.
         summ <- fetch_with_retry(
           function() rentrez::entrez_summary(
             db          = "nuccore",
@@ -125,10 +119,9 @@ acquire_genbank_global <- function(genera_to_query, genera_cached,
   }
 
   # ---- Fetch only the genera the cache does not already cover ---------------
-  # `genera_to_query` is set by the staleness check above: on a first build it
-  # is every EcM genus; on a top-up it is only those missing from the cache.
-  # Genera already cached are NOT re-queried, so their retrieval date is
-  # preserved and the cache does not silently become a mixture of dates.
+  # `genera_to_query` is set by the staleness check in 22_eltonian_global.R
+  # (every EcM genus on a first build; only the missing ones on a top-up).
+  # Cached genera are not re-queried, so their retrieval date is kept.
   genus_results <- vector("list", length(genera_to_query))
   n_failed_genera <- 0L
   for (i in seq_along(genera_to_query)) {
@@ -156,8 +149,7 @@ acquire_genbank_global <- function(genera_to_query, genera_cached,
   new_rows <- dplyr::bind_rows(Filter(Negate(is.null), genus_results))
 
   if (nrow(new_rows) == 0L) {
-    # Every queried genus returned nothing. Leave the cache file completely
-    # alone -- there is nothing to add, and rewriting it would be pure risk.
+    # Every queried genus returned nothing: the cache file is left as it is.
     message("  no new records to append; cache file left untouched.")
 
   } else if (is.null(gb_global_cached)) {
@@ -165,11 +157,9 @@ acquire_genbank_global <- function(genera_to_query, genera_cached,
                                 function(tmp) readr::write_csv(new_rows, tmp))
 
   } else {
-    # APPEND to a copy of the cache rather than rewriting it whole, so the rows
-    # already there keep their exact original bytes. Re-serializing them is not
-    # harmless: readr::read_csv trims leading whitespace from unquoted fields,
-    # so a read/write round-trip silently edits values. Topping up is supposed to leave
-    # cached records exactly as they were retrieved -- that includes their bytes.
+    # New rows are appended to a copy of the cache, so existing rows keep
+    # their exact bytes (a read_csv/write_csv round-trip trims leading
+    # whitespace in unquoted fields).
     write_checkpoint_atomically(global_gb_ckpt, function(tmp) {
       # copy.mode = FALSE: the snapshot is read-only, and a copy keeping that
       # setting could not be appended to.

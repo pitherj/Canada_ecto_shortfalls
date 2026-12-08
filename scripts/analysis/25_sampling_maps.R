@@ -2,11 +2,11 @@
 # 25_sampling_maps.R  —  Sampling-location overview maps
 # =============================================================================
 # PURPOSE
-#   Produce the two whole-Canada sampling maps used in the manuscript:
-#     * Figure 1  — EcM sequence sampling locations (GlobalFungi + GenBank) on a
-#                   clean administrative-boundary basemap.
-#     * Figure S5 — GBIF physical EcM specimen records in Canada, split by
-#                   whether the genus also has sequence data in Canada.
+#   Draws the two whole-Canada sampling maps. Methods: SM1, "Figure preparation".
+#     * Figure 1  — EcM sequence sampling locations (GlobalFungi + GenBank) on
+#                   an administrative-boundary basemap.
+#     * Figure S5 — GBIF EcM specimen records in Canada, split by whether the
+#                   genus also has sequence data in Canada.
 #
 # INPUTS
 #   paths$emf_data              combined EcM dataset (04_combine_ecm_dataset.R)
@@ -26,9 +26,12 @@
 #   Figure-01_sampling_map_grey.png   (paths$fig_sampling_map_grey) -- #F2F2F2 bg, Figure 5 panel source
 #   Figure-S5_gbif_specimens.png      (paths$fig_gbif_specimens)      -- white bg, used in SI
 #   Figure-S5_gbif_specimens_grey.png (paths$fig_gbif_specimens_grey) -- #F2F2F2 bg, Figure 5 panel source
-# OUTPUTS (data_derived/linnean/)
-#   linnean_gbif_plotted_counts.csv  (paths$gbif_plotted_counts) — plotted-point
+#   The two white-background figures are also written as .jpg and .tif
+#   (save_fig_formats(), 00_helpers.R).
+# OUTPUTS (data_derived/)
+#   linnean/linnean_gbif_plotted_counts.csv  (paths$gbif_plotted_counts) — plotted-point
 #     counts for Figure S5, used to caption it dynamically in the SI
+#   values/sampling_maps_values.csv  values read by the documents
 #
 # NOTE
 #   Coordinates are validated against the Canada boundary once, at dataset
@@ -102,7 +105,7 @@ MAP_DPI <- 300
 # A reusable ggplot theme for both maps. map_theme_fn(bg) sets the panel/plot
 # background colour; called once per figure with "white" (manuscript/SI
 # version) and once with fig5_grey_bg (#F2F2F2, Figure 5 schematic panel
-# source -- see 00_setup.R). The legend box keeps its own white background
+# source -- see 00_helpers.R). The legend box keeps its own white background
 # (legend.background, below) regardless of `bg`, for legend readability.
 map_theme_fn <- function(bg) {
   ggplot2::theme_void() +
@@ -131,10 +134,8 @@ map_theme_fn <- function(bg) {
     sf::st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
     sf::st_transform(crs_albers)
 
-  # build_p_g0(bg): the provinces_albers "white" fill is the deliberate land
-  # basemap colour (a clean administrative basemap, per the header note) and
-  # is left unchanged across versions; only the panel/plot background (shown
-  # in the margin beyond Canada's extent, via map_theme_fn) changes with `bg`.
+  # build_p_g0(bg): the provinces_albers land fill stays "white" in both
+  # versions; only the panel/plot background (via map_theme_fn) changes with bg.
   build_p_g0 <- function(bg) {
     ggplot2::ggplot() +
       ggplot2::geom_sf(data = provinces_albers, fill = "white", colour = "grey55", linewidth = 0.3) +
@@ -157,7 +158,7 @@ map_theme_fn <- function(bg) {
                    width = 12, height = 9, dpi = MAP_DPI, bg = "white")
 
   # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-  # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+  # schematic (see fig5_grey_bg in 00_helpers.R); not used elsewhere.
   ggplot2::ggsave(paths$fig_sampling_map_grey, build_p_g0(fig5_grey_bg),
                   width = 12, height = 9, dpi = MAP_DPI, bg = fig5_grey_bg)
 }
@@ -168,10 +169,9 @@ map_theme_fn <- function(bg) {
 # Blue circles: genera that also have sequence data in Canada.
 # Orange triangles: genera without sequence data in Canada.
 #
-# Which genera are "without" comes from the Table S4 sequence check in
-# 10_linnean.R (Step 6b), not from the genus name alone. Candidate genera whose
-# sequences fall in SHs already in our data, or that have Canadian ITS
-# sequences in GenBank, are plotted as "with sequence data".
+# "Without" is the Table S4 sequence-check result from 10_linnean.R (Step 6b):
+# candidate genera whose sequences fall in SHs already in our data, or that
+# have Canadian ITS sequences in GenBank, are plotted as "with sequence data".
 # =============================================================================
 if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
                              paths$gbif_ecm_nosequence_confirmed)))) {
@@ -185,7 +185,7 @@ if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
   gbif_combined <- dplyr::bind_rows(
     readr::read_csv(paths$gbif_ecm,            show_col_types = FALSE) |>
       dplyr::mutate(category = gbif_labels[1]),
-    # candidate records NOT confirmed as gaps by Step 6b of 09: they do have
+    # candidate records NOT confirmed as gaps by Step 6b of 10: they do have
     # Canadian sequence data
     dplyr::filter(gbif_noseq_all, !gbifID %in% gbif_noseq_confirmed$gbifID) |>
       dplyr::mutate(category = gbif_labels[1]),
@@ -201,9 +201,8 @@ if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
     sf::st_filter(canada_bound) |>
     sf::st_transform(crs_albers)
 
-  # Persist the plotted-record counts (the points actually drawn, i.e. distinct
-  # georeferenced coordinates within the Canada boundary) so the Supplemental
-  # Materials can caption Figure S5 dynamically rather than with hard-coded values.
+  # Plotted-record counts (distinct georeferenced coordinates inside the
+  # Canada boundary), read by the Figure S5 caption.
   gbif_plot_counts <- tibble::tibble(
     category  = gbif_labels,
     n_plotted = c(sum(gbif_sf$category == gbif_labels[1]),
@@ -211,8 +210,8 @@ if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
   )
   readr::write_csv(gbif_plot_counts, paths$gbif_plotted_counts)
 
-  # build_p_gbif(bg): as with build_p_g0() above, the provinces_albers "white"
-  # land fill is a deliberate design colour and stays fixed across versions.
+  # build_p_gbif(bg): as build_p_g0(), the land fill stays "white" in both
+  # versions.
   build_p_gbif <- function(bg) {
     ggplot2::ggplot() +
       ggplot2::geom_sf(data = provinces_albers, fill = "white", colour = "grey55", linewidth = 0.3) +
@@ -235,7 +234,7 @@ if (all(file.exists(c(paths$gbif_ecm, paths$gbif_ecm_nosequence,
                    width = 12, height = 9, dpi = MAP_DPI, bg = "white")
 
   # Grey (#F2F2F2) version: source panel for the hand-assembled Figure 5
-  # schematic (see fig5_grey_bg in 00_setup.R); not used elsewhere.
+  # schematic (see fig5_grey_bg in 00_helpers.R); not used elsewhere.
   ggplot2::ggsave(paths$fig_gbif_specimens_grey, build_p_gbif(fig5_grey_bg),
                   width = 12, height = 9, dpi = MAP_DPI, bg = fig5_grey_bg)
 }

@@ -2,11 +2,11 @@
 # 05_fungalroot_hosts.R  —  EcM host plants demonstrated by FungalRoot
 # =============================================================================
 # PURPOSE
-#   Build a reproducible list of plant species and genera that the FungalRoot
-#   database shows to be EcM hosts, by two independent routes (a species rule
-#   from FungalRoot occurrence records; a genus rule from FungalRoot's Table
-#   S2). The routes are written as two tables; 06_native_host_list.R combines them
-#   with OR. Rules and data-quality notes: METHOD NOTES below.
+#   Build the plant species and genera that FungalRoot shows to be EcM hosts,
+#   by two routes: a species rule from FungalRoot occurrence records and a
+#   genus rule from FungalRoot's Table S2. The routes are written as two
+#   tables; 06_native_host_list.R combines them with OR. Methods: SM1,
+#   "FungalRoot host-determination rule".
 #
 # INPUTS
 #   paths$fungalroot_dwca  FungalRoot's published Darwin Core archive (GBIF dataset
@@ -41,94 +41,38 @@
 #   the Table S2 read is near-instant.
 #
 # OUTPUT FIELDS
+#   data_derived/clean_fungalroot_species.csv  (species rule)
 #     UpdatedPlantBinomial — backbone-resolved accepted name
-#     UpdatedGenus         — genus parsed from UpdatedPlantBinomial; retained
-#                            for transparency, not used for genus-level
-#                            qualification (that comes from Table S2)
-#     ecm_demonstrated     — always TRUE in this table (only demonstrated
-#                            species are retained; kept as an explicit column
-#                            for self-documentation and so downstream code
-#                            does not have to infer it)
-#     evidence             — the qualifying raw MycorrhizalType label(s)
-#                            backing the call, semicolon-separated
-#     PlantBinomial         — the raw FungalRoot name(s) (pre-backbone),
+#     UpdatedGenus         — genus parsed from UpdatedPlantBinomial
+#     ecm_demonstrated     — always TRUE in this table
+#     evidence             — the qualifying raw MycorrhizalType label(s),
+#                            semicolon-separated
+#     PlantBinomial        — the raw FungalRoot name(s) (pre-backbone),
 #                            semicolon-separated when more than one raw
 #                            synonym resolves to the same accepted name
-#     evidence_source      — always "occurrence" in this table; distinguishes
-#                            this route from the Table S2 genus route below
+#     evidence_source      — always "occurrence"
 #
 #   data_derived/clean_fungalroot_genera_table_s2.csv  (genus rule)
 #     Genus                 — genus name as given in Table S2
 #     mycorrhizal_type      — Table S2's MycorrhizalTypeGenus call ("EcM" or
-#                            "EcM-AM" only; this table is pre-filtered to
-#                            qualifying genera)
+#                            "EcM-AM" only)
 #     evidence_source      — always "table_s2"
 #
-# METHOD NOTES
-# DwC-A structure:
-#   occurrences.csv: core file; column 0 = ID (primary key), column 44 = scientificName
-#   measurements.csv: extension; coreid links to occurrences.csv ID;
-#                     columns: coreid, measurementType, measurementValue
+# FILE STRUCTURE
+#   DwC-A occurrences.csv: core file; column 0 = ID (primary key),
+#     column 44 = scientificName
+#   DwC-A measurements.csv: extension; coreid links to occurrences.csv ID;
+#     columns: coreid, measurementType, measurementValue
+#   Table S2: row 1 title; row 2 blank; row 3 header ("Genus",
+#     "Mycorrhizal type"); one row per genus from row 4. Read with `skip = 2`.
 #
-# Table S2 structure:
-#   Row 1: title; row 2: blank; row 3: header ("Genus", "Mycorrhizal type");
-#   row 4 onward: one row per genus. Read with `skip = 2`.
-#
-# Host-determination rule (two independent routes, combined with OR):
-#
-#   1. SPECIES RULE. A species is
-#      "ecm_demonstrated" if at least one raw FungalRoot occurrence record
-#      assigns it one of the following unambiguous EcM-positive
-#      MycorrhizalType labels:
-#        "EcM", "EcM, no AM colonization", "ErM,EcM"
-#      Two labels are explicitly EXCLUDED as ambiguous:
-#        - "EcM, AM undetermined" — does not distinguish a genuine EcM record
-#          from a non-EcM record where AM status simply wasn't assessed (e.g.
-#          ferns such as Dryopteris filix-mas, whose only EcM-flavoured record
-#          carries this label and is contradicted by separate AM /
-#          non-mycorrhizal records for the same species).
-#        - "EcM,AM" (dual-positive call) — asserts both types were found in
-#          the same record. Admitting it as qualifying evidence is a route to
-#          false positives: a substantial set of genera would qualify ONLY via
-#          this label (including Acer, Allium, Fraxinus, Juglans, Rubus and
-#          Sambucus), with no unambiguous EcM evidence anywhere in the genus.
-#
-#   2. GENUS RULE. A genus counts as an EcM host genus if FungalRoot's own
-#      published Table S2 recommendation (Soudzilovskaia et al. 2020 supporting
-#      information; genus-level calls made at >=67% consistency of species
-#      diagnosis) assigns it "EcM" or "EcM-AM" (`GENUS_EM_QUALIFYING_TYPES`).
-#      "EcM-AM" captures genuine dual-mycorrhizal genera (e.g. Salix, Populus,
-#      Eucalyptus) that the binary species rule cannot express.
-#
-#   3. COMBINATION. The two routes are independent and combined with OR: a
-#      species/genus qualifies as an EcM host if it satisfies the species
-#      rule directly, OR its genus qualifies under the Table S2 genus rule
-#      (even if that particular species has no occurrence-level record of its
-#      own). Note that Bistorta/Persicaria are called NM-AM in Table S2, so
-#      Bistorta vivipara qualifies only via its own occurrence record — hence
-#      the routes are combined with OR rather than the genus rule replacing
-#      the species rule. This script does NOT perform the OR merge itself: it
-#      writes two separate, clearly labelled outputs (see "Output" below), each
-#      tagged with its `evidence_source`. 06_native_host_list.R performs the merge.
-#
-# Table S2 data quality:
-#   A small number of Table S2 rows carry messy free-text or apparent
-#   data-entry-error MycorrhizalTypeGenus values (e.g. "species-specific: EcM
-#   or NM-AM", a value of "Thysanothus" for genus Thysanotus, "nM" for genus
-#   Winklera). None of these match `GENUS_EM_QUALIFYING_TYPES` and so are
-#   excluded by default (see Step 3b); none affect the qualifying genus count
-#   either way.
-#
-# Name standardization:
-#   Uses rgbif::name_backbone_checklist() to resolve taxonomic synonyms (this
-#   is what lets "Persicaria vivipara" resolve to the same accepted name as
-#   "Bistorta vivipara"). Only species with at least one EcM-positive raw
-#   record are sent to the backbone lookup (species with no positive record
-#   can never affect the species rule, so resolving their synonymy is
-#   unnecessary and would needlessly inflate the number of API calls).
-#   Batched at 200 names per request. Table S2 genera are NOT sent through
-#   this backbone lookup (see Step 3b) — Table S2 is genus-level only, and
-#   genus-level synonymy is not resolved by this script.
+# RULES (implemented below)
+#   Species rule: a species is "ecm_demonstrated" if at least one raw
+#     occurrence record carries a label in EM_POSITIVE_LABELS.
+#   Genus rule: a genus qualifies if Table S2 calls it a value in
+#     GENUS_EM_QUALIFYING_TYPES.
+#   Only species with at least one EM-positive record are sent to the GBIF
+#   backbone lookup (200 names per request). Table S2 genera are not.
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -165,14 +109,10 @@ ckpt_species_raw      <- file.path(temp_dir, "fungalroot_species_raw.csv")
 ckpt_species_backbone <- paths$snap_fr_backbone  # raw snapshot (GBIF name matching)
 ckpt_table_s2         <- file.path(temp_dir, "fungalroot_table_s2.csv")
 
-# The three unambiguous EcM-positive raw MycorrhizalType labels (see header
-# comment above for the rationale, including why "EcM, AM undetermined" is
-# deliberately excluded).
+# The raw MycorrhizalType labels that qualify a species (species rule).
 EM_POSITIVE_LABELS <- c("EcM", "EcM, no AM colonization", "ErM,EcM")
 
-# Table S2 genus-level calls that qualify a genus as an EcM host genus (see
-# header comment above for rationale; excludes "uncertain" and the handful of
-# messy free-text values, which are logged but not treated as qualifying).
+# Table S2 genus-level calls that qualify a genus (genus rule).
 GENUS_EM_QUALIFYING_TYPES <- c("EcM", "EcM-AM")
 
 # The GBIF backbone lookup helper used here, backbone_standardize(), is in
@@ -274,9 +214,7 @@ if (file.exists(ckpt_species_raw)) {
 # =============================================================================
 # Step 3b: Read FungalRoot Table S2 (genus-level recommendation)
 # =============================================================================
-# Structurally distinct source from the DwC-A occurrence data above: a single
-# hand-curated genus-level recommendation table, published as supplementary
-# information (see header comment for what this does and does not replace).
+# A single genus-level table, separate from the DwC-A occurrence data above.
 
 if (file.exists(ckpt_table_s2)) {
   table_s2 <- readr::read_csv(ckpt_table_s2, show_col_types = FALSE)
@@ -300,15 +238,8 @@ if (file.exists(ckpt_table_s2)) {
   readr::write_csv(table_s2, ckpt_table_s2)
 }
 
-# Inspect distinct MycorrhizalTypeGenus values before trusting the qualifying
-# filter below -- the published table has a handful of messy free-text rows
-# (e.g. "species-specific: EcM or NM-AM", "NM-AM, rarely EcM") and at least
-# one apparent data-entry error (genus Thysanotus carries the value
-# "Thysanothus", not a valid mycorrhizal-type code). These are logged and
-# EXCLUDED by default because they do not match GENUS_EM_QUALIFYING_TYPES
-# via exact-match filtering; this is the intended, conservative default
-# (silently including a free-text/error row as a qualifying genus would be
-# worse than silently excluding one that never had a clean EcM/EcM-AM call).
+# Log the distinct MycorrhizalTypeGenus values. Only exact matches to
+# GENUS_EM_QUALIFYING_TYPES qualify; free-text and malformed values do not.
 
 genus_qualifying_s2 <- table_s2 |>
   dplyr::filter(MycorrhizalTypeGenus %in% GENUS_EM_QUALIFYING_TYPES) |>
@@ -319,10 +250,7 @@ genus_qualifying_s2 <- table_s2 |>
 # Step 4: Apply the species rule — identify EcM-demonstrated species
 # =============================================================================
 # A species is "ecm_demonstrated" if at least one raw occurrence record
-# carries one of the three unambiguous EM_POSITIVE_LABELS defined above. No
-# other recoding or reconciliation of MycorrhizalType labels is performed:
-# every other label (ambiguous, AM-only, non-mycorrhizal, etc.) is simply
-# irrelevant to this binary call.
+# carries one of the EM_POSITIVE_LABELS defined above.
 
 # GBIF scientificName strings include author citations (e.g. "Abies alba
 # Mill."); take the first two whitespace-delimited tokens as the working
@@ -341,10 +269,7 @@ demonstrated_binomials <- sort(unique(positive_raw$BinomialClean))
 # =============================================================================
 # Step 5: Standardize the demonstrated candidate names via GBIF backbone
 # =============================================================================
-# Only species with >=1 positive record are sent to the backbone — species
-# with none can never satisfy the species rule (under any synonym), so
-# resolving their synonymy is unnecessary. (The Table S2 genus rule does not
-# depend on this backbone step at all — see Step 3b.)
+# Only species with at least one positive record are sent to the backbone.
 
 if (file.exists(ckpt_species_backbone)) {
   backbone_sp <- readr::read_csv(ckpt_species_backbone, show_col_types = FALSE)
@@ -388,8 +313,8 @@ species_clean_final <- species_resolved |>
   dplyr::mutate(
     UpdatedGenus     = sub("^(\\S+).*$", "\\1", UpdatedPlantBinomial),
     ecm_demonstrated = TRUE,
-    evidence_source  = "occurrence"  # tags this route now that a second
-                                      # (Table S2 genus) route exists
+    evidence_source  = "occurrence"  # tags this route; the other route
+                                      # is the Table S2 genus rule
   ) |>
   dplyr::arrange(UpdatedPlantBinomial) |>
   dplyr::select(UpdatedPlantBinomial, UpdatedGenus, ecm_demonstrated, evidence,
@@ -406,7 +331,7 @@ readr::write_csv(species_clean_final, OUT_SPECIES)
 # =============================================================================
 # Separate output table: qualifies GENERA, not species. A Canadian native
 # species can qualify as an EcM host via this table even if it has no row of
-# its own in clean_fungalroot_species.csv (see header "Output" section).
+# its own in clean_fungalroot_species.csv (see OUTPUTS in the header).
 
 genus_table_out <- table_s2 |>
   dplyr::filter(Genus %in% genus_qualifying_s2) |>
@@ -422,7 +347,7 @@ readr::write_csv(genus_table_out, OUT_GENERA)
 # FungalRoot's call for the genera that do NOT qualify, so it can flag a host
 # that entered the list only through an occurrence record while FungalRoot
 # itself classes its genus as something other than EcM or EcM-AM (the
-# host_confidence column; Part C, task C2). Table S2 repeats six genera with
+# host_confidence column). Table S2 repeats some genera with
 # identical calls; distinct() keeps one row of each. A genus listed twice
 # with two DIFFERENT calls would make the flag ambiguous, so that stops the run.
 genus_calls_all <- table_s2 |>

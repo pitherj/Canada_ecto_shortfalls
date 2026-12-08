@@ -1,7 +1,7 @@
 # Diagnostics
 
-Stand-alone checks that Supplemental Materials SM1 or the reviewer responses
-report, but that the main pipeline does not need. `run_all.R` does **not** run
+Stand-alone checks reported in Supplemental Materials SM1 that the main
+pipeline does not need. `run_all.R` does **not** run
 them. Each one reads the pipeline's outputs, so run it after the main pipeline,
 from the project root:
 

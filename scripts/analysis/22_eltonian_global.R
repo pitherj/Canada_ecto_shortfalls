@@ -2,35 +2,28 @@
 # 22_eltonian_global.R  —  Eltonian shortfall: global host associations; summary
 # =============================================================================
 # PURPOSE
-#   Global scope (Part B of the former 18_eltonian.R):
-#   Q1: Among EcM host species native to Canada, how many have associated EcM
-#       sequence records ANYWHERE in the world?
-#   Q2: For each Canadian EcM host species, which and how many EcM fungal
-#       species have been associated with it globally?
-#   Q3: For each EcM fungal species found in Canada, which and how many EcM
-#       host species has it been associated with globally?
-#   Then Part C: assemble the Canadian and global interaction lists and write
-#   eltonian_summary.csv, which reports both scopes.
+#   Global-scope host associations for the Canadian EcM hosts and fungi, then
+#   (Part C) assembly of the Canadian and global interaction lists and the
+#   summary of both scopes (eltonian_summary.csv).
+#   Methods: SM1, "Eltonian shortfall".
+#
+#   Q1: Canadian EcM host species with associated EcM records anywhere.
+#   Q2: per Canadian host species, the EcM fungal species associated globally.
+#   Q3: per Canadian EcM fungal species, the host species associated globally.
 #
 #   Global data sources:
-#     GlobalFungi: full sample metadata (78 MB) — host info from root samples
-#                  full SH abundance matrix (13 GB) — fungal species per sample
+#     GlobalFungi: full sample metadata (78 MB) and SH abundance matrix (13 GB)
 #     GenBank:     global query for our EcM genera (no Canada filter)
 #
-#   Every association rests on root-derived evidence (see the ROOT-EVIDENCE
-#   RULE in 21_eltonian_canada.R).
-#
-#   SAME RULES AS THE CANADIAN SCOPE (Part C, task C4). The global records are
-#   held to the four rules 21 applies to the Canadian ones:
-#     1. GlobalFungi root samples must carry an ITS2 read (barcoding region
-#        ITS2 or ITSboth) and must not be experimentally manipulated (as in 02);
-#     2. multi-plant host labels are split, every named plant kept as a
-#        candidate host (GlobalFungi and GenBank alike);
+#   The global records follow the same rules as the Canadian ones in 21:
+#     1. GlobalFungi root samples must carry an ITS2 read (ITS2 or ITSboth)
+#        and must not be experimentally manipulated (as in 02);
+#     2. multi-plant host labels are split, every named plant kept;
 #     3. misspelled host names are corrected by the same typo rule;
 #     4. each record carries the single-candidate-host flag, and the global
 #        numbers are reported for all evidence and for single-host evidence.
-#   GenBank host names are read by genbank_host_raw() (00_helpers.R), the same
-#   function 03 uses for the Canadian records.
+#   Root-evidence rule: see 21_eltonian_canada.R. GenBank host names are read
+#   by genbank_host_raw() (00_helpers.R), as in 03.
 #
 # INPUTS
 #   data_derived/checkpoints/eltonian_canada_objects.rds (21)
@@ -58,7 +51,7 @@
 # RE-RUN WHEN
 #   21 is re-run. The global GlobalFungi SH cache is rebuilt automatically when
 #   the EcM SH codes change; the global GenBank snapshot is topped up for new
-#   genera (downloads on only). Then re-run 24.
+#   genera (only when downloads are switched on). Then re-run 24.
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -93,7 +86,7 @@ library(patchwork)
 sf::sf_use_s2(FALSE)
 
 # Host-name cleaning is handled by the shared canonicalize_host() helper in
-# 00_setup.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
+# 00_helpers.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
 # values use underscores as token separators in some records, so we convert
 # underscores to spaces before passing into canonicalize_host().
 clean_host_name <- function(x) canonicalize_host(gsub("_", " ", x))
@@ -122,7 +115,7 @@ global_gb_ckpt   <- paths$snap_gb_global_meta  # raw snapshot (data_raw/snapshot
 # Q1 (metadata-only approach): which Canadian host species appear as
 # dominant_plant_species in root samples anywhere in the full GlobalFungi DB?
 
-# The cache must hold the two columns rule 1 needs; an older cache without
+# The cache must hold the two columns rule 1 needs; a cache without
 # them is rebuilt (a cheap local read of the metadata file).
 global_meta_cols <- c("sample_ID", "country", "sample_type", "barcoding_region",
                       "manipulated", "dominant_plant_species", "other_plant_species")
@@ -154,9 +147,9 @@ if (!file.exists(gf_meta_path)) {
   readr::write_csv(gf_global_root, global_meta_ckpt)
 }
 
-# Rule 1: the same sample filter as the Canadian data (02): an ITS2 read, and
-# no experimental manipulation. The cache keeps every root sample, so the
-# numbers before and after the filter can both be reported.
+# Rule 1: an ITS2 read and no experimental manipulation (as in 02). The cache
+# keeps every root sample, so counts before and after the filter are both
+# available.
 if (!is.null(gf_global_root)) {
   n_gf_global_root_all <- dplyr::n_distinct(gf_global_root$sample_ID)
   gf_global_root <- dplyr::filter(gf_global_root,
@@ -174,7 +167,7 @@ if (!is.null(gf_global_root) && nrow(gf_global_root) > 0) {
   # Build the sample -> host lookup for every global root sample.
   #
   # Multi-host split (global branch). clean_host_name() keeps only a string's
-  # first two tokens, so, as in the Canadian branch (Step A2b), the labels are
+  # first two tokens, so, as in the Canadian branch (21, Step A2b), the labels are
   # split on commas and semicolons first and every named plant is retained.
   # Both plant fields are stacked, then split, then canonicalized.
   #
@@ -199,13 +192,9 @@ if (!is.null(gf_global_root) && nrow(gf_global_root) > 0) {
     dplyr::mutate(host_clean = clean_host_name(trimws(host_item))) |>
     dplyr::filter(!is.na(host_clean))
 
-  # Rule 3: typo correction, as in 21 (host_typo_corrections(), 00_helpers.R).
-  # Each name's correction depends only on that name and the host list, so the
-  # GlobalFungi and GenBank names (B4) are checked separately and every
-  # correction made is written out at the end of Part B, where it can be
-  # checked. (When this rule was introduced the only global correction was
-  # "Populus trembuloides" -> Populus tremuloides; no genuine non-Canadian
-  # species was changed.)
+  # Rule 3: typo correction (host_typo_corrections(), 00_helpers.R). The
+  # GlobalFungi and GenBank (B4) names are checked separately; all corrections
+  # are written out at the end of Part B.
   gf_global_typos <- host_typo_corrections(gf_root_hosts$host_clean, host_tbl$species)
   gf_root_hosts <- gf_root_hosts |>
     dplyr::mutate(host_clean = correct_host_typos(host_clean, gf_global_typos)) |>
@@ -240,29 +229,18 @@ if (!is.null(gf_global_root) && nrow(gf_global_root) > 0) {
 }
 
 # ---- B3. Q2 and Q3: GlobalFungi SH abundance (global, 13 GB) ----------------
-# This step requires reading the full 13 GB SH abundance matrix.
-# Strategy: select only the SH code columns corresponding to our Canadian EcM
-# taxa, filter to root samples, join with metadata for host info.
-# This approach efficiently answers Q3 (Canadian EcM fungi → global hosts).
-# Q2 (Canadian hosts → global EcM fungi) is derived from the same join.
-#
-# Memory note: loading just our EcM SH codes (a few hundred columns) from a
-# very wide file is much more efficient than loading all 77k+ SH columns.
+# Reads only the columns of the 13 GB SH abundance matrix that hold our
+# Canadian EcM SH codes (a few hundred of 77k+), keeps root samples and joins
+# the metadata for host information. Q3 and Q2 both come from this join.
 
 # Identify our Canadian EcM SH codes (from emf dataset). Computed BEFORE the
 # cache is consulted, because it is the key the cache must be checked against.
 our_sh_codes <- unique(emf$sh_code[!is.na(emf$sh_code)])
 
 # ---- Staleness check on the cache ------------------------------------------
-# This cache is keyed to the EcM SH codes. Checked only for existence, it
-# would be reused however much the EcM dataset changed, and would then skew
-# the global host-association counts. So it is checked against the current
-# SH codes.
-#
-# Unlike the GenBank cache in Part B4, rebuilding this one costs nothing but
-# time: it is a local scan of the GlobalFungi matrix, deterministic, and
-# involves no external service whose contents could have moved on. So when it is
-# stale it is simply rebuilt, rather than topped up.
+# The cache is keyed to the EcM SH codes, so it is checked against the
+# current codes. When stale it is rebuilt (a local, repeatable scan of the
+# matrix), not topped up.
 gf_sh_cache_stale <- FALSE
 if (file.exists(global_sh_ckpt)) {
   cached_sh <- unique(readRDS(global_sh_ckpt)$sh_code)
@@ -306,7 +284,7 @@ if (!file.exists(gf_sh_path)) {
   if (length(present_sh) == 0L) {
     gf_sh_ecm_wide <- NULL
   } else {
-    # awk-streaming subset helper (00_setup.R) avoids fread()'s 2^31-byte string
+    # awk-streaming subset helper (00_helpers.R) avoids fread()'s 2^31-byte string
     # limit on the ~13 GB matrix.
     gf_sh_ecm_wide <- read_big_tsv_subset(gf_sh_path, c("sample_ID", present_sh))
   }
@@ -329,17 +307,10 @@ if (!file.exists(gf_sh_path)) {
 
 # ---- B3b. Diagnostic: sample_type tally among EcM-positive global GF -------
 #           samples with a dominant_plant_species entry
-# Mirrors A2b above (Canadian scope), but for the global scope. The Canadian
-# tally is implicitly EcM-only because it is built from `emf`, which is
-# already filtered to ectomycorrhizal fungal records (FungalTraits
-# primary_lifestyle == "ectomycorrhizal"; see emf_canada_em_only.csv). For
-# the two tallies to be directly comparable, this global tally is restricted
-# the same way: to global samples carrying >=1 non-zero detection of one of
-# our Canadian EcM SH codes. `gf_sh_ecm` (built just above in Part B Step 3)
-# already provides exactly that sample set, so this step reuses it rather
-# than triggering a second full 13 GB matrix scan. Sample-type and
-# dominant_plant_species values still require a fresh (cheap, ~78 MB) read
-# of the metadata file, joined here on sample_ID.
+# Global counterpart of the A2c tally in 21. Restricted, as there, to samples
+# with >= 1 non-zero detection of one of our Canadian EcM SH codes, by reusing
+# gf_sh_ecm (B3) rather than scanning the matrix again. sample_type and
+# dominant_plant_species come from a fresh read of the 78 MB metadata file.
 
 global_sampletype_tally_out <- file.path(paths$out_eltonian,
                                          "eltonian_sample_type_tally_global.csv")
@@ -373,7 +344,7 @@ if (file.exists(global_sampletype_tally_out)) {
 # Q2 and Q3 from GlobalFungi
 if (!is.null(gf_sh_ecm) && !is.null(gf_root_canadian_hosts)) {
 
-  # (sh_lookup already loaded in Part A — Step 3b)
+  # (sh_lookup comes from 21_eltonian_canada.R, loaded at the top of this script)
 
   # Attach UNITE species to each SH code observation
   gf_sh_ecm_tax <- dplyr::left_join(gf_sh_ecm, sh_lookup, by = "sh_code") |>
@@ -384,17 +355,10 @@ if (!is.null(gf_sh_ecm) && !is.null(gf_root_canadian_hosts)) {
     )
 
   # Q3: For each Canadian EcM fungal species, which hosts globally (root samples)?
-  # NOTE on relationship = "many-to-many": sample_ID is legitimately duplicated
-  # on both sides of every join below against gf_root_canadian_hosts.
-  # gf_sh_ecm_tax / gf_sh_ecm have one row per (sample_ID, sh_code) with
-  # non-zero abundance, so a sample with several co-occurring EcM fungi
-  # contributes several rows. gf_root_canadian_hosts can also have >1 row per
-  # sample_ID when both dominant_plant_species and other_plant_species
-  # resolve to (different) Canadian EcM host species. Each join below
-  # therefore enumerates every fungus x host pair co-occurring at a sample —
-  # the intended co-occurrence design for this shortfall — and is always
-  # followed immediately by distinct(), so the many-to-many expansion never
-  # inflates a downstream count.
+  # relationship = "many-to-many": sample_ID repeats on both sides of the
+  # joins against gf_root_canadian_hosts (one row per sample x SH code on one
+  # side; up to one row per named host on the other). Each join lists every
+  # fungus x host pair at a sample and is followed by distinct().
   q3 <- gf_sh_ecm_tax |>
     dplyr::filter(!is.na(fungal_species)) |>
     dplyr::inner_join(gf_root_canadian_hosts, by = "sample_ID",
@@ -468,30 +432,23 @@ if (!is.null(gf_sh_ecm) && !is.null(gf_root_canadian_hosts)) {
 }
 
 # ---- B4. Global GenBank: EcM genera queried without Canada filter -----------
-# For each of our EcM genera, query GenBank globally (no country constraint)
-# and retrieve host_taxon metadata. This answers Q3 from the GenBank side
-# (and partially Q1/Q2 by the host_taxon field).
-#
-# Each genus is searched separately and results are combined.
-# The search mirrors 03_genbank_sh_assignment.R but removes AND "Canada"[Country].
+# Each EcM genus is queried in GenBank without a country constraint (the 03
+# search without AND "Canada"[Country]) and its host_taxon metadata kept.
+# Gives Q3 from the GenBank side, and Q1/Q2 through the host_taxon field.
 
 # ---- Staleness check on the cache ------------------------------------------
-# This cache is keyed to the EcM GENUS list, which comes from `emf`. Checked
-# only for existence, it would leave genera added to the dataset with no
-# global host associations and nothing to indicate it. The check below compares
-# what the cache covers against the genera currently in the dataset, and queries
-# only the difference.
+# The cache is keyed to the EcM genus list (from emf). The genera it covers
+# are compared with the genera now in the dataset, and only the difference is
+# queried.
 our_genera_list <- sort(unique(trimws(emf$genus[!is.na(emf$genus)])))
 
 gb_global_cached <- if (file.exists(global_gb_ckpt))
   readr::read_csv(global_gb_ckpt, show_col_types = FALSE) else NULL
 
-# A genus with no GenBank records contributes no rows, so the cache's own
-# genus_queried column cannot show that it was asked about. Without the sidecar
-# below, such a genus would look "missing" and be re-queried on every single
-# run, forever. The sidecar records what was ASKED; the cache records what came
-# back. (If the sidecar is absent, fall back to the cache's own
-# column, which is correct for every genus that returned at least one record.)
+# The sidecar file records which genera were asked about; the cache records
+# what came back. A genus with no records has no rows in the cache, so without
+# the sidecar it would be re-queried on every run. If the sidecar is absent,
+# the cache's genus_queried column is used.
 global_gb_queried_ckpt <- paths$snap_gb_global_queried  # raw snapshot
 genera_asked <- if (file.exists(global_gb_queried_ckpt))
   readr::read_csv(global_gb_queried_ckpt, show_col_types = FALSE)$genus else
@@ -528,12 +485,8 @@ if (nrow(gb_global_meta) > 0) {
   gb_global_meta <- dplyr::mutate(gb_global_meta,
                                   host_clean = correct_host_typos(host_clean, gb_global_typos))
 
-  # Root-evidence rule, global scope. The Canadian GenBank
-  # branch in Step A2 keeps only records whose isolation_source names root or
-  # ectomycorrhizal material. The same test is applied here, for the same
-  # reason and with the same keyword pattern. Without it the two scopes would
-  # be defined differently from one another -- the Canadian figures strict and
-  # the global ones mixed -- which is worse than applying no filter at all.
+  # Root-evidence rule: keep only records whose isolation_source names root
+  # or ectomycorrhizal material, with the same keyword pattern as 21 (Step A2).
   gb_global_root <- gb_global_meta |>
     dplyr::filter(grepl(root_kw, isolation_src, ignore.case = TRUE))
 
@@ -569,12 +522,9 @@ if (nrow(gb_global_meta) > 0) {
     dplyr::distinct(host_species = host_clean, fungal_genus = genus_queried)
 
   # Host → named EcM species (global, GenBank, from organism field)
-  # The organism field is the submitter's own label, worldwide, so it includes
-  # species not in our Canadian dataset and labels such as "Inocybe sp. 4".
-  # Only records whose label is one of our Canadian named species are kept
-  # (all_named_fungal_species, Part A), so that the global-scope counts below
-  # describe the same species as the Canadian ones. The GlobalFungi pairs are
-  # already restricted to Canadian SHs.
+  # The organism field is the submitter's label. Only records whose label is
+  # one of our Canadian named species (all_named_fungal_species, from 21) are
+  # kept. The GlobalFungi pairs are already restricted to Canadian SHs.
   host_species_global_gb <- gb_global_root |>
     dplyr::filter(!is.na(host_clean), host_clean %in% host_tbl$species,
                   !is.na(organism), nzchar(trimws(organism))) |>
@@ -688,10 +638,9 @@ saveRDS(eltonian_interactions,
 # Summary tables
 # =============================================================================
 
-# Mycobiont-focal association counts (named fungal species -> host species),
-# for the Eltonian "mycobiont side" paragraph. Canada scope from the Canadian
-# EMF dataset; global scope from GlobalFungi root samples + GenBank worldwide
-# (species_host_canada / species_host_global are assembled in Part C).
+# Mycobiont-focal association counts (named fungal species -> host species).
+# Canada scope from the Canadian EMF dataset; global scope from GlobalFungi root
+# samples + GenBank (species_host_canada / species_host_global, Part C).
 myco_counts <- function(df) {
   if (is.null(df) || nrow(df) == 0L) return(c(n = 0L, mx = 0L))
   cts <- dplyr::count(df, fungal_species, name = "n")

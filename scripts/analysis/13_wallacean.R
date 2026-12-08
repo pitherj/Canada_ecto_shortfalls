@@ -2,10 +2,9 @@
 # 13_wallacean.R  —  Wallacean shortfall: geographic sampling coverage
 # =============================================================================
 # PURPOSE
-#   How widely across Canada have EcM fungi been sampled, and from how many
-#   locations is each taxon known? Few locations per taxon, and many taxa
-#   known from a single location, indicate the Wallacean shortfall.
-#   Run for three datasets, for comparison:
+#   Counts the distinct sampling locations of the Canadian EcM records and the
+#   number of locations and grid cells each taxon is known from. Run for three
+#   datasets:
 #     GlobalFungi  GlobalFungi records with coordinates inside Canada
 #     GenBank      GenBank records with coordinates inside Canada
 #                  (coord_in_canada == TRUE)
@@ -13,6 +12,7 @@
 #                  co-located records from the two sources count once
 #   Also computes, for the GlobalFungi-only occupancy analyses, how many
 #   30 arc-second grid cells worldwide each Canadian taxon occupies (Step 5).
+#   Methods: SM1, "Wallacean shortfall".
 #
 # INPUTS
 #   emf (04); the global GlobalFungi SH abundance matrix (~13 GB, data_raw);
@@ -28,13 +28,11 @@
 #                                       code (named + unnamed), for the same
 #                                       analyses.
 #
-#   Both global-occupancy files are produced by a single Step 5, which reads
-#   the full ~13 GB global SH abundance matrix once (not the smaller species
-#   matrix) and is long-running — run separately on demand (same pattern as
-#   the Table S1 global comparator stages). Species-level occupancy is
-#   derived from our own UNITE SH-code taxonomy (paths$unite_taxonomy), not
-#   from GlobalFungi's bundled species-level abundance matrix — see the Step 5
-#   header comment below for why.
+#   Both global-occupancy files are produced by Step 5, which reads the full
+#   global SH abundance matrix once and is long-running, so it runs only when
+#   either file is missing. Species-level occupancy is derived from our own
+#   UNITE SH-code taxonomy (paths$unite_taxonomy), not from GlobalFungi's
+#   species-level matrix.
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   Table 3, Figure 2, in-text Wallacean results. (The sampling maps come
@@ -97,10 +95,8 @@ readr::write_csv(location_summary,
                  file.path(paths$out_wallacean, "wallacean_location_summary.csv"))
 
 # ---- 2b. Occupied 30 arc-second cells per taxon in Canada (GlobalFungi) ------
-# Occupancy at the same grain as the worldwide comparison (Step 5): distinct
-# 30 arc-second grid cells (~1 km^2) per SH code and per named species. These
-# counts feed Table 3, the "fewer than 30" sentence, the Abstract and Figure 2,
-# so Canadian and worldwide occupancy are counted the same way.
+# Distinct 30 arc-second grid cells (~1 km^2) per SH code and per named
+# species: the same grain as the worldwide counts in Step 5.
 gf_can <- emf |>
   dplyr::filter(source == "GlobalFungi", coord_in_canada == TRUE,
                 !is.na(lat), !is.na(lon)) |>
@@ -119,23 +115,15 @@ readr::write_csv(occ_sp_canada, file.path(paths$out_wallacean, "wallacean_cells_
 
 # ---- 5. Global GF locations per Canadian SH code and named species ----------
 #
-# The named-species -> SH-code crosswalk is derived from our own pinned UNITE
+# The named-species -> SH-code crosswalk comes from our own pinned UNITE
 # lookup table (`paths$unite_taxonomy`, Step 5b), not from GlobalFungi's
-# bundled species columns, so that GlobalFungi and GenBank SH codes are
-# interpreted against an identical reference — the same invariant every other
-# taxonomy join in this pipeline relies on (see the SH-build-mismatch
-# discussion in 02_globalfungi_canada.R).
+# species columns.
 #
-# The SH-level matrix is then queried ONCE (Step 5c) for the union of:
-#   (a) Canadian SH codes (Step 5a) — at least one georeferenced Canadian
-#       record (combined GlobalFungi + GenBank); an SH code with none can
-#       never contribute a non-zero count to a Canada-side location tally.
-#   (b) every globally-known SH code carrying a named Canadian species'
-#       UNITE epithet (Step 5b) — NOT restricted to SH codes actually
-#       detected in Canada, because a species' global range can include
-#       SH-code variants we never sampled here; restricting to Canada-
-#       detected codes would understate global occupancy.
-# Both outputs come from a single pass over the ~13 GB SH-level matrix.
+# The SH-level matrix is read once (Step 5c) for the union of:
+#   (a) Canadian SH codes with at least one georeferenced Canadian record
+#       (combined GlobalFungi + GenBank) (Step 5a);
+#   (b) every SH code worldwide carrying the UNITE epithet of a named Canadian
+#       species, whether or not that SH code was detected in Canada (Step 5b).
 #
 # Outputs:
 #   data_derived/wallacean/wallacean_global_gf_locs_per_species.csv
@@ -146,16 +134,10 @@ readr::write_csv(occ_sp_canada, file.path(paths$out_wallacean, "wallacean_cells_
 #     sh_code       — UNITE SH code (named + unnamed; e.g. "SH0969952.10FU")
 #     n_locs_global — distinct 30 arc-second grid cells globally
 #
-# This step reads ~2,000-3,000 columns x ~hundreds of thousands of samples in
-# the global SH matrix. fread must scan every byte of the ~13 GB file
-# regardless of column selection, so this is long-running — guarded by the
-# same sentinel-file pattern as every other expensive step in this pipeline,
-# and intended to be run once, on demand, rather than as part of routine
-# pipeline re-runs (consistent with the "run separately by the user" pattern
-# already used for the Table S1 global comparator stages; see
-# scripts/15_wallacean_global_comparator.R). Because both output files are
-# produced from a single shared read, the sentinel guard regenerates both
-# together if either is missing.
+# This step must scan every byte of the ~13 GB global SH matrix, whatever
+# columns are selected, so it is long-running. It is skipped when both output
+# files exist. Because both are produced from a single shared read, it
+# regenerates both together if either is missing.
 
 out_global_gf_sp <- file.path(paths$out_wallacean,
                                "wallacean_global_gf_locs_per_species.csv")
@@ -166,8 +148,7 @@ if (!file.exists(out_global_gf_sp) || file.size(out_global_gf_sp) == 0L ||
     !file.exists(out_global_gf_sh) || file.size(out_global_gf_sh) == 0L) {
 
   # -- 5a. Per-SH-code population: Canadian SH codes (named + unnamed) with
-  # >= 1 georeferenced Canadian record. See the header comment above for why
-  # this population is restricted to coord_in_canada == TRUE.
+  # >= 1 georeferenced Canadian record.
   canada_sh <- emf |>
     dplyr::filter(!is.na(sh_code), coord_in_canada == TRUE) |>
     dplyr::distinct(sh_code) |>
@@ -204,7 +185,7 @@ if (!file.exists(out_global_gf_sp) || file.size(out_global_gf_sp) == 0L ||
   }
 
   # Read only the relevant columns from the ~13 GB SH abundance matrix, via the
-  # awk-streaming helper in 00_setup.R (avoids fread()'s 2^31-byte string limit).
+  # awk-streaming helper in 00_helpers.R (avoids fread()'s 2^31-byte string limit).
   sh_mat <- read_big_tsv_subset(paths$gf_sh_abundance, c("sample_ID", matched_sh))
 
   # Pivot to long; keep only presence rows.
@@ -238,8 +219,8 @@ if (!file.exists(out_global_gf_sp) || file.size(out_global_gf_sp) == 0L ||
   )
 
   # 30 arc-second grid cell key (~1 km²), via the shared snap_30arcsec()
-  # helper from 00_setup.R — consistent with the grid used in the SI Rmd's
-  # SDM sufficiency tables.
+  # helper from 00_helpers.R — the same grid used for Canadian occupancy
+  # (Step 2b).
   sh_geo[, grid_key := paste(snap_30arcsec(latitude), snap_30arcsec(longitude))]
 
   # -- 5d. Per-SH-code output -------------------------------------------------

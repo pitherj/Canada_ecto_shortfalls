@@ -46,13 +46,7 @@ if (!file.exists(paths$gf_meta_out))
        call. = FALSE)
 
 # ---- 1. Canadian soil-sample total sequencing depth (ITS_total) ------------
-# Only soil samples are used here; root samples (the other sample type the
-# pipeline keeps) are left out on purpose. Root tips are EcM tissue, so most
-# of their reads are EcM by design. Including them would lower the non-EcM
-# percentage and make Figure S3 a poorer measure of how diluted EcM reads are
-# in ordinary soil samples. This is why the sample count reported for
-# Figure S3 is smaller than the total count of EcM-positive samples (soil +
-# root) reported elsewhere, such as in Table 1.
+# Soil samples only; root samples are not used here.
 soil_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE,
                              guess_max = Inf) |>
   dplyr::filter(sample_type == "soil") |>
@@ -66,8 +60,7 @@ ecm_per_sample <- emf |>
   dplyr::summarise(ecm_reads = sum(abundance), .groups = "drop")
 
 # ---- 3. Percentage of total depth discarded by EcM-genus filtering ---------
-# Every soil sample with >= 1 EcM-classified read (no minimum on observed
-# richness, since no richness estimator is being fed).
+# Every soil sample with >= 1 EcM-classified read.
 dilution_df <- soil_meta |>
   dplyr::left_join(ecm_per_sample, by = "sample_ID") |>
   dplyr::mutate(ecm_reads     = dplyr::coalesce(ecm_reads, 0),

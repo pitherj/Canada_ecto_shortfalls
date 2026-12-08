@@ -143,7 +143,7 @@ dir.create(dirname(.ra_logfile), showWarnings = FALSE, recursive = TRUE)
 
 # The software environment of this run (R, every renv.lock package, ITSx, HMMER,
 # vsearch, awk) is written next to the run log, so the record of a run says
-# which software produced it (00_environment.R; audit task F1).
+# which software produced it (00_environment.R).
 source(here::here("scripts", "00_environment.R"), local = TRUE)
 utils::write.csv(software_environment(),
                  here::here("data_derived", "run_env.csv"), row.names = FALSE)

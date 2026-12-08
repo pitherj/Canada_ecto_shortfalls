@@ -2,10 +2,9 @@
 # 17_darwinian_name_match.R  —  Darwinian shortfall: genome coverage by name
 # =============================================================================
 # PURPOSE
-#   How many EcM fungal taxa in our Canadian dataset have a genome in
-#   MycoCosm (the JGI fungal genomics portal)? Genomes are matched to our
-#   genera and named species by NAME. The SH-level match, which also covers
-#   un-named SHs, is in 18_darwinian_sequence_match.R.
+#   Matches MycoCosm genomes to the EcM genera and named species in our
+#   Canadian dataset by name. The SH-level match is in
+#   18_darwinian_sequence_match.R. Methods: SM1, "Darwinian shortfall".
 #   Workflow: 1. load the MycoCosm list (fungi only); 2. extract each genome's
 #   genus; 3. match to our EcM genera and species; 4. report coverage.
 #
@@ -129,11 +128,8 @@ our_species_lower <- our_species_lower[
   !grepl("\\b(sp\\.?|spp\\.?|cf\\.?|aff\\.?)$", our_species_lower)
 ]
 our_genera_lower  <- tolower(trimws(unique(emf$genus[!is.na(emf$genus)])))  # na.rm: records admitted by the family rule without a genus label have genus = NA (04)
-# Denominator must match the universe actually searched for matches above:
-# our_species_lower already excludes NA and genus-level placeholders
-# (sp/spp/cf/aff). Using raw dplyr::n_distinct(emf$species) here would
-# inflate the denominator and make the with/absent percentages fail to sum to
-# 100 (see Prestonian script's analogous, correctly-filtered species count).
+# Denominator: the same species set searched above (our_species_lower, which
+# excludes NA and the placeholders).
 n_our_species     <- length(our_species_lower)
 n_our_genera      <- dplyr::n_distinct(emf$genus, na.rm = TRUE)
 

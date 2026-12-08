@@ -7,7 +7,7 @@
 #   EcM samples are identified by SH presence:
 #     1. UNITE taxonomy for every SH code (paths$unite_taxonomy).
 #     2. EcM SH codes flagged with the same definition as the Canadian
-#        dataset (classify_ecm() in 00_setup.R: FungalTraits EcM genus, or
+#        dataset (classify_ecm() in 00_helpers.R: FungalTraits EcM genus, or
 #        the two-thirds family rule).
 #     3. Only those columns are read from the 13 GB abundance matrix.
 #     4. A sample is kept if it has at least one EcM read.
@@ -66,7 +66,7 @@ out_fig_world  <- paths$fig_density_world
 # World map: Mollweide equal-area (PROJ.4)
 crs_moll <- "+proj=moll +lon_0=0 +datum=WGS84 +units=m +no_defs"
 
-# Canada map: Albers Equal Area Conic (defined in 00_setup.R as crs_albers)
+# Canada map: Albers Equal Area Conic (defined in 00_helpers.R as crs_albers)
 
 # ---- Grid cell size ----------------------------------------------------------
 CELL_M <- 100000L   # 100 km in metres (both projections use metres)
@@ -91,7 +91,7 @@ unite_tax <- dplyr::mutate(
 )
 
 # EcM SH codes: same definition as the Canadian dataset (classify_ecm() in
-# 00_setup.R: FungalTraits EcM genus, or the two-thirds family rule).
+# 00_helpers.R: FungalTraits EcM genus, or the two-thirds family rule).
 ecm_ref <- ecm_reference()
 ecm_sh_codes <- unite_tax |>
   dplyr::filter(classify_ecm(genus, family, ecm_ref) %in% c("genus", "family")) |>
@@ -145,8 +145,8 @@ if (file.exists(out_sample_ids)) {
   }
 
   # 2b/2c. Identify samples with >= 1 EcM SH detection WITHOUT loading the matrix
-  #        into R. Reading ~13,000 columns as a wide matrix overruns R's 2^31-byte
-  #        string limit (and would be a ~2 GB object). We only need a per-row
+  #        into R. Reading thousands of columns as a wide matrix overruns R's
+  #        2^31-byte string limit (and would be a very large object). We only need a per-row
   #        presence test, so we stream the matrix once through awk: for each
   #        sample row, print sample_ID if ANY EcM column has a read count > 0.
   #        The result is just a short list of sample IDs.
@@ -284,9 +284,6 @@ if (file.exists(out_sample_ids)) {
 
 }
 
-# The Canada-only sampling density map is not used in the manuscript, so it is
-# not produced here. This script's sole figure output is the global density map
-# (Figure S2) built in Step 3 above.
 
 
 # =============================================================================

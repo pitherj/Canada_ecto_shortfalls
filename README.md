@@ -23,7 +23,7 @@ Galen et al. (2025) dark-taxa dataset.
 ## Quick start
 
 **NOTE**: This repo holds code, manuscript sources and figures. It does not
-hold the raw inputs (~16 GB) or the derived data (~1.4 GB); those live in the
+hold the raw inputs (~18 GB) or the derived data (~1.4 GB); those live in the
 Borealis archive (see Archiving below).
 
 There are three ways to use this project. All commands are run in a terminal,
@@ -206,12 +206,14 @@ ECM_manuscript/
 │   ├── 00_setup.R                # sourced by every script: packages, then 00_paths.R and 00_helpers.R
 │   ├── 00_paths.R                # every file location, in one list (`paths`)
 │   ├── 00_helpers.R              # shared rules and helpers; the offline setting; write_values()
+│   ├── 00_environment.R          # records R, package and external-tool versions for each run
 │   ├── acquire/                  # ALL code that queries an external service (A01–A10);
 │   │                             #   functions only, called by the analysis scripts
 │   ├── analysis/                 # the pipeline, numbered in manuscript order (01–26)
 │   ├── run_all.R                 # runs analysis/ in order, downloads OFF (Route 2)
 │   ├── run_acquire.R             # the same run with downloads ON (Route 3)
 │   ├── preflight_check.R         # checks everything is in place before a run
+│   ├── make_checksums.R          # writes data_raw/CHECKSUMS.csv (a fingerprint of every raw file)
 │   ├── render_all.R              # renders the manuscript, SM1 and SM2
 │   ├── 99_verify_reproducibility.R  # fingerprints outputs; compares with repro/ baseline
 │   ├── diagnostics/              # stand-alone checks, not part of the run
@@ -224,6 +226,8 @@ ECM_manuscript/
 │   └── DATA-DICTIONARY.md        #   (the dictionary IS tracked)
 ├── figures/                      # tracked, except the high-resolution .tif versions
 ├── repro/                        # reproducibility baseline (99_verify_reproducibility.R)
+├── ARCHIVING.md                  # Borealis deposit plan
+├── LICENSE                       # MIT licence for the code
 └── manuscript/                   # manuscript + Supplemental Materials sources
                                   #   (kept locally; NOT tracked while under review)
     ├── manuscript.qmd
@@ -236,7 +240,7 @@ ECM_manuscript/
 
 What is deliberately **not** in this repo: `data_raw/` and `data_derived/`
 contents (volume), and the high-resolution `.tif` figure versions required by
-FACETS (~332 MB, regenerable). Both data directories keep their
+FACETS (~350 MB, regenerable). Both data directories keep their
 `DATA-DICTIONARY.md` so every input and output stays documented without being
 stored here.
 
@@ -296,9 +300,9 @@ archive of record, with a minted DOI (being prepared currently).
 | `scripts/` | ✅ tracked | ✅ snapshot at submission |
 | `manuscript/` sources | ❌ not tracked while the manuscript is under review (as-submitted version kept in git history, tag `facets-submission-2026-07`) | ✅ snapshot at submission |
 | `figures/` (PNG, JPG) | ✅ tracked | ✅ |
-| `figures/` (TIF, ~332 MB) | ❌ regenerable | ✅ |
+| `figures/` (TIF, ~350 MB) | ❌ regenerable | ✅ |
 | `data_derived/` (~1.4 GB) | ❌ volume | ✅ |
-| `data_raw/` (~16 GB) | ❌ volume | ⚠️ selectively — see below |
+| `data_raw/` (~18 GB) | ❌ volume | ⚠️ selectively — see below |
 
 The full plan, including the deposit structure and checklist, is in
 [`ARCHIVING.md`](ARCHIVING.md).
@@ -315,9 +319,11 @@ does not make them retrievable:
 - **The GBIF occurrence download.** GBIF deletes download files six months
   after creation; the DOI then resolves to a record of the query, not the
   data. Re-running the query later returns a different result set.
-- **Live-query snapshots** (`data_raw/snapshots/`) from BIEN, NSR, GIFT,
-  MycoCosm and GenBank. These query moving targets with no versioning, so the
-  exact result cannot be re-obtained.
+- **Live-query results** from GenBank, GBIF's name backbone, BIEN, NSR,
+  VASCAN and GIFT (`data_raw/snapshots/`, plus the GenBank results in
+  `data_raw/mycocosm_its/` and `data_raw/genbank_genus_queries/`), and the
+  MycoCosm organism list (`data_raw/mycocosm/`). These services change over
+  time with no versioned releases, so the exact result cannot be re-obtained.
 
 ## How to cite
 

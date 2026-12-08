@@ -17,7 +17,7 @@ crs_albers <- "+proj=aea +lat_0=40 +lon_0=-96 +lat_1=50 +lat_2=70 +x_0=0 +y_0=0 
 # ---- Figure 5 grey-background colour -----------------------------------------
 # Figure 5 (manuscript.qmd) is a hand-assembled schematic composite that reuses
 # panels from Figures 1, 3, 4, S1, S4, and S5 on a light-grey backdrop. The
-# scripts producing those figures (11, 20, 21 and 25) each save TWO versions:
+# scripts producing those figures (11, 20, 23 and 25) each save TWO versions:
 # the normal white-background copy used in the manuscript/SI (paths$fig_*),
 # and an additional copy on this grey background (paths$fig_*_grey) for use
 # only when manually assembling Figure 5.
@@ -28,15 +28,15 @@ fig5_grey_bg <- "#F2F2F2"
 # file formats in one call. The pipeline names every figure with a .png path
 # (paths$fig_*). FACETS (Canadian Science Publishing) does not accept PNG and
 # instead asks for .tif / .jpg (among others), so each manuscript figure is
-# written as PNG (unchanged) plus JPG and TIFF alongside it.
+# written as PNG plus JPG and TIFF alongside it.
 #
 #   path    : canonical .png target (e.g. paths$fig_sampling_map). Its extension
 #             is swapped to build the other formats in the same directory.
 #   plot    : the ggplot / patchwork object to save.
-#   formats : which formats to write. Default = PNG (keeps existing pipeline
-#             behaviour) plus JPG and TIFF for submission.
+#   formats : which formats to write. Default = PNG plus JPG and TIFF for
+#             submission.
 #   ...     : forwarded verbatim to ggplot2::ggsave() (width, height, dpi, bg,
-#             units, ...), so each call keeps the sizing it already specified.
+#             units, ...), so each call sets its own sizing.
 #
 # Format-specific defaults (overridable through ...):
 #   JPG  -> quality = 100        (FACETS: max-quality JPEG, >= 300 dpi)
@@ -91,8 +91,8 @@ add_site_id <- function(df, digits = 3L) {
 }
 
 # ---- snap_30arcsec(): snap a coordinate to the 30 arc-second (~1 km) grid -----
-# 30 arc-seconds = 1/120 degree. Used by the Wallacean occupancy counts so that
-# occurrences aggregate into ~1 km^2 grid cells (matching common SDM practice).
+# 30 arc-seconds = 1/120 degree. Used by the Wallacean occupancy counts
+# (~1 km^2 grid cells).
 snap_30arcsec <- function(x) round(x * 120) / 120
 
 # ---- canonicalize_host(): normalize a raw host-plant name --------------------
@@ -159,10 +159,7 @@ canonicalize_host <- function(x) {
 #      short words from free-text labels ("Betula and Alnus" gives "Betula
 #      and", 2 letters from Betula nana) are not mistaken for typos;
 #   4. exactly one listed congener is that close (no ties).
-# The cut-off is 2 letters because, in the current data, every unmatched name
-# 3 letters from a host species is a genuinely different species (Quercus
-# robur vs Q. rubra, Picea pungens vs P. rubens), while the names 1 letter away
-# are typos (Betula payrifera, Abies balsames).
+# HOST_TYPO_MAX_LETTERS is 2. Methods: SM1, "GenBank records".
 # Returns one row per distinct input name that is not in the list:
 #   host_name, status ("corrected", "unmatched: genus in host list",
 #   "unmatched: genus not in host list"), corrected_to, letters_different.
@@ -207,18 +204,13 @@ correct_host_typos <- function(x, corrections) {
 # =============================================================================
 # Several scripts retrieve data from external services (NCBI, BIEN, NSR, GBIF,
 # GIFT) in batches, because a single request for thousands of records times out.
-# The original pattern was:
+# A batch that fails and is simply skipped, combined with a checkpoint written
+# regardless and an if (!file.exists(...)) guard on the step, would turn a
+# transient network error into permanent, invisible data loss: nothing would
+# compare what came back against what was asked for, the truncated file would
+# look complete, and every later run would reuse it.
 #
-#     tryCatch(fetch(batch), error = function(e) { warning(...); NULL })
-#
-# which SKIPS a failed batch. Combined with a checkpoint written regardless and
-# an if (!file.exists(...)) guard on the step, that turns a transient network
-# error into permanent, invisible data loss: nothing compares what came back
-# against what was asked for, the truncated file looks complete, and every later
-# run reuses it. That is exactly how 3,001 of 60,911 GenBank records went missing
-# (see repro/genbank_fetch_gap_prefix_state.md).
-#
-# The two helpers below are the shared remedy. Scripts use them together:
+# The two helpers below prevent this. Scripts use them together:
 # fetch_with_retry() gives a flaky batch several chances, and
 # assert_fetch_complete() refuses to let the step continue if records are still
 # missing afterwards.
@@ -315,11 +307,11 @@ write_checkpoint_atomically <- function(path, write_fun) {
 # Strict offline setting: downloads are OFF unless switched on
 # =============================================================================
 # The files in data_raw/ (including the live-query snapshots in
-# data_raw/snapshots/) are the data of record. If one of them is missing, the
-# pipeline used to query the live service quietly and carry on with whatever
-# came back, which is different data from a different day, with no error.
+# data_raw/snapshots/) are the data of record. If one of them is missing,
+# querying the live service instead would quietly give different data from a
+# different day, with no error.
 #
-# Now every step that would go to the internet first calls stop_if_offline().
+# So every step that would go to the internet first calls stop_if_offline().
 # Unless downloads have been switched on, that stops the run with a message
 # naming the missing file and where it comes from. Nothing is downloaded, and
 # nothing is written into data_raw/.
@@ -363,11 +355,9 @@ stop_if_offline <- function(what, missing, source) {
 # A genus that FungalTraits lists as NOT EcM is never admitted.
 FAMILY_ECM_MIN_FRAC <- 2 / 3
 
-# GlobalFungi sample types kept. EcM fungi live in soil and in roots, so only
-# those two sample types are used, for the Canadian dataset (02) and for every
-# global GlobalFungi comparison (13, 14, 15, diagnostics). An inclusion list
-# means a sample type added in a future GlobalFungi release is left out unless
-# it is added here deliberately.
+# GlobalFungi sample types kept, for the Canadian dataset (02) and for every
+# global GlobalFungi comparison (13, 14, 15, diagnostics). A sample type not
+# listed here (including one added in a future GlobalFungi release) is left out.
 GF_SAMPLE_TYPES_KEPT <- c("soil", "root")
 
 # ecm_reference(): read FungalTraits once and return what classify_ecm() needs:
@@ -457,12 +447,9 @@ coords_in_canada <- function(lat, lon, buffer_m = 2000) {
   old <- sf::sf_use_s2(FALSE)
   on.exit(sf::sf_use_s2(old), add = TRUE)
   # With spherical geometry off, sf prints "although coordinates are
-  # longitude/latitude, st_intersects assumes that they are planar". For a
-  # point-in-polygon test this is harmless: the boundary vertices are about
-  # 1 km apart, so treating each short edge as a straight line on the
-  # longitude/latitude grid moves the boundary by far less than the 2 km
-  # buffer. The message is therefore silenced so a clean run prints nothing a
-  # reader has to interpret (audit task F6).
+  # longitude/latitude, st_intersects assumes that they are planar". The
+  # boundary vertices are about 1 km apart, far less than the 2 km buffer, so
+  # the message is silenced.
   out[ok] <- suppressMessages(lengths(sf::st_intersects(pts, boundary)) > 0)
   out
 }
@@ -681,9 +668,8 @@ write_table <- function(tbl, name) {
 
 # ---- Hybrid plant names --------------------------------------------------------
 # is_hybrid_name() returns TRUE for each plant name that is written as a named
-# hybrid, and FALSE otherwise. Hybrids are removed from the native host list
-# (06), because a hybrid is a cross between two species, not a species in its
-# own right, and two spellings of one hybrid can appear as two "species".
+# hybrid, and FALSE otherwise. Used to remove hybrids from the native host
+# list (06).
 #
 # A name counts as a hybrid if any one of these holds:
 #   1. it contains the multiplication sign "×" (the formal hybrid marker);
@@ -692,12 +678,7 @@ write_table <- function(tbl, name) {
 #      "Betula xsargentii", "Betula xutahensis"), UNLESS that word starts with
 #      one of six roots used by genuine Latin epithets: xanth-, xant- (both
 #      "yellow", and the place name in "xanti"), xyl- ("wood"), xer- ("dry"),
-#      xiph- ("sword") or xala- (Xalapa, Mexico). Tested against all 15,605
-#      names in the BIEN/NSR Canadian flora snapshot (Part C, task C2): the
-#      roots spare exactly the 21 genuine species there (e.g. Carex
-#      xanthocarpa, Carex xerantica, Lonicera xylosteum) and nothing else.
-# The roots are a rule about Latin word-forms, not a list of species, so the
-# test works unchanged on a future download.
+#      xiph- ("sword") or xala- (Xalapa, Mexico).
 is_hybrid_name <- function(x) {
   marker_sign  <- grepl("×", x)
   marker_word  <- grepl("(^|\\s)[xX](\\s|$)", x)
@@ -713,7 +694,7 @@ is_hybrid_name <- function(x) {
 # capitalized word, and the word after it, that follows "of" or "on", as in
 # "ectomycorrhizal root tip of Picea glauca"). One function serves both the
 # Canadian records (03) and the worldwide records (22), so the two scopes
-# can never read host names differently (Part C, task C4).
+# can never read host names differently.
 parse_host_from_text <- function(x) {
   pattern   <- "(?:of|on)\\s+([A-Z][a-z]+(?:\\s+[a-z]+)?)"
   has_match <- grepl(pattern, x, perl = TRUE)
@@ -747,7 +728,7 @@ n_listed <- function(x) {
 #   2. adds or updates its row in data_raw/CHECKSUMS.csv, so that the checksum
 #      list keeps describing the raw data after an intended download.
 # A raw file that changes WITHOUT a download step is therefore still caught by
-# preflight_check.R. Part F, task F3 of the November 2026 audit. Files that
+# preflight_check.R. Files that
 # are records rather than data (see make_checksums.R) are skipped.
 record_downloads <- function(source, url = NA_character_) {
   raw  <- paths$data_raw

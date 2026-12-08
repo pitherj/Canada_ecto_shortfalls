@@ -3,19 +3,11 @@
 #                                     on single-read GlobalFungi detections?
 # =============================================================================
 # PURPOSE
-#   Every GlobalFungi detection in the dataset is one fungus (SH code) found
-#   in one sample, with a read count (`abundance`). The main analyses count a
-#   detection however few reads it has, so a fungus seen as a single read in a
-#   single sample counts as fully as one seen thousands of times. A single read
-#   can be a sequencing or bioinformatic artefact, so a reader may ask how much
-#   the headline numbers rest on such detections.
-#
-#   This script recomputes the main headline numbers three times, keeping only
-#   GlobalFungi detections with at least 1, 2 or 5 reads. A threshold of 1 is
-#   the dataset as analysed, so those numbers must equal the ones reported in
-#   the manuscript; the script stops if any does not. GenBank records are kept
-#   at every threshold: each is one sequence, so a read threshold does not
-#   apply to them.
+#   Recomputes the headline numbers keeping only GlobalFungi detections with at
+#   least 1, 2 or 5 reads (`abundance`). Methods: SM1, "Sensitivity to low-read
+#   detections". Threshold 1 is the dataset as analysed; the script stops if any
+#   threshold-1 number differs from the published value. GenBank records (one
+#   sequence each) are kept at every threshold.
 #
 #   Numbers recomputed (with the script that reports each in the manuscript):
 #     Linnean (10): unique SH codes; SH codes with a species-level name, and
@@ -43,7 +35,7 @@
 #     sentence quotes
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   SM1 read-threshold table; one sentence in the main text (Part C, task C1).
+#   SM1 read-threshold table; one sentence in the main text.
 #
 # RE-RUN WHEN
 #   04, 06, 10, 13 or 21 are re-run. Runtime: seconds.
@@ -143,10 +135,8 @@ headline_numbers <- function(t) {
 results <- purrr::map_dfr(THRESHOLDS, headline_numbers)
 
 # ---- Check: the threshold-1 column reproduces the published numbers -------------
-# Threshold 1 keeps every detection, so it is the analysis as reported. Each of
-# its numbers is compared with the value the manuscript prints (same key in
-# data_derived/values/). Any difference means this script's definitions have
-# drifted from the main scripts', and the comparison would be meaningless.
+# Each threshold-1 number is compared with the published value (same key in
+# data_derived/values/); any difference stops the script.
 published <- purrr::map_dfr(list.files(paths$values_dir, pattern = "_values\\.csv$",
                                        full.names = TRUE),
                             readr::read_csv, show_col_types = FALSE,

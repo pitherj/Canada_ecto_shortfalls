@@ -21,12 +21,10 @@
 #     come from the analysis (Step 4 of 05), which is why this is a function
 #     called from 05 rather than a step that could run first on its own.
 #     Returns the backbone table.
-#
-#   Both are Steps 1 and 5 of the former 05_prepare_fungalroot.R, unchanged.
 # =============================================================================
 
 acquire_fungalroot_archive <- function(fr_dir) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A03 FungalRoot Darwin Core archive (GBIF)", NA_character_), add = TRUE)
   stop_if_offline("FungalRoot Darwin Core archive", file.path(fr_dir, "<GBIF key>.zip"),
                   "GBIF dataset 744edc21-8dd2-474e-8a0b-b8c3d56a3c2d")
@@ -62,7 +60,6 @@ acquire_fungalroot_archive <- function(fr_dir) {
   existing_zip
 }
 
-# ---- GBIF backbone lookup, batched (helper for the next function) ------------
 # ---- Helper: rgbif backbone lookup, batched ----------------------------------
 
 backbone_standardize <- function(names_vec, batch_size = 200L) {
@@ -73,11 +70,7 @@ backbone_standardize <- function(names_vec, batch_size = 200L) {
   for (i in seq_len(n_batches)) {
     idx <- seq((i - 1L) * batch_size + 1L,
                min(i * batch_size, length(names_vec)))
-    # Retry rather than fabricate. A failed batch must not be filled with
-    # matchType = "NONE" rows: a transient GBIF outage would then look like
-    # "GBIF does not recognize these names", and the affected species would
-    # keep unstandardized names and drop out of every name-matched join while
-    # row counts stayed correct.
+    # A failed batch is retried, never filled with matchType = "NONE" rows.
     res <- fetch_with_retry(
       function() rgbif::name_backbone_checklist(
         name_data = data.frame(scientificName = names_vec[idx])),
@@ -102,7 +95,7 @@ backbone_standardize <- function(names_vec, batch_size = 200L) {
 }
 
 acquire_fungalroot_backbone <- function(demonstrated_binomials, ckpt_species_backbone) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A03 GBIF backbone name matching", NA_character_), add = TRUE)
   stop_if_offline("GBIF name-backbone matches for FungalRoot species",
                   ckpt_species_backbone, "GBIF species API (rgbif)")

@@ -6,18 +6,14 @@
 #   data_raw/. Sourcing this file runs nothing; the function is called by
 #   analysis/01_spatial_layers.R before it processes the layers.
 #
-# WHAT THE FUNCTION DOES (Part 1 of the former 01_spatial_data.R, unchanged)
+# WHAT THE FUNCTION DOES
 #   For each layer below, if its file is already in data_raw/ nothing is done.
 #   If it is missing, it is downloaded only when downloads are switched on
 #   (ECM_ALLOW_DOWNLOADS=true); otherwise the run stops and names the file.
 #     * GADM administrative boundaries (Canada, level 1), version 4.1, via
 #       {geodata} -> data_raw/admin_boundaries/canada_bound_raw.gpkg
-#       The version is pinned: geodata::gadm() otherwise takes whatever is
-#       current, and this outline decides which records count as inside Canada
-#       (coord_in_canada). On 18 November 2026 a fresh GADM 4.1 download was
-#       found identical to the archived file (same 13 units, attributes and all
-#       4,023,434 vertices). GADM cannot be redistributed, so anyone re-running
-#       the pipeline downloads it themselves; the pin makes that the same file.
+#       The version is pinned (geodata::gadm() otherwise takes the current
+#       release). GADM cannot be redistributed, so a re-run downloads it.
 #     * Canadian ecoregions + ecozone-name table (agr.gc.ca)
 #       -> data_raw/ecoregions/
 #     * Natural Earth Canada boundary + lakes via {rnaturalearth}
@@ -29,7 +25,7 @@
 # =============================================================================
 
 acquire_spatial <- function() {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A01 spatial layers (GADM 4.1, Natural Earth, ecoregions)", NA_character_), add = TRUE)
   # ---- 1a. Administrative boundaries (GADM level 1) ---------------------------
   admin_dir <- file.path(paths$data_raw, "admin_boundaries")

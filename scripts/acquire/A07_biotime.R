@@ -12,14 +12,13 @@
 #     Downloads the BioTIME raw data (.rds) and reads it. Returns the data.
 #   acquire_biotime_meta(biotime_csv_path, BIOTIME_META_URL)
 #     Downloads the BioTIME study metadata (.csv) and reads it. Returns the
-#     table, or NULL if the download fails (as before).
+#     table, or NULL if the download fails.
 #
-#   Step 1 of the former 14_prestonian.R, unchanged. The archived files used
-#   for the manuscript were downloaded on 5 March 2026.
+#   The archived files used for the manuscript were downloaded on 5 March 2026.
 # =============================================================================
 
 acquire_biotime_rds <- function(biotime_rds_path, BIOTIME_RDS_URL) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A07 BioTIME raw data", BIOTIME_RDS_URL), add = TRUE)
   stop_if_offline("BioTIME raw data (.rds)", biotime_rds_path, BIOTIME_RDS_URL)
   dl <- tryCatch(
@@ -46,7 +45,7 @@ acquire_biotime_rds <- function(biotime_rds_path, BIOTIME_RDS_URL) {
 }
 
 acquire_biotime_meta <- function(biotime_csv_path, BIOTIME_META_URL) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A07 BioTIME metadata", BIOTIME_META_URL), add = TRUE)
   stop_if_offline("BioTIME study metadata (.csv)", biotime_csv_path, BIOTIME_META_URL)
   dl_meta <- tryCatch(

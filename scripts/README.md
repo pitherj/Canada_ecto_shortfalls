@@ -54,8 +54,7 @@ batched download, or keyed to the EcM dataset, can exist and still be wrong:
 | `22_eltonian_global.R` (B4) | Whether the global GenBank snapshot covers every EcM genus | Uncovered genera are queried and appended by `acquire/A09` (downloads on) or the run stops |
 
 A batch that fails every retry stops the script rather than being skipped, and
-no snapshot is written until its check has passed (see
-`repro/silent_batch_loss_audit.md`).
+no snapshot is written until its check has passed.
 
 ## Running
 
@@ -97,7 +96,7 @@ the render. Because these are ordinary output files,
 | `ITSx` (≥ 1.1; developed under v1.1.3) | `03`, `10`, `18` | Extracts the ITS2 sub-region; stops with an install hint if not on `PATH` |
 | `HMMER` (3.x) | `03`, `10`, `18` | ITSx's backend |
 | `vsearch` (≥ 2.x) | `03`, `10`, `18` | SH assignment against the pinned UNITE build |
-| `awk` | `00_helpers.R`, `02`, `14`, `15` | Column/row subsetting of the multi-gigabyte GlobalFungi matrices |
+| `awk` | `02`, `14`, `15`; `13` and `22` through `read_big_tsv_subset()` in `00_helpers.R` | Column/row subsetting of the multi-gigabyte GlobalFungi matrices |
 | Internet, `ENTREZ_KEY` | `acquire/A02`, `A08`, `A09`, `A10` | Only with downloads on |
 | Internet, GBIF credentials | `acquire/A03`, `A06` | Only with downloads on, and only if the archived zips are absent |
 | Internet (biendata.org; BIEN, NSR, GIFT, VASCAN) | `acquire/A04`, `A05` | Only with downloads on |
@@ -145,8 +144,9 @@ Each script's header lists its inputs, outputs and when to re-run it.
   `23` whenever `21` changes.
 - `24` stops unless its recomputed denominator reproduces `22`'s
   `eltonian_summary.csv` exactly, so it runs after `22`.
-- `25` reads the GBIF tables and Table S4 written by `10`, which is why the
-  Figure 1 script runs last rather than first.
+- `25` reads the GBIF specimen tables written by `10`, including the subset
+  confirmed by the Table S4 sequence check, which is why the Figure 1 script
+  runs last rather than first.
 - `14` and `15` scan the ~13 GB matrix; run them deliberately.
 
 ## Conventions

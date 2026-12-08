@@ -2,10 +2,10 @@
 # 19_raunkiaeran.R  —  Raunkiæran shortfall: functional trait coverage
 # =============================================================================
 # PURPOSE
-#   How well documented are the functional traits of the Canadian EcM fungal
-#   genera? The trait source is FungalTraits v1.2 (Põlme et al. 2020), which
-#   is genus-level. Genera admitted to the EcM dataset by the family rule (04)
-#   have no FungalTraits entry, so they count as having no trait data.
+#   Measures how many of the Canadian EcM genera have each of six functional
+#   traits documented in FungalTraits v1.2 (genus-level). Genera admitted by
+#   the family rule (04) have no FungalTraits entry. Methods: SM1,
+#   "Raunkiæran shortfall".
 #   Analyses: 1. per-trait coverage among our genera; 2. documented traits per
 #   genus (of six); 3. value distributions; 4. genera with a documented host
 #   specificity; 5. genera absent from FungalTraits.
@@ -26,25 +26,15 @@
 # RE-RUN WHEN
 #   The EcM dataset (04) changes, or FungalTraits is repinned.
 #
-# TRAIT SET
-# Only SIX FungalTraits columns carry trait information that is meaningful for
-# EcM fungi. We assess coverage for exactly these six:
-#
-#   Morphological / structural traits (derivable from taxonomic description):
+# TRAIT SET (the six FungalTraits columns assessed)
+#   Morphological / structural:
 #     fruitbody_type_template
 #     hymenium_type_template
 #     ectomycorrhiza_exploration_type_template
-#
-#   Ecological / interaction traits:
+#   Ecological / interaction:
 #     secondary_lifestyle
 #     endophytic_interaction_capability_template
 #     specific_hosts
-#
-# Every other FungalTraits column is excluded, for one of two reasons:
-#   (a) inapplicable to EcM fungi by lifestyle (decay/saprotroph, lichen
-#       photobiont, plant-pathogen, animal-biotroph, aquatic-habitat traits);
-#   (b) uninformative: growth_form_template is "filamentous_mycelium" for all
-#       327 EcM genera, so it carries no information about the shortfall.
 # =============================================================================
 
 source(here::here("scripts", "00_setup.R"))
@@ -64,10 +54,8 @@ OUTPUTS <- c(
 )
 
 # ---- Analysis options -------------------------------------------------------
-# Should the literal string "unknown" be treated as a MISSING (undocumented)
-# value? For a knowledge-coverage metric, an explicit "unknown" means the trait
-# state is not known, so the default is TRUE. Set to FALSE to count "unknown"
-# as a documented value.
+# If TRUE, the literal string "unknown" counts as undocumented. Set to FALSE to
+# count it as a documented value.
 TREAT_UNKNOWN_AS_MISSING <- TRUE
 
 # ---- 1. Load FungalTraits (full CSV) ----------------------------------------

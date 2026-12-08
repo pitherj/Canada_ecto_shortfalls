@@ -1,81 +1,27 @@
 # =============================================================================
 # 24_eltonian_geographic_possibility.R
-#   Sensitivity analysis: how much of the "full potential interaction matrix"
-#   reported in the Eltonian section is geographically possible at all?
+#   Recomputes the Eltonian host x named-fungal-species statistics against a
+#   denominator restricted to geographically possible pairs, at six spatial
+#   grains. Methods: SM1, "Eltonian shortfall".
 # =============================================================================
-# PURPOSE
-#   Its result is reported in the manuscript and SM1, so it runs as part of
-#   the pipeline (run_all.R) like every other reported number.
-#
-#   The analysis is a SENSITIVITY CHECK, not a replacement denominator. The
-#   manuscript keeps the full matrix as its headline (framed as a metaweb --
-#   the complete set of conceivable pairings) and cites this script only for
-#   the reassurance that the conclusion does not depend on that choice. The
-#   reasons not to adopt the filtered denominator are in the KNOWN LIMITATIONS
-#   block below and are stated in the supplemental materials.
-#
-#   It READS pipeline inputs and WRITES ONLY to data_derived/geo_possibility/.
-#
-# THE QUESTION
-#   scripts/21_eltonian_canada.R section A3c reports the Canadian host x named-EcM-
-#   fungal-species matrix as
-#       n_host_species  x  n_named_fungal_species  =  the full grid of cells
-#   and states what percentage of those cells is empty. That framing
-#   treats every host x fungus pair as biologically meaningful, which overstates
-#   the denominator: many pairs could never occur. Two independent reasons:
-#       (1) geographic mismatch  - the host and the fungus never co-occur;
-#       (2) incompatibility      - host breadth / phylogenetic constraint.
-#   THIS SCRIPT ADDRESSES (1) ONLY. (2) is out of scope.
-#
-# THE METHOD (and why it is shaped this way)
-#   The natural way to filter on geography would be to intersect host ranges
-#   with fungal ranges. But fungal ranges in Canada are essentially unknown --
-#   that is the Wallacean shortfall the same manuscript documents. So we invert
-#   the problem and use only data we actually have:
-#
-#       For each named EcM fungal species, take its georeferenced Canadian
-#       occurrence records. A host species is GEOGRAPHICALLY POSSIBLE for that
-#       fungus if at least one of those records falls within the host's
-#       modelled (BIEN) range.
-#
-#   No fungal range model is required. What comes out is, per fungus, the set of
-#   host species whose ranges overlap the places the fungus has actually been
-#   recorded.
-#
-# KNOWN LIMITATIONS (these are to be REPORTED, not fixed)
-#   * This is a STRICT LOWER BOUND on the possible-host set. A fungus known from
-#     one location gets a host set from one location, so the estimate is limited
-#     by sampling effort rather than by the fungus's true range. Output 3 is the
-#     diagnostic for exactly this.
-#   * The bias direction is unhelpful. Shrinking the denominator while the
-#     numerator (the observed pairs) stays fixed INCREASES the apparent fill
-#     rate, making the shortfall look LESS severe. This is not a conservative
-#     correction, and it pulls against the "our estimates are conservative"
-#     position taken elsewhere in the Eltonian section.
-#   * BIEN modelled ranges carry their own error. A pair that is observed in the
-#     data but flagged geographically impossible indicates a range-map (or
-#     coordinate) failure, not an error in our interaction records. Output 4
-#     quantifies that rate and so bounds the reliability of the whole exercise.
-#
 # OUTPUTS (all to data_derived/geo_possibility/)
 #   geo_possible_pairs_point_in_range.csv        Output 1 - the possibility matrix
 #   geo_possibility_by_grain.csv                 Output 2 - possibility by spatial grain
 #   geo_host_set_size_by_effort.csv              Output 3 - set size vs sampling effort
 #   geo_host_set_size_rarefaction.csv            Output 3 - rarefaction curves
 #   geo_host_set_size_effort.png                 Output 3 - figure
-#   geo_observed_pairs_flagged_impossible.csv    Output 4 - sanity check vs observed
+#   geo_observed_pairs_flagged_impossible.csv    Output 4 - observed pairs flagged impossible
 #   geo_fill_statistics_by_grain.csv             Output 5 - recomputed Eltonian numbers
 #   geo_possibility_summary.csv                  Output 6 - headline numbers as a
-#                                         metric/value table, read directly by
-#                                         the manuscript and SM1
+#                                         metric/value table
 #   run_log.txt                           console summary of this run
 #
 # HOW TO RUN
 #   From the project root:  source(here::here("scripts", "analysis", "24_eltonian_geographic_possibility.R"))
 #   or as part of scripts/run_all.R. Runtime is a few minutes, dominated by the
-#   100 km buffered-distance grain. Must be run AFTER 21_eltonian_canada.R: it reads
-#   that script's outputs and stops if its own denominator does not reproduce
-#   them exactly.
+#   100 km buffered-distance grain. Must run after 21_eltonian_canada.R and
+#   22_eltonian_global.R: it reads their outputs and stops if its own
+#   denominator does not reproduce them exactly.
 # =============================================================================
 
 
@@ -84,21 +30,19 @@
 #
 # INPUTS
 #   emf (04); the native host list (06); BIEN ranges and host rasters (A05,
-#   07); ecoregions (01); eltonian_summary.csv and
-#   eltonian_species_occurrence_counts.csv (21), whose denominator this script
-#   must reproduce exactly or it stops.
+#   07); ecoregions (01); eltonian_species_occurrence_counts.csv (21) and
+#   eltonian_summary.csv (22), whose denominator this script must reproduce
+#   exactly or it stops.
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   The in-text Eltonian sensitivity sentence and the SM1 paragraph on the
 #   geographic-possibility check.
 #
 # RE-RUN WHEN
-#   21 is re-run, or any of its inputs change. Must run after 21.
+#   21 or 22 is re-run, or any of their inputs change. Must run after 22.
 # =============================================================================
-# Sourcing 00_setup.R gives us the canonical `paths` list, the CRS constants,
-# and the loaded `emf` occurrence table. It is read-only for our purposes: the
-# only thing it writes is empty data_derived/ sub-directories, all of which
-# already exist, so sourcing it is a no-op on disk.
+# 00_setup.R loads the shared packages, the `paths` list, the CRS constants
+# and the `emf` occurrence table.
 
 source(here::here("scripts", "00_setup.R"))
 
@@ -144,7 +88,7 @@ BUFFERS_M <- c(25000, 100000)               # 25 km and 100 km
 
 # ---- A tiny logging helper --------------------------------------------------
 # Everything we print to the console is also appended to run_log.txt, so the
-# numbers quoted in FINDINGS.md can be traced back to a specific run.
+# numbers can be traced back to a specific run.
 log_file <- file.path(out_dir, "run_log.txt")
 if (file.exists(log_file)) file.remove(log_file)
 say <- function(...) {
@@ -205,10 +149,8 @@ n_cells_filled      <- nrow(occ_counts)
 n_pairs_singleton   <- sum(occ_counts$n_occurrences == 1L)
 
 # ---- 1d. Verify the denominators against the full-matrix numbers -------------
-# The whole point of this exercise is a number that is directly comparable to
-# what is already in the manuscript. If our denominator does not reproduce the
-# full-matrix one in eltonian_summary.csv, everything downstream is incomparable, so we STOP rather than
-# quietly proceed with a different denominator.
+# Stop if this script's denominator does not reproduce the full-matrix one in
+# eltonian_summary.csv (22).
 eltonian_summary <- readr::read_csv(
   file.path(paths$out_eltonian, "eltonian_summary.csv"), show_col_types = FALSE)
 
@@ -277,8 +219,7 @@ ecoregions <- sf::st_read(paths$ecoregions_processed, quiet = TRUE)
 # NOTE ON THE RECORD UNIT. A row of `emf` is one (sample x SH-detection) record.
 # That is the same unit 21_eltonian_canada.R counts as an "occurrence" when it builds
 # eltonian_species_occurrence_counts.csv, so we use it here too. Many rows share
-# a coordinate: there are tens of thousands of records but only ~1,500 distinct
-# locations. We therefore do all spatial work ONCE per distinct location and
+# a coordinate: there are far fewer distinct locations than records. We therefore do all spatial work ONCE per distinct location and
 # then map records onto locations. This is both faster and exactly equivalent.
 
 say("\n[2] Assembling fungal occurrence points")
@@ -314,9 +255,9 @@ say("    named fungal species with NO georeferenced record          : ",
 pts_wgs   <- sf::st_as_sf(locs, coords = c("lon", "lat"), crs = crs_wgs84,
                           remove = FALSE)
 
-# The equal-area CRS for buffering. The brief specifies the Albers CRS used by
+# The equal-area CRS for buffering is the Albers CRS used by
 # lakes_canada_albers.gpkg; we read it from that file and check it agrees with
-# the `crs_albers` constant defined in 00_setup.R.
+# the `crs_albers` constant defined in 00_helpers.R.
 albers_from_file <- sf::st_layers(paths$lakes_albers)$crs[[1]]
 if (!isTRUE(sf::st_crs(albers_from_file) == sf::st_crs(crs_albers)))
   warning("Albers CRS in lakes_canada_albers.gpkg differs from crs_albers in ",
@@ -327,7 +268,7 @@ pts_aea <- sf::st_transform(pts_wgs, crs_equal_area)
 
 
 # =============================================================================
-# SECTION 3.  Point x host possibility, at five spatial grains
+# SECTION 3.  Point x host possibility, at six spatial grains
 # =============================================================================
 # The core data structure is, for each grain, a LIST of length n_points. Element
 # i holds the integer indices (into `host_all`) of the host species whose range
@@ -335,18 +276,13 @@ pts_aea <- sf::st_transform(pts_wgs, crs_equal_area)
 # the matrix, the grain comparison, the rarefaction -- is set arithmetic on
 # these lists, which keeps the spatial work in one place.
 #
-# The five grains, from finest to coarsest:
+# The six grains, from finest to coarsest:
 #   (a) point_in_range : the point falls inside the BIEN polygon
 #   (b) buffer_25km    : the point is within 25 km of the polygon
 #   (b) buffer_100km   : the point is within 100 km of the polygon
 #   (c) grid_0.5deg    : the point's 0.5-degree cell is occupied by the host
 #   (d) ecoregion      : the point's ecoregion is intersected by the host's range
 #   (e) ecozone        : same, at ecozone resolution
-#
-# They are NOT strictly nested -- (c) uses a rasterization of the same polygons,
-# which both adds cells (any polygon touching a cell fills it) and drops cells
-# (the stack is masked to Canada) -- but they are ordered by how permissive the
-# co-occurrence rule is.
 
 say("\n[3] Computing point x host possibility at each grain")
 
@@ -365,8 +301,8 @@ sp_a <- sf::st_intersects(pts_wgs, sf::st_make_valid(ranges))
 grain_lists[["a_point_in_range"]] <- range_idx_to_host_idx(sp_a, ranges$species)
 
 # ---- (b) Point within a buffered range --------------------------------------
-# Rather than materialising buffered polygons (slow and memory-hungry for 227
-# complex multipolygons), we ask the equivalent question directly: is the point
+# Rather than materialising buffered polygons (slow and memory-hungry for
+# hundreds of complex multipolygons), we ask the equivalent question directly: is the point
 # within D metres of the polygon? st_is_within_distance uses a spatial index and
 # gives exactly the same answer as buffering, in an equal-area CRS.
 ranges_aea <- sf::st_transform(sf::st_make_valid(ranges), crs_equal_area)
@@ -434,7 +370,7 @@ grain_lists[["e_ecozone"]] <- lapply(pt_eco, function(ix) {
 # =============================================================================
 # For each fungal species, take the locations of its records and union the host
 # sets of those locations. A fungus with no georeferenced record gets the empty
-# set -- correctly, since we have no geographic evidence for it at all.
+# set.
 
 say("\n[4] Rolling locations up to fungal species")
 
@@ -458,7 +394,7 @@ poss_by_grain <- lapply(setNames(nm = names(grain_lists)), possible_hosts_at_gra
 # are possible (possible == 1); ANY host x fungus pair that does not appear in
 # this file has possible == 0. The `possible` column is retained so the schema
 # is self-describing. The full denominator remains n_host_species x
-# n_named_fungal_species = 382,160 cells.
+# n_named_fungal_species cells.
 #
 # n_records_supporting counts the fungus's georeferenced Canadian records (rows
 # of `emf`, the same unit as the Eltonian occurrence counts) that fall inside
@@ -491,10 +427,8 @@ say("    possible cells at grain (a): ", format(nrow(output1), big.mark = ","),
 # =============================================================================
 # SECTION 6.  OUTPUT 2 - grain sensitivity
 # =============================================================================
-# How much of the full matrix is geographically possible, as the definition of
-# "co-occurrence" is relaxed from a point-in-polygon test to a shared ecozone?
-# If the answer is highly grain-dependent, the filter is not a stable quantity
-# and should not be used as a headline denominator.
+# The number and proportion of full-matrix cells that are possible at each
+# grain.
 
 say("\n[6] Output 2: grain sensitivity")
 
@@ -535,24 +469,16 @@ for (i in seq_len(nrow(output2)))
 # =============================================================================
 # SECTION 7.  OUTPUT 3 - the effort-limitation diagnostic
 # =============================================================================
-# This is the decisive test. If the size of a fungus's possible-host set keeps
-# growing with the number of records available for it, then the filter is
-# measuring SAMPLING EFFORT, not geography, and the whole approach is
-# uninformative. If it saturates, the filter is measuring something real.
-#
-# Two pieces of evidence:
+# How the size of each fungus's possible-host set changes with the number of
+# records available for it:
 #   7a. the observed relationship between set size and record count;
-#   7b. rarefaction -- subsample k records per species and see whether the
-#       curve flattens. Rarefaction is the cleaner test because it holds the
-#       species constant and varies only the effort.
+#   7b. rarefaction: subsample k records per species and recompute set size.
 
 say("\n[7] Output 3: effort-limitation diagnostic")
 
 # ---- 7a. Observed set size vs effort ----------------------------------------
-# n_records is the record count (the effort axis the brief specifies).
-# n_locations is included alongside it because records at the same coordinate
-# add no geographic information at all, so it is the effort that actually
-# matters for this estimator.
+# n_records is the number of records; n_locations the number of distinct
+# coordinates among them.
 poss_a <- poss_by_grain[["a_point_in_range"]]
 
 output3_effort <- tibble::tibble(
@@ -565,8 +491,7 @@ output3_effort <- tibble::tibble(
 
 readr::write_csv(output3_effort, file.path(out_dir, "geo_host_set_size_by_effort.csv"))
 
-# Spearman correlation: a rank correlation, because the relationship is very
-# unlikely to be linear and record counts are heavily right-skewed.
+# Spearman rank correlations.
 rho_records   <- suppressWarnings(stats::cor(output3_effort$n_records,
                                              output3_effort$n_possible_hosts,
                                              method = "spearman"))
@@ -581,13 +506,11 @@ say("    Spearman rho (possible hosts vs n locations) : ", round(rho_locations, 
 # replacement), union the host sets of the sampled locations, and record the
 # size. Repeat RAREFY_REPS times and average.
 #
-# Two species sets are reported, because they answer different questions:
-#   "all_eligible" - every species with at least k records. The species set
-#                    changes with k, so the curve confounds effort with which
-#                    species are included.
-#   "n_ge_20"      - only species with >= 20 records, i.e. the SAME species at
-#                    every k. This is the clean saturation test, and the one to
-#                    read.
+# Two species sets are reported:
+#   "all_eligible" - every species with at least k records (the species set
+#                    changes with k);
+#   "n_ge_20"      - only species with >= 20 records (the same species at
+#                    every k).
 
 set.seed(SEED)  # re-seed here so the rarefaction is reproducible on its own
 
@@ -636,8 +559,8 @@ output3_rare <- dplyr::bind_rows(
 
 readr::write_csv(output3_rare, file.path(out_dir, "geo_host_set_size_rarefaction.csv"))
 
-# Saturation summary: the proportional gain in mean set size from k=10 to k=20,
-# for the constant species set. A curve that has saturated shows a small gain.
+# The proportional gain in mean set size from k = 10 to k = 20, for the
+# n_ge_20 species set.
 sat <- dplyr::filter(output3_rare, species_set == "n_ge_20")
 gain_10_20 <- with(sat, mean_hosts[k == 20] / mean_hosts[k == 10] - 1)
 full_mean_ge20 <- mean(output3_effort$n_possible_hosts[output3_effort$n_records >= 20L])
@@ -702,19 +625,11 @@ ggplot2::ggsave(file.path(out_dir, "geo_host_set_size_effort.png"), fig,
 # =============================================================================
 # SECTION 8.  OUTPUT 4 - sanity check against the observed pairs
 # =============================================================================
-# Every host x fungus pair actually observed in the data ought to be
-# geographically possible: the fungus was recorded somewhere, and the host was
-# recorded with it. A pair flagged impossible therefore indicates a failure
-# somewhere OTHER than the interaction record -- most likely a BIEN range that
-# does not cover where the fungus was found, or a coordinate error.
-#
-# We separate three distinct failure modes, because they mean different things:
-#   no_bien_range        - the host has no modelled range at all, so the test
-#                          cannot be run (a coverage gap, not a range error)
-#   fungus_no_georef     - the fungus has no georeferenced Canadian record, so
-#                          it has no geography to test against
-#   range_or_coord_error - both sides testable, and the test failed. THIS is the
-#                          rate that bounds the reliability of the exercise.
+# Tests whether each observed host x fungus pair is geographically possible at
+# grain (a). Pairs that fail are classed by reason:
+#   no_bien_range        - the host has no modelled range, so the test cannot run
+#   fungus_no_georef     - the fungus has no georeferenced Canadian record
+#   range_or_coord_error - both sides testable, and the test failed
 
 say("\n[8] Output 4: observed pairs that are flagged impossible")
 
@@ -750,7 +665,7 @@ for (i in seq_len(nrow(reason_tally)))
               reason_tally$reason[i], reason_tally$n[i],
               100 * reason_tally$n[i] / n_obs))
 
-# The testable subset is the honest denominator for a "range-map error rate".
+# Failure rate among the testable pairs.
 testable <- dplyr::filter(output4, host_has_range, fungus_has_georef)
 n_testable      <- nrow(testable)
 n_testable_fail <- sum(!testable$geo_possible)
@@ -764,23 +679,13 @@ say("    of those, geographically impossible: ", n_testable_fail,
 # SECTION 9.  OUTPUT 5 - recomputed fill statistics
 # =============================================================================
 # The headline Eltonian numbers, recomputed against the geographically-possible
-# denominator at each grain, alongside the full-matrix values.
-#
-# TWO NUMERATORS ARE REPORTED, and the difference matters:
+# denominator at each grain, alongside the full-matrix values. Two numerators:
 #   numerator_all      - every observed pair (the filled cells of the full
-#                        matrix in eltonian_summary.csv), matching the full-matrix
-#                        analysis. Some of these are NOT in the possible set
-#                        (Output 4), so the fill rate can in principle exceed
-#                        what the possible set alone would allow. Directly
-#                        comparable to the manuscript.
-#   numerator_possible - only the observed pairs that are geographically
-#                        possible at that grain. Internally consistent, but no
-#                        longer directly comparable.
-#
-# The singleton statistic is reported two ways for the same reason: as a share
-# of observed pairs (this does NOT change with the denominator -- it is a
-# property of the observed data) and as a share of denominator cells (which
-# does).
+#                        matrix in eltonian_summary.csv);
+#   numerator_possible - only the observed pairs that are possible at that
+#                        grain.
+# The singleton statistic is given as a share of observed pairs and as a share
+# of denominator cells.
 
 say("\n[9] Output 5: recomputed fill statistics")
 
@@ -839,17 +744,12 @@ for (i in seq_len(nrow(output5)))
 # =============================================================================
 # SECTION 10.  OUTPUT 6 - headline numbers, in one tidy file
 # =============================================================================
-# Everything below is already printed to run_log.txt, but the manuscript and the supplemental
-# materials need to READ these values rather than have them typed in, so they
-# are collected here as a metric/value table like every other summary file in
-# the project.
+# The headline numbers as a metric/value table (also printed to run_log.txt).
 
 say("\n[10] Output 6: headline numbers for the manuscript and SM1")
 
-# Cells removed at grain (a) purely because a whole row or column is empty --
-# a fungus with no georeferenced record, or a host with no modelled range.
-# These are missing data rather than geography, and the share matters because
-# it bounds how much of the filter's effect is genuinely geographic.
+# Cells removed at grain (a) because a whole row or column is empty: a fungus
+# with no georeferenced record, or a host with no modelled range.
 n_hosts_no_range  <- n_host_species - length(hosts_with_range)
 n_cells_removed_a <- n_matrix_cells - sum(lengths(poss_by_grain[["a_point_in_range"]]))
 n_cells_structural <- n_fungi_no_georef * n_host_species +

@@ -12,14 +12,13 @@
 #   preserved and living specimens; no geospatial issue), waits for it, saves
 #   the zip in data_raw/gbif/, imports it, and writes the imported table to
 #   gbif_ckpt. Needs GBIF_USER, GBIF_PWD and GBIF_EMAIL in .Renviron; without
-#   them it warns and returns NULL, as before. Returns the imported table.
+#   them it warns and returns NULL. Returns the imported table.
 #
 #   The archived download used for the manuscript is doi:10.15468/dl.92rns5.
-#   This is the last branch of Step 6 of the former 09_linnean.R, unchanged.
 # =============================================================================
 
 acquire_gbif_specimens <- function(gbif_ckpt) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A06 GBIF specimen download", NA_character_), add = TRUE)
   stop_if_offline("GBIF occurrence download of Canadian fungal specimens",
                   file.path(paths$gbif_dir, "<GBIF key>.zip"),

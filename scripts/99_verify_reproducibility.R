@@ -50,7 +50,7 @@
 #
 # OPTIONS (environment variables)
 #   ECM_REPRO_CHECKPOINTS=true   also fingerprint data_derived/checkpoints/
-#                                (~920 MB of API/parse caches). Off by default:
+#                                (API and parsing caches). Off by default:
 #                                caches are regenerated from live services, so
 #                                they differ legitimately and add noise.
 # =============================================================================

@@ -4,16 +4,12 @@
 # PURPOSE
 #   Defines acquire_bien2_ranges(), which makes sure the BIEN2 modelled range
 #   shapefile of every native Canadian EcM host species is in
-#   data_raw/bien2_ranges/ (from biendata.org; Moulatlet et al. 2025, PNAS:
-#   "General laws of biodiversity: Climatic niches predict plant range size and
-#   ecological dominance globally"). Sourcing this file runs nothing; the
-#   function is called by analysis/07_host_range_rasters.R before it builds
-#   the rasters. The host species come from the analysis (06), which is why
-#   this is called from 07 rather than run first on its own.
+#   data_raw/bien2_ranges/ (from biendata.org; Moulatlet et al. 2025). Sourcing
+#   this file runs nothing; the function is called by
+#   analysis/07_host_range_rasters.R, with the host species from 06.
 #
-#   This is the former 07_bien2_ranges.R, unchanged except that it is wrapped
-#   in a function. Species whose shapefile is on disk, or which the log records
-#   as settled, are skipped. Any other species would be downloaded only if
+#   Species whose shapefile is on disk, or which the log records as settled,
+#   are skipped. Any other species would be downloaded only if
 #   downloads are switched on (ECM_ALLOW_DOWNLOADS=true); otherwise the run
 #   stops and names the species.
 #
@@ -40,7 +36,7 @@
 # =============================================================================
 
 acquire_bien2_ranges <- function() {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A05 BIEN2 range maps", NA_character_), add = TRUE)
 
   # ---- Paths -------------------------------------------------------------------

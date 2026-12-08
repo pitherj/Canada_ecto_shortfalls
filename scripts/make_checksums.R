@@ -6,9 +6,9 @@
 #   (relative to data_raw/), its size in bytes, and its SHA-256 checksum. A
 #   checksum is a fingerprint of a file's contents: change a single byte and the
 #   checksum changes. Anyone holding a copy of the raw data can therefore
-#   confirm that every file, including the 12 GB GlobalFungi matrix, is the same
-#   one these results were produced from (Part F, task F2 of the November 2026
-#   audit). preflight_check.R compares the raw files against this list.
+#   confirm that every file, including the 13 GB GlobalFungi matrix, is the same
+#   one these results were produced from. preflight_check.R compares the raw
+#   files against this list.
 #
 #   Left out, because they are records about the data that change by design,
 #   not data: CHECKSUMS.csv itself, DOWNLOAD_LOG.csv, RETRIEVAL_DATES.csv,
@@ -18,7 +18,7 @@
 #   Only when the raw data change on purpose (a new download). The script will
 #   not replace an existing CHECKSUMS.csv unless ECM_CHECKSUMS_OVERWRITE=true,
 #   so a damaged or altered raw file cannot be silently written into the list.
-#   Runtime: a few minutes (it reads every byte of about 16 GB).
+#   Runtime: a few minutes (it reads every byte of about 18 GB).
 #
 # HOW TO RUN (from the project root, in a terminal)
 #   Rscript scripts/make_checksums.R

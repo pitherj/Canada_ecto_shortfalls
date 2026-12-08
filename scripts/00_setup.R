@@ -50,6 +50,6 @@ for (d in c(paths$checkpoints, paths$figures, paths$values_dir, paths$tables_dir
 
 # ---- Load the primary EcM dataset if it exists ------------------------------
 # `emf` is the combined, EcM-filtered GlobalFungi + GenBank record table
-# produced by 04_combine_ecm_dataset.R. Group 0 scripts that build it run before
-# it exists, so loading is conditional. See read_emf_data() in 00_helpers.R.
+# produced by 04_combine_ecm_dataset.R. The scripts that build it (01-04) run
+# before it exists, so loading is conditional. See read_emf_data() in 00_helpers.R.
 if (file.exists(paths$emf_data)) emf <- read_emf_data()

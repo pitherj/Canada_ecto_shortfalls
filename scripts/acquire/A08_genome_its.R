@@ -23,8 +23,7 @@
 #   cache (the archived state), nothing is searched or downloaded. Otherwise
 #   the two acquire_ functions download only if downloads are switched on
 #   (ECM_ALLOW_DOWNLOADS=true); if not, the run stops and names what is
-#   missing. These are Steps 2 and 3 of the former 15b_darwinian_sh_match.R,
-#   unchanged.
+#   missing.
 # =============================================================================
 
 # ---- Small helper: normalize a strain code for comparison --------------------
@@ -39,8 +38,8 @@ norm_strain <- function(x) gsub("[^a-z0-9]", "", tolower(x))
 #   (a) a field equal to the strain code after normalization, OR
 #   (b) for codes of 5+ characters, a field that contains the code (or is
 #       contained in it), e.g. "S238N" inside "S238N-H82".
-# Rule (b) is not applied to short codes, where "109" would wrongly match
-# "1094". The record's title is deliberately not searched, for the same reason.
+# Rule (b) is not applied to short codes ("109" would match "1094"); the
+# record's title is not searched.
 strain_matches <- function(fields, strain) {
   s <- norm_strain(strain)
   f <- norm_strain(fields)
@@ -118,11 +117,9 @@ search_one <- function(g) {
                    ok        = strain_matches(sn[keep], g$strain))
   })
 
-  # Rank the strain-verified records. Records whose title says they include
-  # ITS2 come first, because only ITS2 is used for SH assignment and a longer
-  # ITS1-only record would otherwise win (this happened for Cenococcum
-  # geophilum 1.58). Within that, the longest record wins; the accession
-  # breaks any remaining tie so the choice is the same on every run.
+  # Rank the strain-verified records: records whose title says they include
+  # ITS2 first (only ITS2 is used for SH assignment), then the longest; the
+  # accession breaks any remaining tie, so the choice is the same on every run.
   cand <- cand |>
     dplyr::filter(ok, length <= MAX_ITS_LENGTH) |>
     dplyr::mutate(has_its2_title = grepl(
@@ -145,7 +142,7 @@ search_one <- function(g) {
 }
 
 acquire_genome_its_links <- function(to_search, lookup, lookup_path) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A08 genome ITS links (NCBI)", NA_character_), add = TRUE)
   stop_if_offline(paste0("GenBank ITS links for ", nrow(to_search),
                          " MycoCosm genomes (e.g. ", to_search$taxon_name[1], ")"),
@@ -169,7 +166,7 @@ acquire_genome_its_links <- function(to_search, lookup, lookup_path) {
 }
 
 acquire_genome_its_seqs <- function(missing_acc, cache, seq_cache_path) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A08 genome ITS sequences (NCBI)", NA_character_), add = TRUE)
   stop_if_offline(paste0(length(missing_acc), " genome ITS sequences (e.g. ",
                          missing_acc[1], ")"), seq_cache_path, "NCBI GenBank (Entrez)")

@@ -2,12 +2,10 @@
 # 16_prestonian.R  —  Prestonian shortfall: temporal data coverage
 # =============================================================================
 # PURPOSE
-#   Do the EcM fungal taxa in our Canadian dataset appear in BioTIME, the
-#   global database of biodiversity time series? The share that does not
-#   measures the Prestonian shortfall: how little of the temporal change in
-#   EcM fungal communities is documented. For matched taxa, STUDY_ID and study
-#   metadata show whether the records are true time series (more than one
-#   year at a location) and which realm and biome they come from.
+#   Matches the EcM taxa in our Canadian dataset against BioTIME fungal
+#   studies (species by exact name, and genera), and for matched taxa counts
+#   the years sampled at each location (repeat sampling) and records each
+#   study's realm and biome. Methods: SM1, "Prestonian shortfall".
 #
 # INPUTS
 #   emf (04)
@@ -69,7 +67,7 @@ biotime_csv_path <- paths$biotime_meta
 # downloaded 5 March 2026 (data_raw/RETRIEVAL_DATES.csv). The download address
 # carries no version, so a future download may be a later release; the download
 # log (data_raw/DOWNLOAD_LOG.csv) and data_raw/CHECKSUMS.csv record exactly
-# which file was fetched (audit task F3).
+# which file was fetched.
 BIOTIME_RDS_URL  <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=raw_rds"
 BIOTIME_META_URL <- "https://biotime.st-andrews.ac.uk/dl_request.php?dl=metadata_csv"
 
@@ -100,9 +98,8 @@ names(biotime_data) <- tolower(names(biotime_data))
 if (!is.null(biotime_meta)) names(biotime_meta) <- tolower(names(biotime_meta))
 
 # ---- Step 2: Identify fungi studies via metadata ----------------------------
-# Filter metadata to studies where both 'taxa' and 'organisms' contain "fungi".
-# This is the primary filter — more reliable than filtering the main data by a
-# taxon column, and avoids loading all non-fungal records into the analysis.
+# Filter metadata to studies where both 'taxa' and 'organisms' contain
+# "fungi".
 
 if (is.null(biotime_meta)) {
   stop(
@@ -173,10 +170,8 @@ bt_ecm_records <- dplyr::filter(bt_fungi, valid_name %in% matched_names)
 n_matched_records <- nrow(bt_ecm_records)
 
 # ---- Step 5: Spatial-temporal assessment ------------------------------------
-# For each matched taxon, determine whether there are repeat observations at
-# the same location across multiple years. Group by (valid_name, latitude,
-# longitude) and count distinct years — locations with n_years > 1 represent
-# genuine time-series sampling.
+# For each matched taxon, count distinct years at each (valid_name, latitude,
+# longitude); n_years > 1 marks repeat sampling at a location.
 
 if (n_matched_records > 0) {
 

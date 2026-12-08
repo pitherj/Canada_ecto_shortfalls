@@ -2,9 +2,10 @@
 # render_all.R  —  Render the manuscript and both Supplemental Materials
 # =============================================================================
 # PURPOSE
-#   Render manuscript/manuscript.qmd (PDF and Word, as set in its YAML),
-#   manuscript/supplemental_SM1.qmd and manuscript/supplemental_SM2.qmd (HTML)
-#   in one step, then check every rendered document for a missing value.
+#   Render manuscript/manuscript.qmd, manuscript/supplemental_SM1.qmd and
+#   manuscript/supplemental_SM2.qmd in one step, to every format set in each
+#   document's YAML (manuscript: PDF and Word; SM1 and SM2: HTML, PDF and Word),
+#   then check every rendered document for a missing value.
 #   The documents read their numbers from data_derived/ as they render, so a
 #   number that cannot be found appears as "NA". Tables 1-4 already stop the
 #   render if they contain NA (assert_no_na() in manuscript.qmd); this script

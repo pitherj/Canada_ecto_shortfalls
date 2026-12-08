@@ -75,18 +75,10 @@ ecor_dir <- file.path(paths$data_raw, "ecoregions")
 # =============================================================================
 
 # ---- 2a. Simplify + dissolve the Canada boundary ----------------------------
-# The detailed GADM provincial/territorial polygons (about 4 million vertices)
-# are simplified, then dissolved into a single national outline, to keep file
-# size and processing cost down.
-#
-# This outline is not only a basemap. It also decides what counts as "in
-# Canada": it sets `coord_in_canada` in 04_combine_ecm_dataset.R, masks the
-# host rasters (07, 21), defines Canada's climate space (20) and filters the
-# GBIF specimens plotted in Figure S5 (25). So the simplification must be
-# small. The tolerance is 1 km, applied in the equal-area Albers projection
-# (`crs_albers`, units metres) so it is the same distance everywhere. That
-# moves the outline by at most about 1 km, which the 2 km buffer used in 04
-# absorbs.
+# The GADM provincial/territorial polygons are simplified, then dissolved into a
+# single national outline. The tolerance is 1 km, applied in the equal-area
+# Albers projection (`crs_albers`, units metres) so it is the same distance
+# everywhere.
 SIMPLIFY_TOLERANCE_M <- 1000
 
 if (!(file.exists(paths$canada_bound))) {

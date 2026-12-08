@@ -8,7 +8,7 @@
 #   analysis/03_genbank_sh_assignment.R before it processes the sequences.
 #
 # WHAT THE FUNCTION DOES
-#   Steps 1-3b of the former 03_genbank.R, unchanged:
+#   Four steps:
 #     Step 1   search GenBank and freeze the list of record IDs (UIDs);
 #     Step 2   fetch the FASTA sequences;
 #     Step 3   fetch the metadata (esummary);
@@ -31,8 +31,7 @@
 # SEARCH
 #   "Canada"[All Fields] AND "Fungi"[Organism]
 #    AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields])
-#   NCBI has no search field for a record's collection country, so "Canada" is
-#   matched anywhere in the record, including submitter addresses.
+#   "Canada" is matched anywhere in the record (see Step 1).
 #
 # DOWNLOAD COMPLETENESS
 #   Records returned are compared with records requested; failed batches are
@@ -40,11 +39,11 @@
 #   once its check has passed, so a failed run cannot leave a truncated file
 #   for a later run to adopt. If a file exists but is incomplete, only the
 #   missing records are fetched and appended (re-downloading everything would
-#   mix retrieval dates). Why these guards exist: repro/CHANGELOG.md.
+#   mix retrieval dates).
 # =============================================================================
 
 acquire_genbank_canada <- function() {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A02 GenBank Canadian records (NCBI)", NA_character_), add = TRUE)
   # ---- Raw GenBank snapshot files (data_raw/snapshots/) -----------------------
   gb_ids_path        <- paths$snap_gb_ids
@@ -60,30 +59,18 @@ acquire_genbank_canada <- function() {
   }
 
   # ---- Batch-download completeness guards (Steps 1, 2, 3) ---------------------
-  # Steps 1-3 retrieve records from NCBI in batches, and a batch can fail on a
-  # transient network or server error. Because these steps are skipped when
-  # their checkpoint exists, a checkpoint written with records missing would be
-  # reused on every later run and the loss would become permanent. The three
-  # constants below, together with the guards and the repair path in Steps 2, 3
-  # and 3b, prevent that: failed batches are retried, records returned are
-  # compared with records requested, and a checkpoint is written only once it is
-  # complete. (History: repro/CHANGELOG.md.)
+  # Failed batches are retried, records returned are compared with records
+  # requested, and a checkpoint is written only once complete.
   #
-  # GB_FETCH_MAX_ATTEMPTS — how many times a single batch is tried before it is
-  #   declared failed. NCBI's eutils endpoints time out sporadically under load
-  #   and the same request usually succeeds on a repeat, so retrying (rather than
-  #   skipping) is the correct first response to a failed batch.
-  # GB_FETCH_RETRY_PAUSE — seconds to wait before retrying. The wait is
-  #   multiplied by the attempt number (3s, 6s, 9s, 12s), so the script backs off
-  #   politely if NCBI is rate-limiting rather than merely glitching.
-  # GB_MAX_MISSING_FRAC — the fraction of REQUESTED records a step may still be
-  #   short of, after retries, before it is treated as broken. The tolerance is
-  #   not zero because a handful of UIDs can legitimately vanish between the
-  #   search and the fetch (NCBI occasionally withdraws or suppresses a record).
-  #   It is deliberately set far below the size of one batch: a single lost
-  #   200-record batch is 0.33% of a 60,911-record pull, comfortably above 0.1%,
-  #   so losing even one whole batch trips the guard. A batch that exhausts its
-  #   retries is fatal regardless of this fraction (see gb_assert_fetch_complete).
+  # GB_FETCH_MAX_ATTEMPTS — how many times a batch is tried before it is
+  #   declared failed.
+  # GB_FETCH_RETRY_PAUSE — seconds to wait before retrying, multiplied by the
+  #   attempt number (3s, 6s, 9s, 12s).
+  # GB_MAX_MISSING_FRAC — the fraction of requested records a step may still be
+  #   short of, after retries, before it stops. Set below the size of one
+  #   200-record batch (0.33% of a 60,911-record pull), so losing one whole
+  #   batch trips it. A batch that exhausts its retries is fatal regardless
+  #   (see gb_assert_fetch_complete).
   GB_FETCH_MAX_ATTEMPTS <- 5L
   GB_FETCH_RETRY_PAUSE  <- 3
   GB_MAX_MISSING_FRAC   <- 0.001
@@ -131,7 +118,8 @@ acquire_genbank_canada <- function() {
   # ---- Small local helper: the completeness guard ------------------------------
   # Compares records actually returned against records requested and stops with an
   # informative error if the step came up short. Modelled on the
-  # SH_MAX_UNMATCHED_FRAC coverage gate in Step 5. Two independent trip
+  # SH_MAX_UNMATCHED_FRAC coverage gate in Step 5 of 03_genbank_sh_assignment.R.
+# Two independent trip
   # conditions:
   #   (a) any batch exhausted its retries — a known, located loss;
   #   (b) the shortfall exceeds GB_MAX_MISSING_FRAC — catches partial returns that
@@ -193,18 +181,12 @@ acquire_genbank_canada <- function() {
 
   # ---- Small local helper: confirm, one record at a time, that NCBI really has
   # ---- no sequence for a UID ---------------------------------------------------
-  # A batch fetch that comes up short WITHOUT raising an error has two possible
-  # causes, and they must not be conflated:
-  #   (a) records were lost in transit — the defect this script exists to prevent;
-  #   (b) the record genuinely has no retrievable sequence. GenBank's WGS and TLS
-  #       "master" records are the usual case: an accession ending 00000000 is a
-  #       project-level container that indexes component sequences but holds none
-  #       itself, so a FASTA request for it correctly returns an empty body.
-  # This helper separates the two by re-requesting each UID ON ITS OWN. A record
-  # requested individually cannot be a casualty of a batch dropout, so an empty
-  # response to a single-record request is a property of the record. Anything that
-  # does come back is a genuine recovery and is returned for appending; anything
-  # that errors on every attempt is still fatal.
+  # A short batch fetch that raised no error is either (a) records lost in
+  # transit or (b) records with no retrievable sequence (for example WGS/TLS
+  # "master" records, accessions ending 00000000). Each UID is re-requested on
+  # its own: an empty reply to a single-record request means (b). Anything that
+  # comes back is returned for appending; anything that errors on every attempt
+  # is fatal.
   gb_confirm_no_sequence <- function(uids) {
     confirmed <- character(0L)
     chunks    <- character(0L)
@@ -294,11 +276,6 @@ acquire_genbank_canada <- function() {
     if (nrow(idx) == 0L) empty else idx
   }
 
-  # Note: canonicalize_host() is defined in 00_setup.R and applied at Step 6
-  # below to the GenBank `host_taxon` column. The same function is used at
-  # consumption time by 21_eltonian_canada.R, 20_hutchinsonian.R, and
-  # 25_sampling_maps.R for the GlobalFungi host fields.
-
   # ---- Report last fetch (if log exists) --------------------------------------
 
   if (file.exists(gb_fetch_log)) {
@@ -309,8 +286,7 @@ acquire_genbank_canada <- function() {
 
   # NCBI's nuccore database has no field for collection country: a [Country]
   # tag is silently run as [All Fields]. The query therefore says [All Fields]
-  # explicitly. It returns the same records as the former "Canada"[Country]
-  # query, so the saved UID list (gb_ids_path) is still valid.
+  # explicitly.
   search_query <- paste(
     '"Canada"[All Fields]',
     'AND "Fungi"[Organism]',
@@ -347,11 +323,8 @@ acquire_genbank_canada <- function() {
 
     all_ids <- unique(all_ids)
 
-    # Completeness guard. The UID list is the reference every later completeness
-    # check is measured against, so a short list here would quietly redefine what
-    # "complete" means for the whole pipeline. Nothing is written until this
-    # passes, so a failed search cannot leave a truncated gb_ids_path behind for a
-    # later run to adopt as the frozen list.
+    # Completeness guard. The UID list is the reference for every later
+    # completeness check; nothing is written until this passes.
     gb_assert_fetch_complete(length(all_ids), n_total, n_failed_batches,
                              "UID search")
 
@@ -368,12 +341,8 @@ acquire_genbank_canada <- function() {
     all_ids <- readLines(gb_ids_path)
   }
 
-  # Guard: a 0-hit search is almost always a malformed query (e.g. an
-  # unbalanced quote in search_query) rather than a genuine absence of
-  # records, and silently proceeding produces empty checkpoints at every
-  # downstream step until Step 5's coverage check fails on NaN. Fail loudly
-  # here instead. If GenBank really has 0 matching records, delete
-  # gb_ids_path and re-run to get past this guard.
+  # Guard: stop on a 0-hit search (usually a malformed query). If GenBank
+  # really has 0 matching records, delete gb_ids_path and re-run.
   if (length(all_ids) == 0L) {
     stop(
       "GenBank search returned 0 UIDs — likely a malformed search_query.\n",
@@ -383,34 +352,25 @@ acquire_genbank_canada <- function() {
     )
   }
 
-  # UIDs confirmed by an EARLIER run to have no retrievable sequence (see
-  # gb_confirm_no_sequence() above). They are excluded from the "still missing"
-  # sets so that a permanently sequence-less record is not re-requested on every
-  # run. The ceiling check at the end of Step 3b still audits the whole list, so
-  # this cannot become a quiet dumping ground.
+  # UIDs confirmed by an earlier run to have no retrievable sequence
+  # (gb_confirm_no_sequence()). Excluded from the "still missing" sets so they
+  # are not re-requested; the ceiling check at the end of Step 3b still counts
+  # them.
   gb_known_no_seq <- if (file.exists(gb_nosequence_path))
     as.character(readr::read_csv(gb_nosequence_path, show_col_types = FALSE,
                                  progress = FALSE)$uid) else character(0L)
 
   # ---- Step 2: Batch-fetch FASTA sequences ------------------------------------
   #
-  # Two paths, chosen automatically from what is already on disk:
-  #
+  # Two paths, chosen from what is already on disk:
   #   FIRST RUN  (no FASTA checkpoint) — fetch a sequence for every UID.
-  #   REPAIR RUN (FASTA checkpoint present) — fetch ONLY the sequences missing
-  #     from it and APPEND them. Sequences already held are never re-requested.
-  #     That restraint is deliberate and matters for more than speed: re-fetching
-  #     a record risks silently picking up a sequence or annotation that its
-  #     submitter has revised since the original pull, which would turn the
-  #     dataset into a mixture of two retrieval dates and make any before/after
-  #     comparison uninterpretable.
+  #   REPAIR RUN (FASTA checkpoint present) — fetch only the missing sequences
+  #     and append them. Sequences already held are never re-requested, so the
+  #     snapshot keeps one retrieval date.
   #
-  # Sequences are requested by UID but arrive keyed by ACCESSION, so working out
-  # which UIDs still lack a sequence needs the UID -> accession map, which lives
-  # in the metadata checkpoint built by Step 3. On a first run that map does not
-  # exist yet; on a repair run it may itself be short. Step 2 therefore repairs
-  # every gap it can currently resolve and DEFERS any UID whose accession is not
-  # yet known. Step 3b below revisits the deferred set once metadata is complete.
+  # Sequences arrive keyed by accession, so finding which UIDs lack one needs
+  # the UID -> accession map from the metadata checkpoint (Step 3). UIDs whose
+  # accession is not yet known are deferred to Step 3b.
 
   if (!file.exists(gb_fasta_path)) {
 
@@ -418,20 +378,15 @@ acquire_genbank_canada <- function() {
             format(length(all_ids), big.mark = ","), " records.")
     seq_res <- gb_fetch_sequences(all_ids)
 
-    # Write to a ".partial" sibling and rename only after the guard has passed.
-    # This is what stops a genuinely failed run from leaving a truncated file
-    # that the if (!file.exists(...)) test above would accept as complete on the
-    # next run — the exact mechanism by which the original loss became permanent.
+    # Written to a ".partial" file and renamed only after the guard passes.
     fasta_partial <- paste0(gb_fasta_path, ".partial")
     con <- file(fasta_partial, open = "w")
     for (chunk in seq_res$chunks) cat(chunk, file = con)
     close(con)
 
-    # A batch lost outright is always fatal, and the .partial file is left behind
-    # rather than promoted to a checkpoint. An error-free shortfall is NOT fatal
-    # here: it is left to Step 3b, which re-requests each residual record on its
-    # own to distinguish a record that has no sequence from one that was dropped,
-    # and then applies the hard completeness gate.
+    # A batch lost outright is fatal (the .partial file is left behind). An
+    # error-free shortfall is passed to Step 3b, which re-requests each
+    # residual record on its own and then applies the completeness gate.
     if (seq_res$n_failed_batches > 0L)
       gb_assert_fetch_complete(seq_res$n_seq, length(all_ids),
                                seq_res$n_failed_batches, "sequence", fasta_partial)
@@ -539,18 +494,11 @@ acquire_genbank_canada <- function() {
 
   # ---- Step 3b: Reconcile the two checkpoints and assert completeness ---------
   #
-  # Runs on every invocation, and is the step that makes the pair of checkpoints
-  # self-healing. Two jobs:
-  #
-  #   1. Now that the metadata is complete, every UID's accession is known, so any
-  #      sequence gap Step 2 had to defer can finally be identified and filled.
-  #   2. Assert that both checkpoints now account for the full frozen UID list,
-  #      with no duplicates. These are the checks whose absence let 3,001 records
-  #      go missing unnoticed in the original pull: a checkpoint that does not
-  #      reach the UID list is not allowed to be used.
-  #
-  # Cost when everything is already complete is a couple of seconds (reading the
-  # two checkpoints), which is a fair price for the guarantee.
+  # Runs every time (a few seconds when complete). Two jobs:
+  #   1. With the metadata complete, every UID's accession is known, so any
+  #      sequence gap deferred by Step 2 is identified and filled.
+  #   2. Stop unless both checkpoints account for the full frozen UID list,
+  #      with no duplicates.
 
   meta_idx      <- gb_meta_index(gb_meta_path)
   have_acc      <- gb_fasta_accessions(gb_fasta_path)
@@ -574,9 +522,8 @@ acquire_genbank_canada <- function() {
             " sequences still missing once metadata was complete — fetching.")
     seq_res <- gb_fetch_sequences(still_missing)
 
-    # A batch that errored on every attempt is fatal, full stop — there is no
-    # legitimate reading of that, and tolerating it is what caused the original
-    # loss. Only an error-free shortfall is allowed to proceed to confirmation.
+    # A batch that errored on every attempt is fatal; only an error-free
+    # shortfall goes on to confirmation.
     if (seq_res$n_failed_batches > 0L)
       gb_assert_fetch_complete(seq_res$n_seq, length(still_missing),
                                seq_res$n_failed_batches, "deferred sequence top-up")
@@ -605,9 +552,7 @@ acquire_genbank_canada <- function() {
                 " on the individual retry.")
 
       if (length(conf$confirmed) > 0L) {
-        # Persist rather than merely warn, so the exclusion is auditable — the
-        # same treatment given to genus-ambiguous ties (gb_ambiguous_path) and to
-        # unmatched SH codes in 02_globalfungi_canada.R.
+        # Written to file, not only warned about.
         no_seq_new <- gb_meta_index(gb_meta_path) |>
           dplyr::filter(uid %in% conf$confirmed) |>
           dplyr::left_join(
@@ -621,9 +566,7 @@ acquire_genbank_canada <- function() {
           ) |>
           dplyr::mutate(confirmed_on = format(Sys.Date()))
 
-        # Accumulate: a record confirmed on an earlier run must stay in the file,
-        # otherwise it would drop out of gb_known_no_seq and be re-requested (and
-        # re-confirmed) forever.
+        # Accumulated across runs, so confirmed records are not re-requested.
         no_seq_tbl <- if (file.exists(gb_nosequence_path))
           dplyr::bind_rows(
             readr::read_csv(gb_nosequence_path, show_col_types = FALSE,
@@ -641,10 +584,7 @@ acquire_genbank_canada <- function() {
   }
 
   # Records confirmed to have no sequence are excluded from the completeness
-  # requirement below — but only after the individual confirmation above, and only
-  # up to a hard ceiling. If a large number of records suddenly claim to have no
-  # sequence, that is a systemic problem, not a handful of master records, and it
-  # must not be laundered through this exemption.
+  # requirement below, up to a hard ceiling.
   n_no_sequence <- if (file.exists(gb_nosequence_path))
     nrow(readr::read_csv(gb_nosequence_path, show_col_types = FALSE,
                          progress = FALSE)) else 0L

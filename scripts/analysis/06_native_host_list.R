@@ -3,13 +3,12 @@
 # =============================================================================
 # PURPOSE
 #   List the plant species that are (a) EcM hosts according to FungalRoot, by
-#   either of two routes (HOST DETERMINATION below), (b) native to Canada
-#   according to the Native Species Resolver (NSR), and (c) recorded in
-#   Canada by BIEN. No growth-form restriction: herbs count as fully as trees.
-#   Each species also gets a growth form (tree, shrub, herb...) as descriptive
-#   metadata, from BIEN traits, then GIFT, then the congener mode; species
-#   none of these resolves are "unknown" (Steps 5-7c). This list is the denominator of possible
-#   host interactions in the Eltonian analysis.
+#   either of two routes (05), (b) native to Canada according to the Native
+#   Species Resolver (NSR), and (c) recorded in Canada by BIEN. Each species
+#   also gets a growth form (tree, shrub, herb...), from BIEN traits, then
+#   GIFT, then the congener mode; species none of these resolves are
+#   "unknown" (Steps 5-7c). The list is the host denominator of the Eltonian
+#   analysis. Methods: SM1, "Native Canadian EcM host species".
 #
 # INPUTS
 #   data_derived/clean_fungalroot_species.csv          species route (05)
@@ -22,18 +21,15 @@
 #
 # OUTPUTS
 #   Raw snapshots (data_raw/snapshots/; written once, then only read):
-#   bien_nsr_native_species.csv     — EVERY BIEN Canada species queried, with
-#                                      the NSR native_status returned for it
-#                                      (expensive; independent of FungalRoot).
+#   bien_nsr_native_species.csv     — every BIEN Canada species queried, with
+#                                      the NSR native_status returned for it.
 #                                      Natives are derived on read. A file in the
 #                                      older natives-only format is still
 #                                      accepted, with a warning.
 #   bien_ecm_growthforms.csv        — growth form trait data from BIEN
-#   bien_ecm_growthforms_queried.csv — the species actually SENT to BIEN for the
-#                                      file above. BIEN returns nothing for a
-#                                      species it has no data on, so this is the
-#                                      only way to tell "no data" from "never
-#                                      asked" or "batch lost".
+#   bien_ecm_growthforms_queried.csv — the species sent to BIEN for the file
+#                                      above (BIEN returns nothing for a species
+#                                      it has no data on)
 #   gift_growthforms.csv            — growth form trait data from GIFT
 #                                     (used only for species lacking BIEN data)
 #   data_derived/ecm_native_canada_host_species.csv
@@ -55,48 +51,36 @@
 #   A05 onward.
 #
 # WORKFLOW
-# Workflow:
-#   1.  Load the FungalRoot species-level table (occurrence route) AND the
-#       Table S2 genus-level table (genus route) — see NOTE
+#   1.  Load the FungalRoot species-level table (occurrence route) and the
+#       Table S2 genus-level table (genus route)
 #   2.  Query BIEN for all plant species with distributions in Canada
 #   3.  Filter to native Canadian species using NSR (batched, 500 spp/request)
 #   3b. Remove named hybrids (is_hybrid_name() in 00_helpers.R)
-#   4a. Merge host names VASCAN treats as one species (after selection, Step 4)
 #   4.  Select hosts: native species satisfying the species rule directly,
 #       OR whose genus qualifies under the Table S2 genus rule (always
-#       recomputed fresh — see NOTE)
-#   4b. Flag host_confidence (occurrence-only hosts in non-EcM genera = lower)
+#       recomputed)
+#   4a. Merge host names VASCAN treats as one species
+#   4b. Flag host_confidence
 #   5.  Retrieve growth forms from BIEN trait database
-#   6.  Join growth forms to host species table
+#   6.  One growth form per species (modal value; ties flagged)
+#   7.  Join growth forms to host species table
 #   7a. Impute missing growth_form from GIFT trait 1.2.1
 #   7b. Congener-modal fallback for any growth_form still missing
-#   7c. Record any growth_form still missing after 7a/7b as "unknown"
+#   7b2. Settle BIEN ties
+#   7c. Record any growth_form still missing as "unknown"
+#   7d. Merge herbaceous labels into "herb"
 #
 # HOST DETERMINATION
-#
-# NOTE on EcM-host determination:
-# Host status is derived from TWO independent routes, combined with OR:
-#   (a) SPECIES ROUTE: data_derived/clean_fungalroot_species.csv (produced by
-#       05_fungalroot_hosts.R from GBIF DwC-A occurrence-level "Mycorrhiza
-#       type" records). A species qualifies directly if FungalRoot carries
-#       >=1 unambiguous EcM-positive occurrence record for it (see
-#       EM_POSITIVE_LABELS in 05_fungalroot_hosts.R).
-#   (b) GENUS ROUTE: data_derived/clean_fungalroot_genera_table_s2.csv
-#       (produced by 05_fungalroot_hosts.R from FungalRoot's own published
-#       Supplementary Table S2 genus-level recommendation). A species
-#       qualifies if its genus is in this table (called "EcM" or "EcM-AM"),
-#       even if that species has no occurrence-level record of its own.
-# A native Canadian species is selected into this script's output if EITHER
-# route applies. `evidence_source` records which route(s) actually applied
-# ("occurrence", "table_s2", or "both").
+#   A native species is selected if its own FungalRoot occurrence record
+#   qualifies (clean_fungalroot_species.csv) OR its genus is in
+#   clean_fungalroot_genera_table_s2.csv. `evidence_source` records which
+#   route(s) applied ("occurrence", "table_s2", or "both").
 #
 # DOWNLOAD COMPLETENESS (Steps 3, 5, 7a)
-#   A failed batch would cost ~500 species (NSR) or ~200 species (BIEN), and
-#   because these steps are checkpointed the loss would be permanent. So they
-#   retry a failed batch, stop the script if records are still missing
-#   afterwards, and write each checkpoint only once its check has passed. See
-#   fetch_with_retry(), assert_fetch_complete() and
-#   write_checkpoint_atomically() in 00_setup.R; history in repro/CHANGELOG.md.
+#   These steps retry a failed batch, stop the script if records are still
+#   missing afterwards, and write each checkpoint only once its check has
+#   passed. See fetch_with_retry(), assert_fetch_complete() and
+#   write_checkpoint_atomically() in 00_helpers.R.
 #
 # RUNTIME (first run)
 #   - Step 2 (BIEN_list_country) ~5 min
@@ -120,15 +104,12 @@ library(sf)
 
 sf::sf_use_s2(FALSE)
 
-# Note: an earlier copy of clean_host_name() lived here but was never called;
-# host-name cleaning is now centralized in canonicalize_host() (00_setup.R).
 
 native_ckpt     <- paths$snap_bien_native  # raw snapshot (data_raw/snapshots)
 growthform_ckpt <- paths$snap_bien_growth  # raw snapshot
 gift_gf_ckpt    <- paths$snap_gift_growth  # raw snapshot
-# Companion to growthform_ckpt: the list of species actually SENT to BIEN. BIEN
-# returns nothing for a species it has no trait data for, so without this the
-# checkpoint cannot distinguish "no data" from "never asked" (or "batch lost").
+# Companion to growthform_ckpt: the list of species sent to BIEN, so that
+# "no data" can be told apart from "never asked".
 growthform_queried_ckpt <- paths$snap_bien_growth_queried  # raw snapshot
 
 # ---- Step 1: FungalRoot species table (occurrence route) + Table S2 genus
@@ -157,11 +138,8 @@ if (file.exists(native_ckpt)) {
       !is.na(native_ckpt_tbl$native_status) & native_ckpt_tbl$native_status == "N"
     ]
   } else {
-    # Older format: natives ONLY, with no record of which species
-    # were queried. It is therefore impossible to tell from the file whether an
-    # NSR batch failed and its ~500 species were silently dropped. The file is
-    # still usable, so the pipeline is not blocked, but the limitation must not
-    # pass unremarked.
+    # Older format: natives only, with no record of which species were
+    # queried, so its completeness cannot be checked. Used with a warning.
     native_species <- native_ckpt_tbl$species
     warning(
       "bien_nsr_native_species.csv is in the legacy natives-only format.\n",
@@ -188,11 +166,8 @@ if (file.exists(native_ckpt)) {
 }
 
 # ---- Step 3b: Remove hybrids from the native flora ---------------------------
-# A named hybrid (e.g. "Betula x sargentii") is a cross between two species, not
-# a species, and the same hybrid can appear under two spellings ("Betula
-# xsargentii"), counting twice. Hybrids are therefore removed before hosts are
-# selected (Part C, task C2). The test is is_hybrid_name() in 00_helpers.R,
-# which explains the rule. The numbers removed are saved as values below.
+# Named hybrids are removed before hosts are selected (is_hybrid_name() in
+# 00_helpers.R). The numbers removed are saved as values below.
 native_is_hybrid <- is_hybrid_name(native_species)
 native_hybrids   <- native_species[native_is_hybrid]
 native_species   <- native_species[!native_is_hybrid]
@@ -214,10 +189,8 @@ hybrid_hosts_dropped <- sort(union(
   intersect(native_hybrids, demonstrated_species),
   native_hybrids[sub(" .*", "", native_hybrids) %in% genus_qualifying_s2]))
 
-# Spelling duplicates: two names that become identical once spaces and case
-# are ignored would be one species counted twice. With hybrids removed none
-# are expected; if a future download brings one, the run stops so it can be
-# examined rather than counted twice.
+# Spelling duplicates: the run stops if two names become identical once spaces
+# and case are ignored.
 spelling_key <- tolower(gsub("\\s+", "", em_canada_species))
 if (anyDuplicated(spelling_key))
   stop("Host names that differ only in spacing or case: ",
@@ -225,22 +198,16 @@ if (anyDuplicated(spelling_key))
              collapse = ", "))
 
 # ---- Step 4a: Merge names that VASCAN treats as one species -----------------
-# The same plant can reach the list under two names, e.g. Helianthemum
-# canadense and Crocanthemum canadense, because BIEN and NSR accept both. Each
-# host name is looked up in VASCAN (the Database of Vascular Plants of Canada,
-# the checklist NSR itself uses for Canadian native status); the lookup is a
-# raw snapshot (acquire_vascan_names(), A04). Rule:
+# Each host name is looked up in VASCAN (raw snapshot; acquire_vascan_names(),
+# A04). Rule:
 #   - a name VASCAN resolves unambiguously (one match, one accepted name) takes
 #     that accepted species (genus and epithet; a subspecies counts as its
 #     species); a name VASCAN does not hold, or resolves ambiguously, keeps
 #     its own name;
 #   - host names that resolve to the same accepted species are merged into
-#     one: the one that IS the accepted name is kept (or, if none is, the
+#     one: the one that is the accepted name is kept (or, if none is, the
 #     first alphabetically), and the others are recorded in synonyms_merged.
-# Names are never renamed to a species that is not already on the list, so a
-# plain name change (e.g. Kobresia myosuroides -> Carex myosuroides) does not
-# alter which FungalRoot route a species qualifies by. Part F (follow-up to
-# Part C, task C2) of the November 2026 audit.
+# Names are never renamed to a species that is not already on the list.
 vascan_ckpt <- paths$snap_host_vascan
 vascan <- if (file.exists(vascan_ckpt)) readr::read_csv(vascan_ckpt, show_col_types = FALSE) else NULL
 if (is.null(vascan) || length(setdiff(em_canada_species, vascan$searched_name))) {
@@ -285,14 +252,11 @@ evidence_lookup <- data.frame(species = em_canada_species) |>
   dplyr::select(species, evidence_source)
 
 # ---- Step 4b: Host confidence -----------------------------------------------
-# host_confidence is "lower" for a species that entered the list ONLY through a
-# FungalRoot occurrence record (evidence_source "occurrence") while FungalRoot's
-# own genus table (Table S2) classes its genus as something other than EcM or
-# EcM-AM (e.g. AM, ErM, NM-AM). Every other species is "higher". The genus call
-# is kept in genus_call_table_s2 (NA if Table S2 does not list the genus; such
-# a genus is not "classed as something other", so its species stay "higher").
-# Results that use the host list are reported for all hosts and for the
-# higher-confidence hosts (21, 22; Part C, task C2).
+# host_confidence is "lower" for a species that entered the list only through a
+# FungalRoot occurrence record (evidence_source "occurrence") while Table S2
+# classes its genus as something other than EcM or EcM-AM. Every other species
+# is "higher", including those whose genus Table S2 does not list. The genus
+# call is kept in genus_call_table_s2 (NA if Table S2 does not list the genus).
 genus_calls_all <- readr::read_csv(paths$fungalroot_genus_all, show_col_types = FALSE)
 evidence_lookup <- evidence_lookup |>
   dplyr::mutate(Genus = sub(" .*", "", species)) |>
@@ -312,11 +276,8 @@ if (file.exists(growthform_ckpt)) {
 
   growthforms_raw <- readr::read_csv(growthform_ckpt, show_col_types = FALSE)
 
-  # Unlike NSR, BIEN returns 0..n trait rows per species — a species with no
-  # trait data simply contributes nothing. "Rows returned" is therefore NOT a
-  # completeness test, and the checkpoint alone cannot say which species were
-  # asked about. That is what the companion "queried" file records. Its absence
-  # means this checkpoint predates completeness tracking.
+  # BIEN returns 0..n trait rows per species, so the companion "queried" file
+  # records which species were asked about.
   if (file.exists(growthform_queried_ckpt)) {
     queried_before <- readr::read_csv(growthform_queried_ckpt,
                                       show_col_types = FALSE)$species
@@ -438,8 +399,6 @@ if (n_na_gf_remaining > 0L) {
 # such congeners, or they are themselves tied, it takes its GIFT growth form;
 # failing both it is recorded as "unknown" (Step 7c). Labels are compared after
 # merging "herb*"/"forb" into "herb" and "tree*" into "tree" (see Step 7d).
-# Congeners come first because GIFT alone gets several of these species wrong
-# (e.g. Salix bebbiana and S. planifolia, shrubs that GIFT calls trees).
 norm_gf <- function(x) dplyr::case_when(x %in% c("herb*", "forb") ~ "herb",
                                         x == "tree*" ~ "tree", TRUE ~ x)
 if (any(host_species_table$bien_tie)) {
@@ -473,19 +432,15 @@ if (any(host_species_table$bien_tie)) {
 
 # ---- Step 7c: Species no source resolves -----------------------------------
 # A species for which BIEN, GIFT and the congener fallback all give no growth
-# form is recorded as "unknown", with growth_form_source "none". Growth form
-# is descriptive only: it sets the tree / non-tree split, and an "unknown"
-# species counts as non-tree there.
+# form is recorded as "unknown", with growth_form_source "none".
 unresolved_gf <- is.na(host_species_table$growth_form)
 host_species_table$growth_form[unresolved_gf]        <- "unknown"
 host_species_table$growth_form_source[unresolved_gf] <- "none"
 
 # ---- Step 7d: One label for herbaceous plants ---------------------------------
-# BIEN records herbaceous growth forms under three labels: "herb", "herb*" and
-# "forb" (BIEN does not document what the asterisk marks). They are reported as
-# one category, "herb". The label as received is kept in growth_form_raw, so
-# nothing is lost. This is done after Steps 7a-7c, so the GIFT and congener
-# fill-ins work from exactly the labels they always have.
+# "herb", "herb*" and "forb" are reported as one category, "herb". The label
+# as received is kept in growth_form_raw. Done after Steps 7a-7c, so those
+# steps use the labels as received.
 host_species_table <- host_species_table |>
   dplyr::mutate(growth_form_raw = growth_form,
                 growth_form = dplyr::if_else(growth_form %in% c("herb*", "forb"),
@@ -543,17 +498,12 @@ dv_italic_list <- function(x) {
     paste0(paste(x[-length(x)], collapse = ", "), " and ", x[length(x)]) else x
 }
 
-# What excluding the label "EcM, AM undetermined" costs (SM1, SM2 row E3).
-# This mirrors the "EcM,AM" block above. A species counts as having the label
-# as its "only EcM evidence" if it carries that label and no unambiguous EcM
-# label. Worldwide, species whose genus already qualifies through Table S2
-# (the genus route) are set aside, leaving the species the label alone would
-# admit; how many of those are in genera Table S2 calls "AM" is also counted.
-# Among native Canadian plants: how many have the label as their only EcM
-# evidence, how many of those are not already hosts, and how many of those
-# are in genera Table S2 classes as other than EcM or EcM-AM (the rule that
-# makes a host "lower confidence", row E13). Names are matched exactly, as for
-# "EcM,AM" above.
+# What excluding the label "EcM, AM undetermined" costs (SM1, SM2 row E3),
+# computed as for "EcM,AM" above: species carrying that label and no
+# unambiguous EcM label, worldwide (excluding genera that qualify through
+# Table S2, and counting those in genera Table S2 calls "AM") and among native
+# Canadian plants (not already hosts; in genera Table S2 classes as other than
+# EcM or EcM-AM). Names are matched exactly.
 dv_undet_only <- setdiff(unique(dv_raw$binomial[dv_raw$MycorrhizalType %in% "EcM, AM undetermined"]),
                          unique(dv_raw$binomial[dv_raw$MycorrhizalType %in%
                            c("EcM", "EcM, no AM colonization", "ErM,EcM")]))
@@ -566,8 +516,7 @@ dv_undet_added  <- sort(setdiff(dv_undet_native, dv_hs$species))
 dv_undet_call   <- dv_genus_call(dv_undet_added)
 dv_undet_nonecm <- sum(!is.na(dv_undet_call) & !dv_undet_call %in% c("EcM", "EcM-AM"))
 
-# Lower-confidence hosts in genera Table S2 calls ericoid mycorrhizal ("ErM";
-# SM1). A single EcM record for such a species is doubtful evidence.
+# Lower-confidence hosts in genera Table S2 calls ericoid mycorrhizal ("ErM").
 dv_low_erm <- dv_hs |>
   dplyr::filter(host_confidence == "lower", genus_call_table_s2 %in% "ErM")
 dv_low_erm_genera <- dv_low_erm |>

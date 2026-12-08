@@ -2,12 +2,13 @@
 # 10_linnean.R  —  Linnean shortfall: taxonomic richness; Table S4
 # =============================================================================
 # PURPOSE
-#   How many EcM fungal taxa are recorded in Canada, at each taxonomic level,
-#   and how does this compare with the global inventory of known EcM genera?
-#   Species-level assignment rates are reported per source (the proportion of
-#   SH codes with a species-level UNITE name, for GlobalFungi and GenBank).
-#   Also builds Table S4: EcM genera documented in Canada by GBIF specimens
-#   but absent from our dataset, each checked by sequence matching (Step 6b).
+#   Counts the EcM fungal taxa recorded in Canada at each taxonomic level,
+#   compares the observed genera with the FungalTraits EcM genus list, and
+#   reports species-level assignment rates per source (the proportion of SH
+#   codes with a species-level UNITE name, for GlobalFungi and GenBank). Also
+#   builds Table S4: EcM genera documented in Canada by GBIF specimens but
+#   absent from our dataset, each checked by sequence matching (Step 6b).
+#   Methods: SM1, "Linnean shortfall".
 #
 #   Workflow: 1. richness counts (SH codes, genera, species, lineages);
 #   2. GlobalFungi singleton SH codes; 3. observed genera vs the global EcM
@@ -173,10 +174,8 @@ n_gf_sh_total    <- nrow(gf_species_rate)
 pct_gf_sp        <- round(100 * n_gf_sh_with_sp / n_gf_sh_total, 1)
 
 # --- 4b. GenBank: total EcM sequence records ---------------------------------
-# Every retained GenBank record cleared the 98.5% vsearch identity threshold by
-# construction (see 03_genbank_sh_assignment.R), so no additional identity filter is applied
-# here — we simply report the total record count. The `identity` column
-# (vsearch alignment identity) is summarised below for reference only.
+# Every retained GenBank record already passed the 98.5% vsearch threshold
+# (03), so no further identity filter is applied here.
 
 gb_all <- dplyr::filter(emf, source == "GenBank")
 n_gb_total <- nrow(gb_all)
@@ -192,8 +191,8 @@ gb_sh_with_sp    <- gb_all |>
 pct_gb_sh_sp <- round(100 * gb_sh_with_sp / gb_sh_total, 1)
 
 # --- 4b.5 Overlap of ALL SH codes (named + unnamed) between GF and GenBank ----
-# Used to compute the dark fraction for source-exclusive and shared subsets
-# (Table S4 in the SI). gf_all and gb_all are already defined above.
+# Used to compute the dark fraction for source-exclusive and shared subsets.
+# gf_all and gb_all are already defined above.
 # Exclude NA sh_code (genus-resolved GenBank rows) so it is not counted as a
 # spurious "GenBank-only" SH in the set operations below.
 gf_all_sh <- unique(gf_all$sh_code[!is.na(gf_all$sh_code)])
@@ -222,8 +221,8 @@ n_sp_sh_total   <- n_sp_sh_shared + n_sp_sh_gf_only + n_sp_sh_gb_only
 
 # --- 4d. Overlap of unique named species (epithet-level) between GF and GenBank ----
 # Unique named species are the distinct UNITE species epithets carried by the
-# named-species SH codes above. Multiple SH codes can share an epithet (see
-# Table S2 caption), so these counts are lower than and not simply derivable
+# named-species SH codes above. Multiple SH codes can share an epithet, so
+# these counts are lower than and not simply derivable
 # from the SH-level counts in 4c.
 gf_sp_names <- gf_all |>
   dplyr::filter(!is.na(species), !grepl("_sp$", species)) |>
@@ -243,9 +242,9 @@ n_sp_gb_only  <- length(setdiff(gb_sp_names, gf_sp_names))
 # Query GBIF for preserved/living fungal specimens in Canada, then filter to
 # EcM genera using our observed genus list. Checkpointed to avoid re-querying.
 #
-# Prerequisites: GBIF credentials in environment variables:
-#   gbif_user, gbif_pwd, gbif_email
-# Set these with usethis::edit_r_environ() or Sys.setenv().
+# A fresh download (only when no zip is in data_raw/gbif/ and downloads are
+# switched on) needs GBIF_USER, GBIF_PWD and GBIF_EMAIL in .Renviron; set them
+# with usethis::edit_r_environ().
 
 if (file.exists(gbif_ckpt)) {
   # na = "NA": only the literal "NA" written by write_csv() is missing. An empty
@@ -286,16 +285,11 @@ if (file.exists(gbif_ckpt)) {
 # Species-level GBIF specimen records are split into two sets:
 #   - records of genera present in our Canadian sequence dataset ("with
 #     sequence data"; paths$gbif_ecm);
-#   - records of EcM genera whose name does NOT appear in our dataset
+#   - records of EcM genera whose name does not appear in our dataset
 #     (paths$gbif_ecm_nosequence). These genera are the Table S4 candidates.
 # A GBIF genus counts as EcM only if FungalTraits lists it as EcM (the genus
-# rule of classify_ecm() in 00_setup.R). The two-thirds family rule used for
-# our sequence records is NOT applied to GBIF genera: a named specimen genus
-# that FungalTraits does not list is usually either a synonym of a listed
-# genus (e.g. Midotis for Wynnella) or not EcM at all (e.g. Galera, a
-# saprotroph in Hymenogastraceae, a family that passes the rule). For a
-# sequence with no genus label, by contrast, the family is the only
-# information available.
+# rule of classify_ecm() in 00_helpers.R); the family rule is not applied to
+# GBIF genera.
 
 if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
 
@@ -324,39 +318,28 @@ if (!is.null(gbif_raw) && nrow(gbif_raw) > 0) {
   candidate_genera <- sort(unique(gbif_ecm_nosequence$genus))
 
   # ---- Step 6b: Table S4 -- check each candidate genus by sequence ------------
-  # A genus name can be missing from our data even though the fungus is there
-  # under another name (a synonym, or a genus UNITE files differently). Names
-  # cannot settle this automatically, so sequences do. For each candidate genus:
+  # For each candidate genus:
   #   1. Download its fungal ITS records from GenBank, worldwide ("Genus"
-  #      [Organism] plus the ITS terms used in 03_genbank_sh_assignment.R), with each
-  #      record's location field and coordinates. Only records added to
-  #      GenBank on or before the date of our main GenBank download are used,
-  #      so that every count describes GenBank as it stood when our dataset
-  #      was built (the date is read from the main download's fetch log).
-  #      Cached in
-  #      paths$table_s4_genbank_dir; a genus not yet in the cache is downloaded
-  #      automatically.
+  #      [Organism] plus the ITS terms used in 03_genbank_sh_assignment.R), with
+  #      each record's location field and coordinates, limited to records added
+  #      on or before the date of our main GenBank download (read from its
+  #      fetch log). Cached in paths$table_s4_genbank_dir; a genus not yet in
+  #      the cache is downloaded automatically.
   #   2. Assign each sequence's ITS2 to a UNITE SH with the rule used for our
-  #      own data (assign_its2_to_sh() in 00_setup.R: ITSx, vsearch at 98.5%).
+  #      own data (assign_its2_to_sh() in 00_helpers.R: ITSx, vsearch at 98.5%).
   #   3. Sort the genus into the first category that applies:
   #      a. "In our data under another name": at least MIN_SEQS_IN_OUR_SHS of
-  #         its sequences fall in SHs present in our Canadian dataset. Two, not
-  #         one, so that a single misidentified GenBank record cannot decide it.
+  #         its sequences fall in SHs present in our Canadian dataset.
   #      b. "Canadian ITS sequences in GenBank, not in our dataset": at least one
-  #         record passes the GenBank location rule of 04_combine_ecm_dataset.R
-  #         (location field begins "Canada", or no field and coordinates
-  #         inside Canada).
+  #         record passes the GenBank location rule of 04_combine_ecm_dataset.R.
   #      c. "ITS sequences exist, none from Canada".
   #      d. "No ITS sequences found".
-  # Categories b-d are the gaps listed in Table S4. Figure S5 plots c and d as
+  # Categories b-d are listed in Table S4. Figure S5 plots c and d as
   # "without sequence data" (paths$gbif_ecm_nosequence_confirmed).
 
   MIN_SEQS_IN_OUR_SHS <- 2L
-  # GenBank records downloaded per genus, at most. Candidate genera are absent
-  # from our data and usually have few records; the cap only prevents a very
-  # large genus from making the download impractical. Records longer than
-  # MAX_ITS_LENGTH are whole genomes or scaffolds, not ITS deposits, and are
-  # not downloaded.
+  # Maximum GenBank records downloaded per genus. Records longer than
+  # MAX_ITS_LENGTH are not downloaded.
   MAX_SEQS_PER_GENUS <- 1000L
   MAX_ITS_LENGTH     <- 5000L
 

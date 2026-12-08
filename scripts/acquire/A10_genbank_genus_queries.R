@@ -15,11 +15,9 @@
 #   log with the same query (same cutoff) are not queried again; a genus
 #   logged with a different query is re-downloaded and its old rows replaced.
 #
-#   `cutoff` is the date of our main GenBank download (A02), so that Table S4
-#   describes GenBank as it stood when our dataset was built. GenBank's
-#   [PDAT] field is the date a record was added to GenBank. When the main
-#   download is refreshed, the cutoff moves with it and every genus is
-#   re-queried automatically.
+#   `cutoff` is the date of the main GenBank download (A02); GenBank's [PDAT]
+#   field is the date a record was added. When the main download is
+#   refreshed, the cutoff moves with it and every genus is re-queried.
 #
 #   The candidate genera come from the analysis
 #   (Step 6b of 10), which is why this is a function called from 10.
@@ -30,14 +28,13 @@
 #   stops and names it.
 #
 #   Returns list(qlog, recs): the query log and the record table, including
-#   any rows added. This is part of Step 6b of the former 09_linnean.R,
-#   unchanged.
+#   any rows added.
 # =============================================================================
 
 acquire_genus_queries <- function(candidate_genera, qlog, recs, log_path, rec_path,
                                   seq_path, MAX_SEQS_PER_GENUS, MAX_ITS_LENGTH,
                                   cutoff) {
-  # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
+  # Log every raw file this step writes (record_downloads(), 00_helpers.R).
   on.exit(record_downloads("A10 GenBank genus queries (NCBI)", NA_character_), add = TRUE)
   # gb_summaries(): accession, length, location field and coordinates for a
   # set of GenBank UIDs, in batches of 200.
