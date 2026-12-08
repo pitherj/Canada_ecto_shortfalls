@@ -20,10 +20,6 @@
 #
 # OUTPUTS (data_derived/wallacean/)
 #   wallacean_location_summary.csv     — unique location counts (3 datasets)
-#   wallacean_sampling_intensity.csv   — locations-per-taxon stats (3 datasets)
-#   wallacean_locs_per_sh.csv          — per-SH location counts (dataset col)
-#   wallacean_locs_per_genus.csv       — per-genus location counts (dataset col)
-#   wallacean_locs_per_species.csv     — per-species location counts (dataset col)
 #   wallacean_global_gf_locs_per_species.csv — global GF grid-cell occupancy per
 #                                       named species (30 arc-second cells), for
 #                                       the GlobalFungi-only occupancy analyses
@@ -63,10 +59,6 @@ OUTPUTS <- c(
   "data_derived/wallacean/wallacean_global_gf_locs_per_sh.csv",
   "data_derived/wallacean/wallacean_global_gf_locs_per_species.csv",
   "data_derived/wallacean/wallacean_location_summary.csv",
-  "data_derived/wallacean/wallacean_locs_per_genus.csv",
-  "data_derived/wallacean/wallacean_locs_per_sh.csv",
-  "data_derived/wallacean/wallacean_locs_per_species.csv",
-  "data_derived/wallacean/wallacean_sampling_intensity.csv",
   "figures/Figure-02_wallacean_occupancy.jpg",
   "figures/Figure-02_wallacean_occupancy.png",
   "figures/Figure-02_wallacean_occupancy.tif"
@@ -104,76 +96,11 @@ location_summary <- dplyr::bind_rows(lapply(dataset_names, function(nm) {
 readr::write_csv(location_summary,
                  file.path(paths$out_wallacean, "wallacean_location_summary.csv"))
 
-# ---- 2. Locations per taxon -------------------------------------------------
-
-# Helper: distinct (taxon, lat, lon) → count of unique locations per taxon
-count_locs_per_taxon <- function(df, taxon_col) {
-  df |>
-    dplyr::filter(!is.na(.data[[taxon_col]])) |>
-    dplyr::distinct(.data[[taxon_col]], lat, lon) |>
-    dplyr::count(.data[[taxon_col]], name = "n_locations") |>
-    dplyr::arrange(dplyr::desc(n_locations))
-}
-
-summarise_locs <- function(df, level_name) {
-  tibble::tibble(
-    taxonomic_level     = level_name,
-    n_taxa              = nrow(df),
-    mean_locs           = round(mean(df$n_locations), 2),
-    median_locs         = median(df$n_locations),
-    max_locs            = max(df$n_locations),
-    min_locs            = min(df$n_locations),
-    n_single_location   = sum(df$n_locations == 1L),
-    pct_single_location = round(100 * mean(df$n_locations == 1L), 1)
-  )
-}
-
-all_sh      <- list()
-all_genus   <- list()
-all_species <- list()
-intensity   <- list()
-
-for (nm in dataset_names) {
-  d  <- datasets[[nm]]
-  sh <- count_locs_per_taxon(d, "sh_code")
-  gn <- count_locs_per_taxon(d, "genus")
-  sp <- count_locs_per_taxon(
-    dplyr::filter(d, !is.na(species), !grepl("_sp$", species)), "species"
-  )
-
-  all_sh[[nm]]    <- dplyr::mutate(sh, dataset = nm)
-  all_genus[[nm]] <- dplyr::mutate(gn, dataset = nm)
-  all_species[[nm]] <- dplyr::mutate(sp, dataset = nm)
-
-  intensity[[nm]] <- dplyr::bind_rows(
-    summarise_locs(sh, "SH code"),
-    summarise_locs(gn, "Genus"),
-    summarise_locs(sp, "Species")
-  ) |>
-    dplyr::mutate(dataset = nm) |>
-    dplyr::relocate(dataset)
-}
-
-locs_sh      <- dplyr::bind_rows(all_sh)
-locs_genus   <- dplyr::bind_rows(all_genus)
-locs_species <- dplyr::bind_rows(all_species)
-sampling_intensity <- dplyr::bind_rows(intensity)
-
-readr::write_csv(locs_sh,
-                 file.path(paths$out_wallacean, "wallacean_locs_per_sh.csv"))
-readr::write_csv(locs_genus,
-                 file.path(paths$out_wallacean, "wallacean_locs_per_genus.csv"))
-readr::write_csv(locs_species,
-                 file.path(paths$out_wallacean, "wallacean_locs_per_species.csv"))
-readr::write_csv(sampling_intensity,
-                 file.path(paths$out_wallacean, "wallacean_sampling_intensity.csv"))
-
 # ---- 2b. Occupied 30 arc-second cells per taxon in Canada (GlobalFungi) ------
 # Occupancy at the same grain as the worldwide comparison (Step 5): distinct
 # 30 arc-second grid cells (~1 km^2) per SH code and per named species. These
 # counts feed Table 3, the "fewer than 30" sentence, the Abstract and Figure 2,
-# so Canadian and worldwide occupancy are counted the same way. (The per-taxon
-# location tables above still count distinct coordinates.)
+# so Canadian and worldwide occupancy are counted the same way.
 gf_can <- emf |>
   dplyr::filter(source == "GlobalFungi", coord_in_canada == TRUE,
                 !is.na(lat), !is.na(lon)) |>
@@ -415,10 +342,7 @@ if (file.exists(out_global_gf_sp) && file.exists(out_global_gf_sh)) {
 # they compute nothing themselves.
 dv_wall_loc <- readr::read_csv(file.path(paths$out_wallacean, "wallacean_location_summary.csv"),
                                show_col_types = FALSE)
-dv_wall <- readr::read_csv(file.path(paths$out_wallacean, "wallacean_sampling_intensity.csv"),
-                           show_col_types = FALSE)
 dv_loc <- function(ds, col = "n_unique_locations") dv_wall_loc[[col]][dv_wall_loc$dataset == ds][1]
-dv_wv  <- function(ds, level, col) dv_wall[[col]][dv_wall$dataset == ds & dv_wall$taxonomic_level == level][1]
 
 # Table 3: occupancy of GlobalFungi-only georeferenced Canadian taxa. For each
 # taxonomic level, the quartiles of occupied 30-arc-second cells and the taxa
@@ -470,9 +394,7 @@ write_values(dplyr::bind_rows(
   value_row("locations_genbank", "Unique sampling locations: GenBank", dv_loc("GenBank")),
   value_row("locations_combined", "Unique sampling locations: combined", dv_loc("Combined")),
   value_row("wall_species_n", "GlobalFungi named species with georeferenced records",
-            dv_wv("GlobalFungi", "Species", "n_taxa")),
-  value_row("wall_species_median_locations", "Median sampling locations per GlobalFungi named species",
-            dv_wv("GlobalFungi", "Species", "median_locs")),
+            dv_occ_sp$n),
   value_row("wall_species_median_cells",
             "Median 30 arc-second cells occupied in Canada per GlobalFungi named species", dv_occ_sp$med),
   value_row("occ_sp_n", "Table 3: GlobalFungi named species", dv_occ_sp$n),

@@ -3,3 +3,4 @@
 "2026-11-20 15:03:46","A10 GenBank genus queries (NCBI)",NA,"genbank_genus_queries/genus_query_log.csv",14249,"5b9f09a8135f37226bbee8ccb76976df4d220e58f59f8f3e3425bc579f1ae6c0"
 "2026-11-20 15:03:46","A10 GenBank genus queries (NCBI)",NA,"genbank_genus_queries/genus_records.csv",313639,"15fe83a0ab55061bac6269d4683c2d509829b61d48823388b88de573863fb151"
 "2026-11-20 15:03:46","A10 GenBank genus queries (NCBI)",NA,"genbank_genus_queries/genus_sequences.fasta",4164839,"c180e1521c2a5477c76250a342f1856c5b8bdb8a2b718bb3af82a2bbefe90733"
+"2026-12-07 23:20:49","A04 VASCAN accepted names: VASCAN v37.17 on GBIF (CC0), published 2026-08-04","https://api.gbif.org/v1/species?datasetKey=3f8a1297-3259-4700-91fc-acc4170b27ce","snapshots/host_names_vascan.csv",22399,"26eac8039028eade6d963385ea93a3c736683f1a24753676cf4e8a681b0d6caa"

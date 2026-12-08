@@ -62,7 +62,7 @@ This route is expected to reproduce the published results exactly.
 
 Prerequisites: internet access, API keys in `~/.Renviron` (see API keys
 below), and a writable `data_raw/`. The live services (GenBank, BIEN, NSR,
-GIFT, GBIF) change over time and have no versioned releases, so the results
+GIFT, GBIF, VASCAN) change over time and have no versioned releases, so the results
 will differ from the published ones. Use this only to build a new dataset.
 
 1. Delete (or move away) the raw files you want fetched again.
@@ -112,7 +112,8 @@ flowchart LR
     EMF --> E["21 Eltonian, Canada\n22 Eltonian, global (acquire/A09)\n23 host maps\n24 geographic possibility"]
     HOST["host list (06)\nhost rasters (07)"] --> E
     L --> M["25 sampling maps\nFigures 1, S5"]
-    L & W & P & D & R & H & E & M --> V["data_derived/values/\ndata_derived/tables/"]
+    EMF --> T["26 read-threshold sensitivity\nTable S5"]
+    L & W & P & D & R & H & E & M & T --> V["data_derived/values/\ndata_derived/tables/"]
     V --> DOCS["manuscript, SM1, SM2\n(render_all.R)"]
 ```
 
@@ -155,15 +156,7 @@ flowchart LR
 R package dependencies are managed with [`renv`](https://rstudio.github.io/renv/),
 which records exact package versions in `renv.lock` for a reproducible library.
 
-**First-time setup in this project** (creates `renv.lock` and the private
-library from the currently installed packages):
-
-```r
-install.packages("renv")   # if not already installed
-renv::init()               # then renv::snapshot() to record versions
-```
-
-**Restoring the library on another machine** (once `renv.lock` exists):
+**Restoring the library** (`renv.lock` is included in the project):
 
 ```r
 install.packages("renv")   # if not already installed
@@ -177,14 +170,14 @@ with compiled code may need a compiler toolchain:
 > **Windows**: matching [Rtools](https://cran.r-project.org/bin/windows/Rtools/)
 > for your R version.
 
-The packages the pipeline uses (captured by `renv` on the first snapshot):
+The packages the pipeline uses (exact versions are in `renv.lock`):
 
 ```r
 # core:        here, dplyr, tidyr, readr, purrr, tibble
 # spatial:     sf, terra, tidyterra, geodata, rnaturalearth, foreign
 # figures:     ggplot2, patchwork, scales, colorspace
 # acquisition: rentrez, rgbif, BIEN, NSR, GIFT, httr, readxl
-# misc:        data.table, usethis
+# misc:        data.table, digest, jsonlite, withr
 # rendering:   knitr (manuscript/supplements only)
 ```
 
@@ -215,7 +208,7 @@ ECM_manuscript/
 │   ├── 00_helpers.R              # shared rules and helpers; the offline setting; write_values()
 │   ├── acquire/                  # ALL code that queries an external service (A01–A10);
 │   │                             #   functions only, called by the analysis scripts
-│   ├── analysis/                 # the pipeline, numbered in manuscript order (01–25)
+│   ├── analysis/                 # the pipeline, numbered in manuscript order (01–26)
 │   ├── run_all.R                 # runs analysis/ in order, downloads OFF (Route 2)
 │   ├── run_acquire.R             # the same run with downloads ON (Route 3)
 │   ├── preflight_check.R         # checks everything is in place before a run
@@ -263,6 +256,7 @@ stored here.
 | Figure S5 | `figures/Figure-S5_gbif_specimens.png` (+ grey variant, see below) | `25_sampling_maps.R` |
 | Tables 1–4 | `data_derived/tables/table_1.csv` … `table_4.csv` | 15, 13, 13, 19 |
 | Tables S1–S4 | `data_derived/tables/table_s1.csv` … `table_s4.csv` | 20, 21, 21, 10 |
+| Table S5 | `data_derived/tables/table_read_threshold.csv` | `26_sensitivity_read_threshold.R` |
 | Every number in the text | `data_derived/values/<topic>_values.csv` | the script that computes it |
 
 Figure 5 is a manually assembled schematic composite built from panels taken

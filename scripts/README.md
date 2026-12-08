@@ -14,7 +14,7 @@ force it (see "Running" below) rather than deleting files by hand.
 ## Two kinds of script: getting the data, and analysing it
 
 - **`acquire/`** holds every line of code that queries an external service
-  (NCBI GenBank, GBIF, BIEN, NSR, GIFT, biendata.org, BioTIME, the federal
+  (NCBI GenBank, GBIF, BIEN, NSR, GIFT, VASCAN, biendata.org, BioTIME, the federal
   ecoregion server, GADM, Natural Earth). These files only define functions;
   sourcing one runs nothing.
 - **`analysis/`** never contacts the internet itself. When a step needs raw
@@ -34,7 +34,7 @@ are the data of record.
 | `acquire/A01_spatial.R` | GADM boundaries, Canadian ecoregions, Natural Earth | `01` |
 | `acquire/A02_genbank_canada.R` | Canadian GenBank ITS records (search, sequences, metadata) | `03` |
 | `acquire/A03_fungalroot.R` | FungalRoot archive; GBIF name-backbone matches | `05` |
-| `acquire/A04_native_hosts.R` | BIEN plant list + NSR native status; BIEN and GIFT growth forms | `06` |
+| `acquire/A04_native_hosts.R` | BIEN plant list + NSR native status; VASCAN accepted names (CC0 copy on GBIF); BIEN and GIFT growth forms | `06` |
 | `acquire/A05_bien2_ranges.R` | BIEN2 modelled host ranges | `07` |
 | `acquire/A06_gbif_specimens.R` | GBIF specimen download | `10` |
 | `acquire/A07_biotime.R` | BioTIME data and metadata | `16` |
@@ -100,7 +100,7 @@ the render. Because these are ordinary output files,
 | `awk` | `00_helpers.R`, `02`, `14`, `15` | Column/row subsetting of the multi-gigabyte GlobalFungi matrices |
 | Internet, `ENTREZ_KEY` | `acquire/A02`, `A08`, `A09`, `A10` | Only with downloads on |
 | Internet, GBIF credentials | `acquire/A03`, `A06` | Only with downloads on, and only if the archived zips are absent |
-| Internet (biendata.org; BIEN, NSR, GIFT) | `acquire/A04`, `A05` | Only with downloads on |
+| Internet (biendata.org; BIEN, NSR, GIFT, VASCAN) | `acquire/A04`, `A05` | Only with downloads on |
 
 ## Script sequence (`analysis/`)
 
@@ -129,6 +129,7 @@ the render. Because these are ordinary output files,
 | 23 | `23_eltonian_host_maps.R` | Host-coverage rasters and bivariate map | Figure 4 |
 | 24 | `24_eltonian_geographic_possibility.R` | Sensitivity of the Eltonian matrix denominator to geographic possibility | in-text Eltonian; SM1 |
 | 25 | `25_sampling_maps.R` | Whole-Canada sampling maps | Figures 1, S5 |
+| 26 | `26_sensitivity_read_threshold.R` | Core numbers recomputed at stricter read-count thresholds | Table S5 |
 
 The numbers jump from 07 to 10 so that the shortfall analyses start at 10.
 Each script's header lists its inputs, outputs and when to re-run it.

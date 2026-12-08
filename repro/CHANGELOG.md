@@ -6,6 +6,38 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-12-07 — VASCAN names read from the CC0 copy on GBIF
+
+- **`acquire_vascan_names()` (`acquire/A04_native_hosts.R`) now searches the
+  VASCAN checklist that Canadensys publishes on GBIF (DOI 10.5886/zw3aqw,
+  CC0), through GBIF's species service, instead of the VASCAN website's search
+  service. No result change.** Jason confirmed that the website's data are
+  licensed CC BY-SA 3.0. Its ShareAlike term cannot be met alongside the
+  CC BY-NC 4.0 licence the derived data must carry (because of FungalRoot and
+  the GBIF occurrence download). The snapshot
+  `data_raw/snapshots/host_names_vascan.csv` was rebuilt from VASCAN v37.17
+  (published 4 August 2026; recorded in `DOWNLOAD_LOG.csv`), with the same
+  columns. Re-running `06` gave a byte-identical host list and identical
+  `host_list_values.csv`: the same four name pairs are merged and the list
+  still has 235 species. One name resolves differently but changes nothing:
+  *Salix simulans*, absent from the website search, is found as
+  *Salix* ×*simulans*, which no other host name shares. The website snapshot
+  is kept in `../ECM_manuscript_attic/data_raw_vascan_website_2026-11-18/`.
+
+## 2026-12-07 — Unused per-taxon location tables no longer written
+
+- **`13_wallacean.R` no longer writes `wallacean_locs_per_sh.csv`,
+  `wallacean_locs_per_genus.csv`, `wallacean_locs_per_species.csv` or
+  `wallacean_sampling_intensity.csv`, nor the value
+  `wall_species_median_locations`. No result change.** Nothing read them: no
+  document, table or other script. They counted distinct coordinates per taxon,
+  while the reported occupancy uses 30 arc-second cells. The value
+  `wall_species_n`, which the Abstract uses, is kept, now taken from the
+  Table 3 species count (same definition, same value, 1052). The next
+  `99_verify_reproducibility.R` run will report the four files and
+  `values::wall_species_median_locations` as MISSING against the baseline.
+  That is expected.
+
 ## 2026-12-07 — FungalTraits genus count taken from the paper, not calculated
 
 - **The manuscript's FungalTraits genus count is now fixed text, "10,210 fungal

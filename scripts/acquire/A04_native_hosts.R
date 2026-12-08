@@ -1,8 +1,8 @@
 # =============================================================================
-# A04_native_hosts.R  —  Acquire: native flora and growth forms (BIEN, NSR, GIFT)
+# A04_native_hosts.R  —  Acquire: native flora, growth forms, names (BIEN, NSR, GIFT, VASCAN)
 # =============================================================================
 # PURPOSE
-#   Defines the three download steps used by analysis/06_native_host_list.R.
+#   Defines the four download steps used by analysis/06_native_host_list.R.
 #   Sourcing this file runs nothing. Each function is reached only when the
 #   raw snapshot it produces is missing, and then downloads only if downloads
 #   are switched on (ECM_ALLOW_DOWNLOADS=true); otherwise the run stops and
@@ -26,7 +26,8 @@
 #
 #   acquire_vascan_names(species, vascan_ckpt)
 #     Looks up each host species name in VASCAN, the Database of Vascular
-#     Plants of Canada (https://data.canadensys.net/vascan/), and saves
+#     Plants of Canada, using the CC0 copy Canadensys publishes on GBIF
+#     (DOI 10.5886/zw3aqw; see the comment above the function), and saves
 #     data_raw/snapshots/host_names_vascan.csv: one row per name searched and
 #     per VASCAN match, with VASCAN's taxonomic status and accepted name. 06
 #     uses it to merge host names that VASCAN treats as one species (Part F of
@@ -174,51 +175,75 @@ acquire_gift_growthforms <- function(gift_gf_ckpt) {
 }
 
 # ---- VASCAN accepted names for the host species -----------------------------------
-# VASCAN is the Canadian checklist that the Native Species Resolver itself uses
-# for Canadian native status, so native status and naming come from the same
-# authority. Its search service takes up to 200 names per request (newline-
-# separated) and returns, for each name, every matching VASCAN name with its
-# taxonomic assertion(s): status (accepted, synonym) and accepted name. A name
-# can match more than one VASCAN name (homonyms), and a synonym can point to
-# more than one accepted name ("pro parte"); every such row is kept, so 06 can
-# see the ambiguity and leave those names alone.
+# VASCAN (the Database of Vascular Plants of Canada) is the Canadian checklist
+# that the Native Species Resolver itself uses for Canadian native status, so
+# native status and naming come from the same authority.
+#
+# Which copy of VASCAN, and why: the names are read from the copy of VASCAN
+# that Canadensys publishes on GBIF (dataset key below, DOI 10.5886/zw3aqw),
+# which is released under CC0 (no conditions). The VASCAN website's own search
+# service is licensed CC BY-SA 3.0, whose ShareAlike condition cannot be met
+# alongside the NonCommercial licence our derived data must carry. Checked on
+# 7 December 2026: the two copies give the same host list.
+#
+# How the lookup works: each host name is searched for, as an exact name, in
+# that checklist through GBIF's species service, one name per request. Every
+# matching name is kept, with its taxonomic status (accepted, synonym, ...) and
+# the accepted name it points to. A name can match more than one entry
+# (homonyms, or a "pro parte" synonym that points to several accepted names);
+# every such row is kept, so 06 can see the ambiguity and leave those names
+# alone. The checklist version used is written to DOWNLOAD_LOG.csv.
+VASCAN_GBIF_DATASET <- "3f8a1297-3259-4700-91fc-acc4170b27ce"
+
 acquire_vascan_names <- function(species, vascan_ckpt) {
+  api <- "https://api.gbif.org/v1"
+  stop_if_offline("VASCAN accepted names for the host species (GBIF CC0 copy)", vascan_ckpt,
+                  paste0(api, "/species?datasetKey=", VASCAN_GBIF_DATASET))
+  # The checklist version, read first so the log names the exact release used.
+  ds <- fetch_with_retry(function() jsonlite::fromJSON(
+          paste0(api, "/dataset/", VASCAN_GBIF_DATASET), simplifyVector = FALSE),
+        what = "VASCAN checklist version (GBIF)")
+  if (is.null(ds)) stop("Could not read the VASCAN checklist version from GBIF; nothing saved.",
+                        call. = FALSE)
+  version <- paste0("VASCAN v", ds$version, " on GBIF (CC0), published ", substr(ds$pubDate, 1, 10))
   # Log every raw file this step writes (record_downloads(), 00_helpers.R; audit F3).
-  on.exit(record_downloads("A04 VASCAN accepted names",
-                           "https://data.canadensys.net/vascan/api/0.1/search.json"), add = TRUE)
-  stop_if_offline("VASCAN accepted names for the host species", vascan_ckpt,
-                  "https://data.canadensys.net/vascan/api/0.1/search.json")
+  on.exit(record_downloads(paste("A04 VASCAN accepted names:", version),
+                           paste0(api, "/species?datasetKey=", VASCAN_GBIF_DATASET)), add = TRUE)
+
+  # `%||%`: use b when a field is absent from GBIF's reply.
+  `%||%` <- function(a, b) if (is.null(a)) b else a
   species <- sort(unique(species))
-  batches <- split(species, ceiling(seq_along(species) / 200))
-  rows <- list()
-  for (i in seq_along(batches)) {
-    res <- fetch_with_retry(function() {
-      r <- httr::POST("https://data.canadensys.net/vascan/api/0.1/search.json",
-                      body = list(q = paste(batches[[i]], collapse = "\n")), encode = "form",
-                      httr::timeout(120))
-      httr::stop_for_status(r)
-      jsonlite::fromJSON(httr::content(r, as = "text", encoding = "UTF-8"),
-                         simplifyVector = FALSE)$results
-    }, what = "VASCAN name search", batch_i = i, n_batches = length(batches))
-    if (is.null(res)) stop("VASCAN search failed for batch ", i, "; nothing saved.", call. = FALSE)
-    for (r in res) {
-      if (length(r$matches) == 0L) {
-        rows[[length(rows) + 1L]] <- data.frame(searched_name = r$searchedTerm, n_matches = 0L,
-          match_name = NA, match_rank = NA, status = NA, accepted_name = NA, accepted_id = NA)
-        next
-      }
-      for (m in r$matches) for (a in m$taxonomicAssertions)
-        rows[[length(rows) + 1L]] <- data.frame(searched_name = r$searchedTerm,
-          n_matches = length(r$matches), match_name = m$canonicalName, match_rank = m$taxonRank,
-          status = a$taxonomicStatus, accepted_name = a$acceptedNameUsage,
-          accepted_id = a$acceptedNameUsageID)
+  rows <- vector("list", length(species))
+  for (i in seq_along(species)) {
+    url <- paste0(api, "/species?limit=100&datasetKey=", VASCAN_GBIF_DATASET,
+                  "&name=", utils::URLencode(species[i], reserved = TRUE))
+    res <- fetch_with_retry(function() jsonlite::fromJSON(url, simplifyVector = FALSE),
+                            what = "VASCAN name search (GBIF)", batch_i = i,
+                            n_batches = length(species))
+    if (is.null(res)) stop("VASCAN search failed for '", species[i], "'; nothing saved.",
+                           call. = FALSE)
+    m <- res$results
+    if (length(m) == 0L) {
+      rows[[i]] <- data.frame(searched_name = species[i], n_matches = 0L,
+        match_name = NA, match_rank = NA, status = NA, accepted_name = NA, accepted_id = NA)
+    } else {
+      # For an accepted entry, the accepted name is the entry itself.
+      rows[[i]] <- do.call(rbind, lapply(m, function(x) {
+        accepted <- toupper(x$taxonomicStatus %||% "") == "ACCEPTED"
+        data.frame(searched_name = species[i], n_matches = length(m),
+          match_name    = x$canonicalName %||% NA,
+          match_rank    = tolower(x$rank %||% NA),
+          status        = tolower(x$taxonomicStatus %||% NA),
+          accepted_name = if (accepted) x$scientificName %||% NA else x$accepted %||% NA,
+          accepted_id   = if (accepted) x$key %||% NA else x$acceptedKey %||% NA)
+      }))
     }
-    if (i < length(batches)) Sys.sleep(1)
+    Sys.sleep(0.1)  # be polite to the service
   }
   out <- do.call(rbind, rows)
-  # Every name sent must come back (a lost batch would silently drop names).
+  # Every name sent must come back (a lost request would silently drop names).
   missing <- setdiff(species, out$searched_name)
-  if (length(missing)) stop(length(missing), " names did not come back from VASCAN: ",
+  if (length(missing)) stop(length(missing), " names did not come back from GBIF: ",
                             paste(head(missing, 5), collapse = ", "), call. = FALSE)
   write_checkpoint_atomically(vascan_ckpt, function(tmp) readr::write_csv(out, tmp))
   out

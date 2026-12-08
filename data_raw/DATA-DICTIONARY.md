@@ -10,13 +10,14 @@ pipeline generates goes to `data_derived/` instead.
 >
 > | Subdirectory | Written by | When |
 > |---|---|---|
-> | `bien2_ranges/` | `acquire/A05_bien2_ranges.R` | **every run** — it rewrites `download_log.csv` even when all ranges are already present |
+> | `bien2_ranges/` | `acquire/A05_bien2_ranges.R` | only when a host species' range is not yet downloaded; `download_log.csv` is rewritten only on those runs |
 > | `biotime/` | `16_prestonian.R` | only if the BioTIME `.rds` is absent |
 > | `mycocosm_its/` | `18_darwinian_sequence_match.R` | only when the MycoCosm list contains genomes not yet in the lookup table (always true on a first run, and after a MycoCosm refresh that adds genomes) |
 > | `genbank_genus_queries/` | `10_linnean.R` | only when a Table S4 candidate genus is not yet in its query log |
 >
 > Locking those will abort the pipeline with a "Cannot open file for writing"
-> error. To protect the inputs while keeping the pipeline runnable:
+> error when a download is needed (downloads are switched off by default; see
+> `scripts/run_acquire.R`). To protect the inputs while keeping the pipeline runnable:
 >
 > ```bash
 > chmod -R a-w data_raw
@@ -32,9 +33,10 @@ pipeline generates goes to `data_derived/` instead.
 > new EcM genera enter the dataset (see "Live-query snapshots" below).
 
 Most files were obtained from external sources and copied into this directory.
-A few small base layers (administrative boundaries, ecoregions, Natural Earth,
-FungalTraits) are re-downloaded automatically by `acquire/A01_spatial.R` /
-`04_combine_ecm_dataset.R` if absent, but copies are already present here.
+A few small base layers (administrative boundaries, ecoregions, Natural Earth)
+are re-downloaded automatically by `acquire/A01_spatial.R` if absent, but
+copies are already present here. FungalTraits is a pinned file and is never
+downloaded by the pipeline.
 
 > **Integrity note.** Two large files dominate this directory: the GlobalFungi
 > SH abundance matrix (~13 GB) and the WorldClim climate raster (~1.3 GB). If a
@@ -55,13 +57,12 @@ before any future release, since terms change.
 | BIEN2 host ranges | CC BY 4.0 | ✅ Permitted | Yes |
 | NSR (service + software) | CC BY 4.0 | ✅ Permitted | Yes |
 | WCVP v13 (via POWO) | CC BY 4.0 | ✅ Permitted | Yes |
-| VASCAN | CC0 1.0 | ✅ Unrestricted | Not required |
+| VASCAN (GBIF-hosted checklist) | CC0 1.0 | ✅ Unrestricted | Not required |
 | Natural Earth | Public domain | ✅ Unrestricted | Not required |
 | van Galen et al. (2025) | CC BY 4.0 | ✅ Permitted | Yes |
 | BioTIME (study 460 only) | CC BY | ✅ Permitted | Yes |
 | Ecozones / ecoregions (AAFC) | Open Government Licence – Canada | ✅ Permitted incl. commercial | Yes |
 | GenBank / NCBI | No NCBI-imposed restrictions | ✅ Permitted | Yes |
-| Index Fungorum (32 genus records, Table S4 check) | Not verified | Not yet checked: verify before deposit | Yes |
 | **FungalRoot** | **CC BY-NC 4.0** | ⚠️ Non-commercial only | Yes |
 | **GBIF occurrence download** | **CC BY-NC 4.0** | ⚠️ Non-commercial only | Yes |
 | **GADM** | Academic / non-commercial | ❌ Not without prior permission | Yes |
@@ -127,7 +128,7 @@ data_raw/                                   # external inputs (see permissions n
 │   ├── genus_query_log.csv
 │   ├── genus_records.csv
 │   └── genus_sequences.fasta
-└── snapshots/                                # live-query results (03, 05, 06, 18)
+└── snapshots/                                # live-query results (03, 05, 06, 22)
 ```
 
 ### Records about the raw data (tracked in git)
@@ -174,7 +175,7 @@ documentation rather than reproduced field-by-field here.
 - `country == "Canada"`
 - `barcoding region %in% c("ITS2", "ITSboth")`
 - `manipulated == "NO"`
-- sample substrate not in `c("shoot", "air", "water", "sediment")`
+- `sample_type %in% c("soil", "root")` (`GF_SAMPLE_TYPES_KEPT` in `00_helpers.R`)
 
 then extracts the matching columns/rows from the abundance matrix using `awk`
 and pivots to long format, dropping zero-abundance records.
@@ -459,7 +460,7 @@ genomes to link to GenBank ITS sequences (see the next entry).
 manual copy-and-paste, so it changes whenever the list is refreshed.
 `18_darwinian_sequence_match.R` identifies genomes by `taxon_name` instead. The
 copied names also contain invisible "zero-width space" characters from the web
-page (e.g. before "CIRM-BRFM"); `15b` strips these before use.
+page (e.g. before "CIRM-BRFM"); `18_darwinian_sequence_match.R` strips these before use.
 
 | Field | Type | Description |
 |---|---|---|
@@ -482,7 +483,7 @@ page (e.g. before "CIRM-BRFM"); `15b` strips these before use.
 **Git-ignored**: Yes (all of `data_raw/`)
 
 **Why it exists.** `17_darwinian_name_match.R` matches genomes to species by name, which
-cannot assess UNITE Species Hypotheses (SHs) that have no species name. `15b`
+cannot assess UNITE Species Hypotheses (SHs) that have no species name. `18_darwinian_sequence_match.R`
 instead links each MycoCosm genome in a Canadian EcM genus to an ITS sequence
 deposited in GenBank **for the same strain**, then assigns that sequence to a
 UNITE SH. These two files hold the genome-to-sequence link and the sequences
@@ -510,7 +511,7 @@ then the longest.
 
 | File | Description |
 |---|---|
-| `mycocosm_its_lookup.csv` | One row per genome: the search sent, its outcome, and the chosen ITS accession. Written by `15b`. |
+| `mycocosm_its_lookup.csv` | One row per genome: the search sent, its outcome, and the chosen ITS accession. Written by `18_darwinian_sequence_match.R`. |
 | `mycocosm_its_sequences.fasta` | The ITS sequences for every accession in the lookup with `status = matched`, as downloaded from GenBank. Headers are GenBank's (`>ACCESSION.VERSION description`). Only missing accessions are downloaded on later runs; the download stops with an error, saving nothing, if any requested accession fails to arrive. |
 
 #### `mycocosm_its_lookup.csv` — fields
@@ -531,9 +532,9 @@ then the longest.
 | `retrieved_on` | date | Date the automatic search ran (YYYY-MM-DD) | No |
 | `notes` | character | When several records passed the strain check, the other accessions; for manual rows, how the accession was found | Yes |
 
-**Integrity** (first build, 14 November 2026): 186 rows (one per MycoCosm
-genome in a Canadian EcM genus, the same set as `17_darwinian_name_match.R`). Statuses:
-128 `matched`, 38 `no_verified_hit`, 20 `no_strain_code`. The FASTA holds 127
+**Integrity** (files of 14 November 2026): 188 rows (one per MycoCosm
+genome searched in a Canadian EcM genus). Statuses:
+130 `matched`, 38 `no_verified_hit`, 20 `no_strain_code`. The FASTA holds 129
 sequences, one fewer than the matched rows, because two *Laccaria bicolor*
 S238N genome versions share one accession.
 
@@ -744,7 +745,7 @@ documentation (naturalearthdata.com) for definitions of these unused fields.
 ## GBIF physical specimen occurrence download
 
 **Location**: `data_raw/gbif/`
-**Source**: GBIF occurrence download API, via `rgbif::occ_download()` in `10_linnean.R`
+**Source**: GBIF occurrence download API, via `rgbif::occ_download()` in `acquire/A06_gbif_specimens.R`, called by `10_linnean.R`
 **Citation**: GBIF.org GBIF Occurrence Download (Kingdom Fungi, Canada,
 PRESERVED/LIVING specimens).
 **Licence**: CC BY-NC 4.0 — the most restrictive licence among the 294 constituent datasets; verified via the GBIF download record for DOI 10.15468/dl.92rns5
@@ -803,7 +804,7 @@ absent.
 
 **Why it exists.** Table S4 lists EcM genera with Canadian GBIF specimens that
 are absent from our sequence dataset. To tell a real gap from a genus present
-under another name, `09` assigns each candidate genus's GenBank ITS sequences
+under another name, `10_linnean.R` assigns each candidate genus's GenBank ITS sequences
 to UNITE SHs and compares them with ours (sequence matching, so no taxonomic
 authority is needed). These files hold the downloaded GenBank records.
 
@@ -826,7 +827,7 @@ responses, synonym table, `09b` query cache) are in
 
 **Location**: `data_raw/snapshots/` (moved from `data_derived/checkpoints/` on 14 November 2026)
 
-Five inputs come from web services rather than downloadable files. Each
+Six inputs come from web services rather than downloadable files. Each
 script writes its query results here on a first run (when the file is absent)
 and only reads them afterwards. One exception: `acquire/A09_genbank_global.R` keeps global
 GenBank records for every EcM genus in the dataset, so when the genus list
@@ -845,15 +846,15 @@ deposited in the Borealis archive for that reason (see `ARCHIVING.md`).
 |---|---|---|---|---|
 | **NCBI GenBank** (Entrez) | `acquire/A02_genbank_canada.R` | Canadian fungal ITS records and their metadata | `genbank_emf_canada_ids.txt` (UID list), `genbank_emf_canada.fasta`, `genbank_emf_canada_metadata.csv`, `genbank_no_sequence_available.csv` (UIDs with no retrievable sequence: whole-genome master accessions), `genbank_fetch_log.txt` (date and exact query) | No NCBI-imposed restrictions; submitters may retain rights |
 | **NCBI GenBank** (Entrez) | `acquire/A09_genbank_global.R` | Global EcM records per genus for the Eltonian comparison | `genbank_global_ecm_meta.csv`, `genbank_global_ecm_genera_queried.csv` (genera asked about, including those with no records) | As above |
-| **GBIF Backbone Taxonomy** | `05_fungalroot_hosts.R` (`rgbif::name_backbone_checklist()`) | Resolves plant name synonymy in FungalRoot to accepted names | `fungalroot_species_backbone.csv` | CC BY 4.0 |
-| **BIEN** | `06_native_host_list.R` (`BIEN::BIEN_list_country()`, `BIEN_trait_traitbyspecies()`) | Vascular plant species recorded for Canada; growth-form traits | `bien_nsr_native_species.csv`, `bien_ecm_growthforms.csv` (`bien_ecm_growthforms_queried.csv` would list the species sent; it predates that tracking and is absent) | CC BY 4.0 |
-| **NSR** (Native Species Resolver) | `06_native_host_list.R` (`NSR::NSR_simple()`, batched 500 spp/request) | Native vs introduced status for each Canadian species | `bien_nsr_native_species.csv` | CC BY 4.0 |
-| **VASCAN** (Database of Vascular Plants of Canada, search API) | `acquire/A04_native_hosts.R` (`acquire_vascan_names()`, 200 names per request), called by `06_native_host_list.R` | Accepted names for the host species, used to merge names that are the same species (Step 4a) | `host_names_vascan.csv` (columns: `searched_name`, `n_matches`, `match_name`, `match_rank`, `status`, `accepted_name`, `accepted_id`; one row per name searched and VASCAN match) | CC BY 4.0 (Canadensys) |
-| **GIFT** | `06_native_host_list.R` (`GIFT::GIFT_traits()`, trait 1.2.1, `agreement = 0.66`) | Growth forms for species BIEN does not cover (15 of 272 species) | `gift_growthforms.csv` | Not indicated by the source |
+| **GBIF Backbone Taxonomy** | `acquire/A03_fungalroot.R` (`rgbif::name_backbone_checklist()`), called by `05_fungalroot_hosts.R` | Resolves plant name synonymy in FungalRoot to accepted names | `fungalroot_species_backbone.csv` | CC BY 4.0 |
+| **BIEN** | `acquire/A04_native_hosts.R` (`BIEN::BIEN_list_country()`, `BIEN_trait_traitbyspecies()`), called by `06_native_host_list.R` | Vascular plant species recorded for Canada; growth-form traits | `bien_nsr_native_species.csv`, `bien_ecm_growthforms.csv` `bien_ecm_growthforms_queried.csv` (the species sent) | CC BY 4.0 |
+| **NSR** (Native Species Resolver) | `acquire/A04_native_hosts.R` (`NSR::NSR_simple()`, batched 500 spp/request), called by `06_native_host_list.R` | Native vs introduced status for each Canadian species | `bien_nsr_native_species.csv` | CC BY 4.0 |
+| **VASCAN** (Database of Vascular Plants of Canada), the copy Canadensys publishes on GBIF (DOI 10.5886/zw3aqw), searched through GBIF's species service | `acquire/A04_native_hosts.R` (`acquire_vascan_names()`, one exact-name search per host name; the checklist version used is recorded in `DOWNLOAD_LOG.csv`), called by `06_native_host_list.R` | Accepted names for the host species, used to merge names that are the same species (Step 4a) | `host_names_vascan.csv` (columns: `searched_name`, `n_matches`, `match_name`, `match_rank`, `status` (GBIF's taxonomic status, lower case, e.g. `accepted`, `synonym`), `accepted_name`, `accepted_id` (GBIF key of the accepted name); one row per name searched and VASCAN match). Rebuilt 7 December 2026 from VASCAN v37.17 (published 4 August 2026) | CC0 1.0. The VASCAN website's own search service is CC BY-SA 3.0; it was used until 7 December 2026 and replaced because its ShareAlike term conflicts with this archive's NonCommercial licence. Both gave the same host list; the earlier snapshot is in `../ECM_manuscript_attic/data_raw_vascan_website_2026-11-18/` |
+| **GIFT** | `acquire/A04_native_hosts.R` (`GIFT::GIFT_traits()`, trait 1.2.1, `agreement = 0.66`), called by `06_native_host_list.R` | Growth forms for species BIEN does not cover (20 of 235 host species) | `gift_growthforms.csv` | Not indicated by the source |
 
 Two other folders also hold live-query results, kept writable because the
-pipeline adds to them: `data_raw/mycocosm_its/` (15b) and
-`data_raw/genbank_genus_queries/` (09).
+pipeline adds to them: `data_raw/mycocosm_its/` (`18_darwinian_sequence_match.R`) and
+`data_raw/genbank_genus_queries/` (`10_linnean.R`).
 
 ### NSR's underlying checklists
 
@@ -863,7 +864,7 @@ determinations that produce our host list, and both are separately licensed:
 
 | Checklist | Role | Refreshed by NSR | Licence |
 |---|---|---|---|
-| Database of Vascular Plants of Canada (VASCAN) | The Canadian native-status authority | 16 September 2024 | CC0 1.0 — GBIF dataset DOI 10.5886/zw3aqw |
+| Database of Vascular Plants of Canada (VASCAN) | The Canadian native-status authority | 16 September 2024 | CC0 1.0 — GBIF dataset DOI 10.5886/zw3aqw (the same copy our own host-name lookup uses) |
 | World Checklist of Vascular Plants (WCVP) v13, delivered via POWO | Global names and distribution backbone | 21 May 2024 | CC BY 4.0 — GBIF dataset `f382f0ce-323a-4091-bb9f-add557f3a9a2` |
 
 NSR draws on twelve checklists in total (<https://nsr.biendata.org/sources/>);
@@ -871,11 +872,11 @@ the other ten cover regions outside Canada and do not affect this analysis.
 
 **GenBank is also queried by `18_darwinian_sequence_match.R`**, for same-strain ITS
 sequences of MycoCosm genomes. Unlike the queries above, those results are
-cached in their own writable folder, `data_raw/mycocosm_its/`, because `15b`
+cached in their own writable folder, `data_raw/mycocosm_its/`, because `18_darwinian_sequence_match.R`
 adds rows whenever MycoCosm lists new genomes (see the "MycoCosm genome →
 GenBank ITS lookup" entry).
 
-**Access dates.** GenBank was queried 29 June 2026 (`acquire/A02_genbank_canada.R`,
+**Access dates.** GenBank was queried 30 June 2026 (`acquire/A02_genbank_canada.R`,
 `acquire/A09_genbank_global.R`) and 14 November 2026 (`18_darwinian_sequence_match.R`). The NSR checklist refresh
 dates above are properties of the service, not of our query.
 
