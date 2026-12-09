@@ -68,11 +68,11 @@ same data again. Two tests:
 | Input | Location in `data_raw/` | Size | Verdict | Reason |
 |---|---|---|---|---|
 | GBIF occurrence download (DOI 10.15468/dl.92rns5) | `gbif/` | 93 MB | **Deposit** | Test 1. GBIF's record gives an erase date of 6 September 2026, already past (checked 8 December 2026; the record still lists a download link, but GBIF may remove the file at any time). Re-running the query returns different records. |
-| GenBank, BIEN, NSR, GIFT, VASCAN and GBIF-backbone query results | `snapshots/` | 95 MB | **Deposit** | Test 2. These services have no versioned releases. |
+| GenBank, BIEN, NSR, GIFT, VASCAN and GBIF-backbone query results | `snapshots/` | 95 MB | **Deposit** | Test 2. These services have no versioned releases. VASCAN's checklist is numbered (v37.17 was used), but GBIF's search answers only from the current version, so the original lookup cannot be repeated. |
 | GenBank genus-level query results | `genbank_genus_queries/` | 4.5 MB | **Deposit** | Test 2 |
 | MycoCosm ITS sequences and lookup (from GenBank) | `mycocosm_its/` | 0.3 MB | **Deposit** | Test 2 |
 | MycoCosm genome list | `mycocosm/` | 0.3 MB | **Deposit** | Test 2. A live web list with no versions. |
-| `CHECKSUMS.csv`, `DOWNLOAD_LOG.csv`, `RETRIEVAL_DATES.csv` | top level | 0.2 MB | **Deposit** | Record what was downloaded and when, and let a re-download be checked byte for byte |
+| `CHECKSUMS.csv`, `DOWNLOAD_LOG.csv`, `RETRIEVAL_DATES.csv` | top level | 0.2 MB | **Deposit** | Record what was downloaded and when, and let a re-download be checked byte for byte. `06` also reads the VASCAN version and lookup date from `DOWNLOAD_LOG.csv` for SM1, so the documents cannot be rebuilt without it |
 | UNITE (2024 release, DOI-versioned) | `UNITE/` | 73 MB | Cite | Versioned release |
 | GlobalFungi v5 | `GlobalFungi/` | 13.3 GB | Cite | GlobalFungi keeps every earlier release available on its website, so v5 can be downloaded again. Very large; no licence stated |
 | van Galen et al. (2025) code and data (figshare) | `van_Galen_et_al_dark_taxa_code_and_data/`, `van_Galen_per_sample/` | 2.4 GB | Cite | DOI-versioned figshare deposit |
