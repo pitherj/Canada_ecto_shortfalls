@@ -76,20 +76,6 @@ parse_gb_latlon <- function(x) {
   data.frame(lat = lat, lon = lon)
 }
 
-# ---- add_site_id(): define sampling "sites" by binning coordinates -----------
-# A "site" is the bin produced by rounding lat/lon to 3 decimal places
-# (~100 m at temperate latitudes). This collapses GPS-precision noise across
-# repeat readings at one physical location without merging distinct sites.
-# Adds columns site_lat, site_lon, and site (a "lat_lon" key).
-# This is the canonical site rule; pass digits = 4 only if a finer bin is
-# genuinely required.
-add_site_id <- function(df, digits = 3L) {
-  dplyr::mutate(df,
-    site_lat = round(lat, digits),
-    site_lon = round(lon, digits),
-    site     = paste(site_lat, site_lon, sep = "_"))
-}
-
 # ---- snap_30arcsec(): snap a coordinate to the 30 arc-second (~1 km) grid -----
 # 30 arc-seconds = 1/120 degree. Used by the Wallacean occupancy counts
 # (~1 km^2 grid cells).

@@ -86,7 +86,11 @@ PIPELINE_STEPS <- c(
   "analysis/25_sampling_maps.R",
   # Sensitivity of the headline numbers to low-read detections (SM1 Table S5;
   # needs 10, 13 and 21)
-  "analysis/26_sensitivity_read_threshold.R"
+  "analysis/26_sensitivity_read_threshold.R",
+  # Checks whose results SM1 reports (GenBank location rule, ITS1-only
+  # samples); need 04
+  "diagnostics/genbank_location_summary.R",
+  "diagnostics/its1_exclusion_check.R"
 )
 scripts <- PIPELINE_STEPS
 missing_steps <- scripts[!file.exists(file.path(script_dir, scripts))]

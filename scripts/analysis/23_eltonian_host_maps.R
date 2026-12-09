@@ -57,12 +57,6 @@ library(patchwork)
 # spatial steps below.
 sf::sf_use_s2(FALSE)
 
-# Host-name cleaning is handled by the shared canonicalize_host() helper in
-# 00_helpers.R. GlobalFungi `dominant_plant_species` and `other_plant_species`
-# values use underscores as token separators in some records, so we convert
-# underscores to spaces before passing into canonicalize_host().
-clean_host_name <- function(x) canonicalize_host(gsub("_", " ", x))
-
 # ---- Objects built by 21_eltonian_canada.R ------------------------------------
 # 21 saves the host list, the cleaned Canadian host records, the interaction
 # pairs and its coverage statistics in one file; they are loaded here unchanged.

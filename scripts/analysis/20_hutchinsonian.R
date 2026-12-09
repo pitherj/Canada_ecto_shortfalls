@@ -4,9 +4,9 @@
 # =============================================================================
 # PURPOSE
 #   Measures sampling coverage of EcM fungi across two partitions of Canada:
-#     Steps 1-5  Ecozones — Canada's 15 named terrestrial ecozones: sampling
-#                locations and sites per ecozone, the number meeting >=1, >=10
-#                and >=30 samples, and sampling density.
+#     Steps 1-5  Ecozones — Canada's 15 named terrestrial ecozones: unique
+#                sampling locations per ecozone, by source, and sampling
+#                density (Table S1, Figure S4).
 #     Steps 6-10 Climate  — Canada's temperature x precipitation space: the
 #                proportion of the grid cells in each climate zone that have
 #                been sampled.
@@ -42,8 +42,6 @@
 #   data_raw/climate/wc2.1_country/CAN_wc2.1_30s_bio.tif   (paths$climate_raster)
 #
 # OUTPUTS
-#   data_derived/hutchinsonian/hutchinsonian_ecozone_summary.csv       — ecozone
-#       sampling-threshold counts (not a table in SM1; kept for reference)
 #   data_derived/hutchinsonian/hutchinsonian_ecozone_sample_counts.csv — per-ecozone
 #       counts, areas and sampling densities (Table S1)
 #   figures/Figure-S4_ecozone_sampling_map.png      (paths$fig_ecozone_sampling)      -- white bg, used in SI
@@ -72,7 +70,6 @@ source(here::here("scripts", "00_setup.R"))
 OUTPUTS <- c(
   "data_derived/hutchinsonian/hutchinsonian_climate_summary.csv",
   "data_derived/hutchinsonian/hutchinsonian_ecozone_sample_counts.csv",
-  "data_derived/hutchinsonian/hutchinsonian_ecozone_summary.csv",
   "data_derived/tables/table_s1.csv",
   "data_derived/values/hutchinsonian_values.csv",
   "figures/Figure-03_climate_gap.jpg",
@@ -142,7 +139,6 @@ ecoregions_clipped <- sf::st_intersection(
 # of the published NRCan/EC terrestrial ecozones map PDF.
 # Names ordered alphabetically to match sort(unique(...)).
 unique_ecozones <- sort(unique(ecoregions_clipped$NAME_EN))
-n_ecozones      <- length(unique_ecozones)
 ecozone_colors  <- c(
   "Arctic Cordillera"  = "#E9F6FD",
   "Atlantic Maritime"  = "#B2DFDB",
@@ -270,15 +266,8 @@ save_fig_formats(paths$fig_ecozone_sampling, build_sampling_map("white"),
 ggplot2::ggsave(paths$fig_ecozone_sampling_grey, build_sampling_map(fig5_grey_bg),
                 width = 12, height = 9, dpi = 300, bg = fig5_grey_bg)
 
-# ---- Step 3: Ecozone-level sampling summary -------------------------------
-# Per ecozone: whether it has any EcM sampling, and whether it meets >=10 and
-# >=30 samples, under three sample definitions:
-#   1. GlobalFungi + GenBank combined, raw unique sampling locations
-#      (locs_src_sf, Step 2; the same data as Table S1 and Figure S4).
-#   2. GlobalFungi only, 3-decimal-binned "sites" (add_site_id(), 00_helpers.R).
-#   3. GlobalFungi + GenBank combined, 3-decimal-binned sites.
-
-# Helper: assign a set of points (sf, any CRS) to an ecozone and count points
+# ---- Step 3: Assign sampling locations to ecozones -------------------------
+# count_points_per_ecozone(): assign a set of points (sf, any CRS) to an ecozone and count points
 # per ecozone.
 #
 # The join is against the detailed, unclipped ecoregion layer
@@ -306,77 +295,21 @@ count_points_per_ecozone <- function(pts_sf, snap_tol_m = 5000) {
   dplyr::count(dplyr::filter(joined, !is.na(NAME_EN)), NAME_EN, name = "n")
 }
 
-ez_threshold_row <- function(counts, def_label) {
-  tibble::tibble(
-    definition    = def_label,
-    n_ecozones    = n_ecozones,
-    ecozones_ge1  = sum(counts$n >= 1L),
-    ecozones_ge10 = sum(counts$n >= 10L),
-    ecozones_ge30 = sum(counts$n >= 30L)
-  )
-}
-
-# Definition 1: GF + GenBank combined, raw unique sampling locations
-counts_combined_raw <- count_points_per_ecozone(locs_src_sf)
-
-# Definition 2: GlobalFungi only, 3-decimal-binned sites
-sites_gf_only <- emf |>
-  dplyr::filter(source == "GlobalFungi", coord_in_canada == TRUE) |>
-  add_site_id() |>
-  dplyr::distinct(site, site_lat, site_lon)
-pts_sites_gf_only <- sf::st_as_sf(sites_gf_only,
-                                  coords = c("site_lon", "site_lat"), crs = 4326)
-counts_gf_sites <- count_points_per_ecozone(pts_sites_gf_only)
-
-# Definition 3: GF + GenBank combined, 3-decimal-binned sites
-sites_combined <- emf |>
-  dplyr::filter(coord_in_canada == TRUE) |>
-  add_site_id() |>
-  dplyr::distinct(site, site_lat, site_lon)
-pts_sites_combined <- sf::st_as_sf(sites_combined,
-                                   coords = c("site_lon", "site_lat"), crs = 4326)
-counts_combined_sites <- count_points_per_ecozone(pts_sites_combined)
-
-ecozone_threshold_summary <- dplyr::bind_rows(
-  ez_threshold_row(counts_combined_raw,   "GF + GenBank combined, raw unique locations"),
-  ez_threshold_row(counts_gf_sites,       "GlobalFungi only, 3-decimal-binned sites"),
-  ez_threshold_row(counts_combined_sites, "GF + GenBank combined, 3-decimal-binned sites")
-)
-
-for (i in seq_len(nrow(ecozone_threshold_summary))) {
-  r <- ecozone_threshold_summary[i, ]
-}
-
-readr::write_csv(ecozone_threshold_summary,
-                 file.path(paths$out_hutchinsonian, "hutchinsonian_ecozone_summary.csv"))
-
 # ---- Step 4: Per-ecozone sample counts by source (Table S1) -----------------
-# One row per named ecozone with raw unique locations and 3-decimal-binned sites,
-# split by source. "Total" columns sum the two source columns (a location/site
-# shared by both sources counts once per source). Same within-polygon +
-# nearest-snap join (count_points_per_ecozone()) as Step 3.
+# One row per named ecozone with raw unique sampling locations, split by
+# source. "Total" sums the two source columns (a location shared by both
+# sources counts once per source). Locations are assigned with
+# count_points_per_ecozone() (Step 3).
 
 counts_gf_locs_ez <- count_points_per_ecozone(dplyr::filter(locs_src_sf, source == "GlobalFungi"))
 counts_gb_locs_ez <- count_points_per_ecozone(dplyr::filter(locs_src_sf, source == "GenBank"))
-counts_gf_sites_ez <- count_points_per_ecozone(pts_sites_gf_only)
-
-sites_gb_only <- emf |>
-  dplyr::filter(source == "GenBank", coord_in_canada == TRUE) |>
-  add_site_id() |>
-  dplyr::distinct(site, site_lat, site_lon)
-pts_sites_gb_only <- sf::st_as_sf(sites_gb_only,
-                                  coords = c("site_lon", "site_lat"), crs = 4326)
-counts_gb_sites_ez <- count_points_per_ecozone(pts_sites_gb_only)
 
 ecozone_sample_counts <- tibble::tibble(ecozone = unique_ecozones) |>
   dplyr::left_join(dplyr::rename(counts_gf_locs_ez,  gf_locations = n), by = c("ecozone" = "NAME_EN")) |>
   dplyr::left_join(dplyr::rename(counts_gb_locs_ez,  gb_locations = n), by = c("ecozone" = "NAME_EN")) |>
-  dplyr::left_join(dplyr::rename(counts_gf_sites_ez, gf_sites = n),     by = c("ecozone" = "NAME_EN")) |>
-  dplyr::left_join(dplyr::rename(counts_gb_sites_ez, gb_sites = n),     by = c("ecozone" = "NAME_EN")) |>
-  dplyr::mutate(dplyr::across(c(gf_locations, gb_locations, gf_sites, gb_sites),
+  dplyr::mutate(dplyr::across(c(gf_locations, gb_locations),
                               ~ tidyr::replace_na(as.integer(.), 0L))) |>
-  dplyr::mutate(total_locations = gf_locations + gb_locations,
-                total_sites     = gf_sites + gb_sites) |>
+  dplyr::mutate(total_locations = gf_locations + gb_locations) |>
   dplyr::arrange(ecozone)
 
 # ---- Step 5: Ecozone areas -> sampling density (Table S1) -------------------

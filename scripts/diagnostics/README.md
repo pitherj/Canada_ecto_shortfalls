@@ -1,15 +1,16 @@
 # Diagnostics
 
-Stand-alone checks reported in Supplemental Materials SM1 that the main
-pipeline does not need. `run_all.R` does **not** run
-them. Each one reads the pipeline's outputs, so run it after the main pipeline,
-from the project root:
+Checks whose results are reported in Supplemental Materials SM1. No other
+script reads their outputs. `run_all.R` runs them last, after the analysis
+scripts. To run one on its own, from the project root:
 
 ```bash
 Rscript scripts/diagnostics/<script>.R
 ```
 
-Outputs go to `data_derived/diagnostics/`.
+Outputs go to `data_derived/diagnostics/`. The numbers SM1 prints are also
+saved in `data_derived/values/diag_genbank_location_values.csv` and
+`data_derived/values/diag_its1_values.csv`.
 
 | Script | What it checks | Run after |
 |---|---|---|

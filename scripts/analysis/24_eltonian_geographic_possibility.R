@@ -261,7 +261,7 @@ pts_wgs   <- sf::st_as_sf(locs, coords = c("lon", "lat"), crs = crs_wgs84,
 albers_from_file <- sf::st_layers(paths$lakes_albers)$crs[[1]]
 if (!isTRUE(sf::st_crs(albers_from_file) == sf::st_crs(crs_albers)))
   warning("Albers CRS in lakes_canada_albers.gpkg differs from crs_albers in ",
-          "00_setup.R; using the CRS from the file, as specified.")
+          "00_helpers.R; using the CRS from the file, as specified.")
 crs_equal_area <- sf::st_crs(albers_from_file)
 
 pts_aea <- sf::st_transform(pts_wgs, crs_equal_area)

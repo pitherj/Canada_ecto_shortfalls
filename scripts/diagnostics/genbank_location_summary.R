@@ -20,9 +20,13 @@
 #   genbank_excluded_countries.csv        dropped records by country named
 #   genbank_kept_coordinate_conflicts.csv kept records ("Canada" field) whose
 #                                         coordinates fall outside Canada
+#   paths$values_dir/diag_genbank_location_values.csv
+#                                         the three "carried only by dropped
+#                                         records" counts, read by SM1
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   SM1 text on the GenBank location rule.
+#   SM1, "Combining sources and spatial validation": the EcM taxa carried
+#   only by dropped records.
 #
 # RE-RUN WHEN
 #   04_combine_ecm_dataset.R is re-run.
@@ -73,5 +77,14 @@ dropped |>
   dplyr::count(country, sort = TRUE, name = "n_records") |>
   readr::write_csv(file.path(paths$out_diagnostics, "genbank_excluded_countries.csv"))
 readr::write_csv(conflicts, file.path(paths$out_diagnostics, "genbank_kept_coordinate_conflicts.csv"))
+
+# Values read by SM1 (key, label, value; see write_values() in 00_helpers.R).
+write_values(tibble::tibble(
+  key   = c("diag_gb_lost_sh", "diag_gb_lost_species", "diag_gb_lost_genera"),
+  label = c("EcM SH codes carried only by dropped GenBank records",
+            "EcM named species carried only by dropped GenBank records",
+            "EcM genera carried only by dropped GenBank records"),
+  value = as.character(c(length(lost_sh), length(lost_species), length(lost_genera)))),
+  "diag_genbank_location")
 
 print(summary_tbl, n = Inf)

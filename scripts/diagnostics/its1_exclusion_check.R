@@ -19,9 +19,10 @@
 #   paths$out_diagnostics/its1_only_added_taxa.csv   the SH codes that ITS1-only
 #                                                    samples would add, with
 #                                                    their UNITE taxonomy
+#   paths$values_dir/diag_its1_values.csv            the counts SM1 reports
 #
 # MANUSCRIPT ITEMS IT FEEDS
-#   The SM1 paragraph on excluding ITS1-only samples.
+#   SM1, "GlobalFungi records": what ITS1-only samples would add.
 #
 # RE-RUN WHEN
 #   The EcM dataset changes (any re-run of 02-04), or GlobalFungi is updated.
@@ -113,5 +114,22 @@ its1_ecm |>
   dplyr::summarise(n_samples = dplyr::n_distinct(sample_ID), .groups = "drop") |>
   dplyr::arrange(dplyr::desc(n_samples)) |>
   readr::write_csv(file.path(paths$out_diagnostics, "its1_only_added_taxa.csv"))
+
+# Values read by SM1 (key, label, value; see write_values() in 00_helpers.R).
+write_values(tibble::tibble(
+  key   = c("diag_its1_samples", "diag_its1_new_sh", "diag_its1_pct_sh",
+            "diag_its1_new_species", "diag_its1_pct_species", "diag_its1_new_cells"),
+  label = c("Canadian ITS1-only GlobalFungi samples passing the other filters",
+            "EcM SH codes ITS1-only samples would add",
+            "% increase in EcM SH codes if ITS1-only samples were added",
+            "Named EcM species ITS1-only samples would add",
+            "% increase in named EcM species if ITS1-only samples were added",
+            "30 arc-second cells in Canada ITS1-only samples would add"),
+  value = as.character(c(nrow(its1_meta), length(new_sh),
+                         round(100 * length(new_sh) / length(emf_sh), 1),
+                         length(new_species),
+                         round(100 * length(new_species) / length(emf_species), 1),
+                         length(new_cells)))),
+  "diag_its1")
 
 print(summary_tbl, n = Inf)

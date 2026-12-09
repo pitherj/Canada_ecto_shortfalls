@@ -128,32 +128,12 @@ genus_qualifying_s2 <- sort(unique(ft_genera$Genus))
 
 if (file.exists(native_ckpt)) {
 
+  # The file lists EVERY species queried, with the status NSR returned, so
+  # its completeness can be checked later. Natives have native_status "N".
   native_ckpt_tbl <- readr::read_csv(native_ckpt, show_col_types = FALSE)
-
-  if ("native_status" %in% names(native_ckpt_tbl)) {
-    # Current format: EVERY species queried, with the status NSR returned. This
-    # is self-describing — the file itself records what was asked for, so its
-    # completeness can be checked later.
-    native_species <- native_ckpt_tbl$species[
-      !is.na(native_ckpt_tbl$native_status) & native_ckpt_tbl$native_status == "N"
-    ]
-  } else {
-    # Older format: natives only, with no record of which species were
-    # queried, so its completeness cannot be checked. Used with a warning.
-    native_species <- native_ckpt_tbl$species
-    warning(
-      "bien_nsr_native_species.csv is in the legacy natives-only format.\n",
-      "  It records ", length(native_species), " native species but NOT which ",
-      "species were queried, so\n",
-      "  it cannot be checked for the silent batch loss described in ",
-      "repro/genbank_fetch_gap_prefix_state.md.\n",
-      "  To rebuild it with completeness checking (NSR query, ~5-15 min):\n",
-      "    make data_raw/snapshots/ writable, then ",
-      "file.remove(paths$snap_bien_native)\n",
-      "  Note that rebuilding re-queries NSR today and may change the host ",
-      "list.", call. = FALSE
-    )
-  }
+  native_species <- native_ckpt_tbl$species[
+    !is.na(native_ckpt_tbl$native_status) & native_ckpt_tbl$native_status == "N"
+  ]
 
 } else {
 

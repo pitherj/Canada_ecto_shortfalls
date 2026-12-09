@@ -317,14 +317,15 @@ readr::write_csv(sample_type_tally_canada_all,
 # associations: "Root / ectomycorrhizal tissue" and "Root and soil both
 # mentioned" are retained; the other categories are excluded.
 #
-# Categories, assigned by case-insensitive keyword search on isolation_src,
-# in this priority order:
-#   Root / ectomycorrhizal tissue  - matches root_kw and no soil keyword
+# Only records with a host_taxon are tallied. Categories are assigned by
+# case-insensitive keyword search on isolation_src; the first rule that
+# matches wins, in this order:
+#   Not recorded                   - isolation_src missing
 #   Root and soil both mentioned   - matches both root_kw and soil_kw
+#   Root / ectomycorrhizal tissue  - matches root_kw, no soil keyword
 #   Soil / rhizosphere / duff      - matches soil_kw, no root keyword
 #   Non-root tissue                - matches tiss_kw only
 #   Habitat description only       - text present but naming no material
-#   Not recorded                   - isolation_src missing
 #
 # Counted per record (one row = one GenBank accession).
 

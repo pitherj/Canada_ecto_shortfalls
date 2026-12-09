@@ -63,7 +63,7 @@ All commands are run from the project root.
 | Command | What it does |
 |---|---|
 | `Rscript scripts/preflight_check.R` | Checks R and package versions, ITSx/hmmscan/vsearch/awk, every raw input, disk space; ends `READY` or `NOT READY` |
-| `Rscript scripts/run_all.R` | Runs every step in `analysis/` in order, downloads off; writes `data_derived/run_log.csv` |
+| `Rscript scripts/run_all.R` | Runs every step in `analysis/` in order, then the two checks in `diagnostics/`, downloads off; writes `data_derived/run_log.csv` |
 | `Rscript scripts/run_acquire.R` | The same run with downloads on (re-acquisition; results will differ from the published ones) |
 | `Rscript scripts/99_verify_reproducibility.R baseline` / `verify` | Fingerprints every output and compares a rerun with the baseline in `repro/` |
 | `Rscript scripts/render_all.R` | Renders the manuscript, SM1 and SM2 and checks them for missing values |
@@ -129,6 +129,8 @@ the render. Because these are ordinary output files,
 | 24 | `24_eltonian_geographic_possibility.R` | Sensitivity of the Eltonian matrix denominator to geographic possibility | in-text Eltonian; SM1 |
 | 25 | `25_sampling_maps.R` | Whole-Canada sampling maps | Figures 1, S5 |
 | 26 | `26_sensitivity_read_threshold.R` | Core numbers recomputed at stricter read-count thresholds | Table S5 |
+| — | `diagnostics/genbank_location_summary.R` | What the GenBank location rule kept and dropped | SM1 text |
+| — | `diagnostics/its1_exclusion_check.R` | What ITS1-only GlobalFungi samples would add | SM1 text |
 
 The numbers jump from 07 to 10 so that the shortfall analyses start at 10.
 Each script's header lists its inputs, outputs and when to re-run it.
@@ -161,7 +163,5 @@ Each script's header lists its inputs, outputs and when to re-run it.
 - **Namespacing**: package functions are called explicitly (`dplyr::filter()`,
   `sf::st_read()`, …); only `here`, `dplyr`, `tidyr`, `readr`, `ggplot2` are
   attached in `00_setup.R`.
-- **Sites**: a "site" is lat/lon rounded to 3 decimals (~100 m), via
-  `add_site_id()`.
 - **Coordinate systems**: WGS84 (`crs_wgs84`) for coordinate operations, Canada
   Albers (`crs_albers`) for mapping.

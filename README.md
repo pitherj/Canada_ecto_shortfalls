@@ -2,7 +2,7 @@
 
 This repo houses the reproducible analysis pipeline and manuscript sources for *An assessment of biodiversity data shortfalls for ectomycorrhizal fungi in Canada*.
 
-**Manuscript authors**: Isaac Eckert, Clara Qin, Stephanie Kivlin, Bronte Shelton, Diego Yusta Belsham, Monika Fischer, Justine Karst, and Jason Pither
+**Manuscript authors**: Isaac Eckert, Justine Karst, Monika S. Fischer, Stephanie N. Kivlin, Clara Qin, Brontë R. Shelton, Diego A. Yusta Belsham, and Jason Pither
 
 **Acknowledgements**: This manuscript is the product of a working group that was generously supported by the [Canadian Institute for Ecology and Evolution](https://www.ciee-icee.ca).  Additional funding acknowledgements are provided in the manuscript. 
 
@@ -51,8 +51,9 @@ This route is expected to reproduce the published results exactly.
 1. `Rscript scripts/preflight_check.R` — checks R and package versions, the
    external programs, every raw input and free disk space. Success: it ends
    with `READY`.
-2. `Rscript scripts/run_all.R` — runs every analysis step in order (about
-   3.6 hours, most of it in `03_genbank_sh_assignment.R`). Success: every row
+2. `Rscript scripts/run_all.R` — runs every analysis step in order, then the
+   two checks in `scripts/diagnostics/` (about 4.7 hours on an 11-core Mac,
+   most of it in `03_genbank_sh_assignment.R`). Success: every row
    of `data_derived/run_log.csv` has status `ok`.
 3. `Rscript scripts/99_verify_reproducibility.R verify` — compares the new
    outputs with the reference baseline in `repro/`. Success: `PASS`.
@@ -210,13 +211,13 @@ ECM_manuscript/
 │   ├── acquire/                  # ALL code that queries an external service (A01–A10);
 │   │                             #   functions only, called by the analysis scripts
 │   ├── analysis/                 # the pipeline, numbered in manuscript order (01–26)
-│   ├── run_all.R                 # runs analysis/ in order, downloads OFF (Route 2)
+│   ├── run_all.R                 # runs analysis/ then diagnostics/, downloads OFF (Route 2)
 │   ├── run_acquire.R             # the same run with downloads ON (Route 3)
 │   ├── preflight_check.R         # checks everything is in place before a run
 │   ├── make_checksums.R          # writes data_raw/CHECKSUMS.csv (a fingerprint of every raw file)
 │   ├── render_all.R              # renders the manuscript, SM1 and SM2
 │   ├── 99_verify_reproducibility.R  # fingerprints outputs; compares with repro/ baseline
-│   ├── diagnostics/              # stand-alone checks, not part of the run
+│   ├── diagnostics/              # two checks reported in SM1, run last
 │   └── README.md                 # per-script inputs, outputs, manuscript items
 ├── data_raw/                     # READ-ONLY external inputs — NOT in this repo
 │   └── DATA-DICTIONARY.md        #   (the dictionary IS tracked: how to obtain each input)

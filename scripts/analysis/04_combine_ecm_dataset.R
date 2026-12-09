@@ -100,7 +100,6 @@ if (!(file.exists(paths$emf_combined))) {
   # `location_evidence` records which case applies to each GenBank record.
   # Dropped records are written, with the reason, to paths$genbank_excluded.
   combined <- combined |>
-    dplyr::select(-dplyr::any_of("canada_basis")) |>   # removes canada_basis if present; the current 03 does not write it
     dplyr::mutate(location_evidence = dplyr::case_when(
       source != "GenBank"                                 ~ NA_character_,
       grepl("^Canada", country_gb)                        ~ "location field: Canada",
