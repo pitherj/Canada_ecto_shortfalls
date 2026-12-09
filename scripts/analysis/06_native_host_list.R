@@ -15,6 +15,7 @@
 #   data_derived/clean_fungalroot_genera_table_s2.csv  genus route (05)
 #   data_derived/fungalroot_genus_calls_all.csv        every Table S2 genus call (05)
 #   data_raw/snapshots/host_names_vascan.csv           VASCAN names (A04; raw snapshot)
+#   data_raw/DOWNLOAD_LOG.csv                          VASCAN version and lookup date (values only)
 #   BIEN (BIEN::BIEN_list_country(), BIEN_trait_traitbyspecies()), NSR
 #   (NSR::NSR_simple(), 500 species per request), GIFT (GIFT::GIFT_traits(),
 #   trait 1.2.1): queried on a first run only; results are raw snapshots
@@ -514,6 +515,28 @@ dv_low_gen <- dv_hs |>
 dv_low_gen <- paste0("*", dv_low_gen, "*")
 dv_low_gen <- paste0(paste(dv_low_gen[-length(dv_low_gen)], collapse = ", "), " and ",
                      dv_low_gen[length(dv_low_gen)])
+# The VASCAN checklist version, its publication date, and the date the host
+# names were looked up. All three come from the download-log row that A04
+# wrote when it saved the current VASCAN snapshot (record_downloads() puts the
+# version in the log's `source` column). Two checks stop the run rather than
+# print a wrong value: the row's checksum must match the snapshot as it is now
+# (so the row describes this file, not an earlier one), and the row must name
+# a version (the snapshot made from VASCAN's own website, before 7 December
+# 2026, did not).
+dv_vlog <- readr::read_csv(file.path(paths$data_raw, "DOWNLOAD_LOG.csv"), show_col_types = FALSE,
+                           col_types = readr::cols(.default = "c")) |>
+  dplyr::filter(file == "snapshots/host_names_vascan.csv") |>
+  dplyr::slice_tail(n = 1)
+if (nrow(dv_vlog) != 1L ||
+    dv_vlog$sha256 != digest::digest(vascan_ckpt, algo = "sha256", file = TRUE))
+  stop("No DOWNLOAD_LOG.csv row describes the current VASCAN snapshot; ",
+       "rebuild it with acquire_vascan_names() (A04).", call. = FALSE)
+dv_vver <- regmatches(dv_vlog$source, regexec(
+  "VASCAN v([0-9.]+) on GBIF \\(CC0\\), published ([0-9-]{10})", dv_vlog$source))[[1]]
+if (length(dv_vver) != 3L)
+  stop("The DOWNLOAD_LOG.csv row for the VASCAN snapshot names no checklist version; ",
+       "rebuild it with acquire_vascan_names() (A04).", call. = FALSE)
+
 write_values(dplyr::bind_rows(
   value_row("host_species", "Native Canadian EcM host species", nrow(dv_hs)),
   value_row("native_hybrids_dropped", "Native Canadian plant names removed as hybrids",
@@ -522,6 +545,14 @@ write_values(dplyr::bind_rows(
             length(hybrid_hosts_dropped)),
   value_row("host_synonyms_merged", "Host names merged into another as VASCAN synonyms",
             nrow(host_synonyms)),
+  # Kept as text ("v37.17"), so V() cannot read it as a number and drop a
+  # trailing zero (37.10 would print as 37.1).
+  value_row("vascan_version", "VASCAN checklist version used for host names (GBIF copy)",
+            paste0("v", dv_vver[2])),
+  value_row("vascan_published", "Date that VASCAN version was published",
+            format_date(dv_vver[3])),
+  value_row("vascan_retrieved", "Date the host names were looked up in VASCAN",
+            format_date(substr(dv_vlog$downloaded, 1, 10))),
   value_row("host_species_higher_conf", "Native host species: higher confidence",
             sum(dv_hs$host_confidence == "higher")),
   value_row("host_species_lower_conf", "Native host species: lower confidence",
