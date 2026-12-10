@@ -227,7 +227,7 @@ ECM_manuscript/
 │   └── DATA-DICTIONARY.md        #   (the dictionary IS tracked)
 ├── figures/                      # tracked, except the high-resolution .tif versions
 ├── repro/                        # reproducibility baseline (99_verify_reproducibility.R)
-├── ARCHIVING.md                  # Borealis deposit plan
+├── ARCHIVING.md                  # Borealis deposit plan (in the Borealis copy only; not on GitHub)
 ├── LICENSE                       # MIT licence for the code
 └── manuscript/                   # manuscript + Supplemental Materials sources
                                   #   (kept locally; NOT tracked while under review)
@@ -284,7 +284,7 @@ Supplemental Materials documents.
 | `manuscript/supplemental_SM1.qmd` | SM1: detailed methods |
 | `manuscript/supplemental_SM2.qmd` | SM2: decisions log |
 | `scripts/99_verify_reproducibility.R` | Fingerprints outputs and verifies a rerun reproduces them |
-| `ARCHIVING.md` | Borealis deposit plan: what is archived, licences, checklist |
+| `ARCHIVING.md` | Borealis deposit plan: what is archived, licences, checklist (in the Borealis copy only; not on GitHub) |
 
 The three `manuscript/` documents listed above are kept locally and are not tracked in
 this repository while the manuscript is under review. The version submitted to
@@ -306,7 +306,7 @@ archive of record, with a minted DOI (being prepared currently).
 | `data_raw/` (~18 GB) | ❌ volume | ⚠️ selectively — see below |
 
 The full plan, including the deposit structure and checklist, is in
-[`ARCHIVING.md`](ARCHIVING.md).
+`ARCHIVING.md`, which is included in the Borealis deposit but not on GitHub.
 
 **Raw inputs are cited, not copied.** Most source datasets are published,
 versioned and retrievable by DOI or a stable versioned URL, so the archive
@@ -351,7 +351,8 @@ term.
 Per-source terms for all 20 inputs are tabulated in
 `data_raw/DATA-DICTIONARY.md` > Licence summary. Two sources — GADM and
 WorldClim — prohibit redistribution entirely, and four state no licence at all;
-see [`ARCHIVING.md`](ARCHIVING.md) for how the deposit handles both cases.
+`ARCHIVING.md` (in the Borealis deposit) describes how the deposit handles
+both cases.
 
 ## References
 
