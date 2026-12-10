@@ -26,8 +26,9 @@ pipeline generates goes to `data_derived/` instead.
 > ```
 >
 > `acquire/A01_spatial.R` also downloads into `admin_boundaries/`, `ecoregions/`
-> and `natural_earth/`, but each download is guarded by an existence check, so
-> those stay read-only once populated. In `snapshots/` the files are
+> and `natural_earth/`, and `acquire/A11_mycocosm_catalog.R` into `mycocosm/`,
+> but each download is guarded by an existence check, so those stay read-only
+> once populated. In `snapshots/` the files are
 > read-only but the folder itself stays writable: scripts add a snapshot when
 > it is absent, and `acquire/A09_genbank_global.R` replaces its global GenBank snapshot when
 > new EcM genera enter the dataset (see "Live-query snapshots" below).
@@ -70,7 +71,7 @@ before any future release, since terms change.
 | GlobalFungi v5 | Not indicated | Assumed permitted (aggregates public SRA data) | Yes |
 | FungalTraits | Not indicated | Assumed permitted | Yes |
 | GIFT | Not indicated | Assumed permitted | Yes |
-| MycoCosm / JGI | Not indicated for the organism list | Assumed permitted | Yes |
+| MycoCosm / JGI | Not indicated for the genome catalogue | Assumed permitted | Yes |
 
 Four sources state no licence (GlobalFungi, FungalTraits, GIFT, MycoCosm). We
 record that fact rather than infer terms. Each is a published, openly
@@ -107,7 +108,7 @@ data_raw/                                   # external inputs (see permissions n
 ├── fungalroot/
 ├── biotime/
 ├── mycocosm/
-│   └── mycocosm_organism_list.csv
+│   └── mycocosm_fungi_catalog.csv           # auto via acquire/A11_mycocosm_catalog.R
 ├── mycocosm_its/                            # genome → GenBank ITS link (18_darwinian_sequence_match.R)
 │   ├── mycocosm_its_lookup.csv              # auto-built
 │   └── mycocosm_its_sequences.fasta         # cached ITS sequences
@@ -447,28 +448,45 @@ Read by `16_prestonian.R` for time-series records with Canadian locations.
 
 ---
 
-## JGI MycoCosm organism list (genomes)
+## JGI MycoCosm fungal genome catalogue
 
-**Location**: `data_raw/mycocosm/mycocosm_organism_list.csv`
-**Source**: https://mycocosm.jgi.doe.gov/fungi/fungi.info.html
-**Licence**: Not indicated for the organism list itself. Under the JGI data policy, published data are unrestricted while use-restricted genomes require permission from the proposal PI; the list used here records genome availability rather than genome content.
+**Location**: `data_raw/mycocosm/mycocosm_fungi_catalog.csv`
+**Source**: the download link of the MycoCosm "All Fungi" table (https://mycocosm.jgi.doe.gov/fungi/fungi.info.html); the exact address is `MYCOCOSM_CATALOG_URL` in `scripts/acquire/A11_mycocosm_catalog.R`
+**Access date**: listed in `data_raw/RETRIEVAL_DATES.csv` (written by the download step)
+**Downloaded by**: Automatic (`acquire/A11_mycocosm_catalog.R`), only when the file is absent and downloads are switched on. No login or key needed.
+**Licence**: Not indicated for the catalogue itself. Under the JGI data policy, published data are unrestricted while use-restricted genomes require permission from the proposal PI; the list used here records genome availability rather than genome content.
 **Purpose**: cross-referenced by `17_darwinian_name_match.R` to assess genome availability
 for Canadian EcM genera, and by `18_darwinian_sequence_match.R` as the list of
 genomes to link to GenBank ITS sequences (see the next entry).
 
-**The `id` column is not a stable identifier.** It is the row number from the
-manual copy-and-paste, so it changes whenever the list is refreshed.
-`18_darwinian_sequence_match.R` identifies genomes by `taxon_name` instead. The
-copied names also contain invisible "zero-width space" characters from the web
-page (e.g. before "CIRM-BRFM"); `18_darwinian_sequence_match.R` strips these before use.
+The file is saved exactly as the service returns it: one row per genome, all
+fungi, sorted by release date with the newest first. It has **no date column**,
+and the service keeps no versions, so a later download lists more genomes; the
+archived file is the data of record. The service writes letters outside the
+basic English alphabet as "?" (e.g. the strain code "Přilba" arrives as
+"P?ilba"); names are used as received. `read_mycocosm_catalog()`
+(`scripts/00_helpers.R`) reads the file and keeps the five columns the pipeline
+uses, renamed as shown in brackets.
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | character | MycoCosm portal ID for the organism/genome record |
-| `taxon_name` | character | Organism scientific name (parsed to genus/species by the pipeline) |
-| `assembly_length` | integer | Genome assembly length (bp) |
-| `num_genes` | integer | Number of predicted genes |
-| `publication` | character | Associated publication reference, if any |
+| `##` | integer | Row number in the download (not an identifier) |
+| `name` | character | Genome name: organism, strain and assembly version (`taxon_name`) |
+| `portal` | character | MycoCosm portal code, a stable identifier for the genome (`portal`) |
+| `NCBI Taxon` | integer | NCBI taxonomy ID |
+| `assembly length` | integer | Genome assembly length, bp (`assembly_length`) |
+| `#of genes` | integer | Number of predicted genes (`num_genes`) |
+| `is restricted` | Y/N | Whether use of the genome is restricted under the JGI data policy |
+| `is public` | Y/N | Whether the genome is public |
+| `is published` | Y/N | Whether the genome has been published |
+| `is superseded` | Y/N | Whether a newer assembly replaces this one |
+| `superseded by` | character | The replacing assembly, if any |
+| `publication(s)` | character | Publication(s) describing the genome, if any (`publication`) |
+| `pubmed id(s)` | character | PubMed ID(s) of those publications |
+| `doi id(s)` | character | DOI(s) of those publications |
+
+All genomes in the file are used, restricted or not, because the analysis asks
+whether a genome exists, not what it contains.
 
 ---
 
@@ -478,8 +496,8 @@ page (e.g. before "CIRM-BRFM"); `18_darwinian_sequence_match.R` strips these bef
 **Used by**: `18_darwinian_sequence_match.R`, which calls `acquire/A08_genome_its.R` to write both files
 **Source**: NCBI GenBank nucleotide database, queried through Entrez (`rentrez`)
 **Licence**: No NCBI-imposed restrictions; submitters may retain rights (as for the other GenBank inputs)
-**Access date**: 14 November 2026; each row records its own `retrieved_on` date
-**Downloaded by**: Automatic, on the first run and whenever new genomes appear in the MycoCosm list. Needs `ENTREZ_KEY`.
+**Access date**: 14 November 2026 for most rows; rows for genomes first listed in the 9 December 2026 catalogue were searched on 9 December 2026. Each row records its own `retrieved_on` date
+**Downloaded by**: Automatic, on the first run and whenever new genomes appear in the MycoCosm catalogue. Needs `ENTREZ_KEY`.
 **Git-ignored**: Yes (all of `data_raw/`)
 
 **Why it exists.** `17_darwinian_name_match.R` matches genomes to species by name, which
@@ -494,10 +512,21 @@ genus, epithet and strain code (e.g. "Laccaria bicolor S238N v1.0" →
 *Laccaria* / *bicolor* / S238N). GenBank is searched for organism + strain code
 + ITS terms. A record is accepted only if its own `strain`, `isolate`,
 `specimen_voucher` or `culture_collection` field matches the strain code, after
-lower-casing and removing spaces and punctuation. Codes of 5 or more characters
-may also match when one contains the other (e.g. "S238N" in "S238N-H82").
+converting accented letters to plain ones ("Přilba" → "Prilba"), lower-casing,
+and removing spaces and punctuation. Codes of 5 or more characters may also
+match when one contains the other (e.g. "S238N" in "S238N-H82").
 Among accepted records, those whose title says they include ITS2 are preferred,
-then the longest.
+then the longest. Summaries of the records found are requested from GenBank 100
+at a time.
+
+**Strain codes with a "?".** The MycoCosm catalogue writes letters outside the
+basic English alphabet as "?" (see the catalogue entry above), and GenBank
+finds nothing for a term such as "P?ilba". For these codes the search leaves
+the strain term out (organism + ITS terms only), and a record is accepted only
+if its strain field fits the code with each "?" standing for one letter or
+digit, or for nothing: "P?ilba" matches "Prilba" and "BePrilba_Czechia". If the
+species has more ITS records than the 500-record limit, the genome is reported
+as not assessed (`too_many_hits`).
 
 **How the file is maintained.**
 - On each run, only genomes **not already in the lookup** are searched for.

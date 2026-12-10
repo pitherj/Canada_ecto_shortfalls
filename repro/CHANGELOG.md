@@ -6,6 +6,49 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-12-09 — MycoCosm catalogue downloaded by script; accented strain codes fixed
+
+- **The MycoCosm genome list is now downloaded by
+  `acquire/A11_mycocosm_catalog.R`, replacing the hand-copied list of
+  5 March 2026.** The earlier list was copied from the "All Fungi" web page
+  because the bulk export then needed a JGI login and was not working. The
+  export address now works without a login, while the web page itself blocks
+  scripts. The new file, `data_raw/mycocosm/mycocosm_fungi_catalog.csv`, is
+  saved exactly as received (3,867 genomes, 9 December 2026); the script
+  writes its retrieval date into `RETRIEVAL_DATES.csv`, so no step is done by
+  hand. The service keeps no versions and the file has no date column, so the
+  March list cannot be re-created. Its genomes are almost all still listed:
+  dropping the 608 most recently released rows leaves 3,259 rows, against
+  3,261 in March. The old file was removed from `data_raw/` and its row from
+  `CHECKSUMS.csv`; a copy stays in the main project folder until the merge,
+  then goes to `../ECM_manuscript_attic/`. `17` and `18` read the new file
+  through `read_mycocosm_catalog()` (`00_helpers.R`). The output column `id`
+  (a row number from the copy-and-paste) is replaced by `portal`, the
+  MycoCosm portal code.
+- **Strain codes with accented letters now match their GenBank records
+  (`acquire/A08_genome_its.R`).** `norm_strain()` deleted accented letters
+  rather than converting them, so the strain code "Přilba" became "pilba" and
+  never matched GenBank's "Prilba". In March this wrongly rejected same-strain
+  ITS records for the *Amanita rubescens*, *Russula emetica* and *Russula
+  ochroleuca* Přilba genomes. Accents are now converted (`stringi`, "Latin-ASCII").
+  The new catalogue also writes such letters as "?" ("P?ilba"), which GenBank
+  cannot search, so these codes are searched without the strain term and checked
+  with each "?" standing for one letter or digit, or for nothing. Record
+  summaries are now requested 100 at a time, because GenBank refused a request
+  for 346 at once.
+- **Result changes (Darwinian only; every other output identical).** EcM-genus
+  genomes 187 → 190; genomes assigned to an SH 64 → 69; Canadian SHs with a
+  genome 33 → 36 (named 32 → 35; un-named unchanged at 1). Of the three new SHs,
+  one comes from a newly listed genome (*Rhizopogon pseudoroseolus* 2018DF109)
+  and two from the accent fix (*Amanita rubescens* Přilba; *Russula emetica*
+  Přilba, whose ITS2 falls in the SH labelled *Russula paludosa*). By name: EcM
+  species with a genome 58 → 59 (*R. pseudoroseolus*); species absent from
+  MycoCosm 95.7% → 95.6%. The MycoCosm date printed in the documents changes
+  from 5 March to 9 December 2026. Seven genomes were searched in GenBank on
+  9 December 2026: the three newly listed and the four Přilba genomes, whose
+  names changed spelling ("Přilba" → "P?ilba"); the old rows stay in the lookup
+  table but are no longer counted.
+
 ## 2026-12-07 — VASCAN names read from the CC0 copy on GBIF
 
 - **`acquire_vascan_names()` (`acquire/A04_native_hosts.R`) now searches the

@@ -41,6 +41,7 @@ are the data of record.
 | `acquire/A08_genome_its.R` | Same-strain GenBank ITS for MycoCosm genomes | `18` |
 | `acquire/A09_genbank_global.R` | Worldwide GenBank host metadata per EcM genus | `22` |
 | `acquire/A10_genbank_genus_queries.R` | GenBank ITS records of Table S4 candidate genera | `10` |
+| `acquire/A11_mycocosm_catalog.R` | MycoCosm fungal genome catalogue (JGI) | `17` (and `18` if run alone) |
 
 **Checks that are made rather than trusted.** For most steps "the file exists"
 means "the step is done". These are stricter, because a file built from a

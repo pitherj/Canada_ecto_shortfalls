@@ -323,7 +323,7 @@ does not make them retrievable:
 - **Live-query results** from GenBank, GBIF's name backbone, BIEN, NSR,
   VASCAN and GIFT (`data_raw/snapshots/`, plus the GenBank results in
   `data_raw/mycocosm_its/` and `data_raw/genbank_genus_queries/`), and the
-  MycoCosm organism list (`data_raw/mycocosm/`). These services change over
+  MycoCosm genome catalogue (`data_raw/mycocosm/`). These services change over
   time with no versioned releases, so the exact result cannot be re-obtained.
 
 ## How to cite

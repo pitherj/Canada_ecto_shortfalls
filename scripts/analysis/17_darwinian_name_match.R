@@ -10,15 +10,10 @@
 #
 # INPUTS
 #   emf (04)
-#   data_raw/mycocosm/mycocosm_organism_list.csv: copied by hand from the
-#   MycoCosm portal, because the bulk export needs a JGI login and was not
-#   working at the time of collection:
-#     1. Open https://mycocosm.jgi.doe.gov/fungi/fungi.info.html ("All Fungi";
-#        no login needed).
-#     2. Select all rows of the genome table and copy them.
-#     3. Paste into a spreadsheet; rename the headers to id, taxon_name,
-#        assembly_length, num_genes, publication; save as the file above.
-#   The page lists only fungi, so no kingdom filter is needed.
+#   data_raw/mycocosm/mycocosm_fungi_catalog.csv: every fungal genome in
+#   MycoCosm, downloaded by acquire/A11_mycocosm_catalog.R (only if the file
+#   is missing and downloads are switched on). It lists only fungi, so no
+#   kingdom filter is needed.
 #
 # OUTPUTS (data_derived/darwinian/)
 #   darwinian_mycocosm_matches.csv     — all MycoCosm records whose genus matches an EcM genus
@@ -48,77 +43,30 @@ OUTPUTS <- c(
   "data_derived/values/darwinian_name_match_values.csv"
 )
 
-# ---- Step 1: Load MycoCosm organism list ------------------------------------
+# ---- Step 1: Load the MycoCosm genome catalogue ------------------------------
+# The archived catalogue in data_raw/ is the data of record. If it is missing,
+# acquire/A11 downloads it, which happens only with downloads switched on;
+# otherwise the run stops and names the file. read_mycocosm_catalog()
+# (00_helpers.R) keeps the columns used here, with short names.
 
 if (!file.exists(paths$mycocosm_list)) {
-  readr::write_csv(
-    tibble::tibble(genus = character(), n_genomes = integer(),
-                   record_ids = character()),
-    paths$darwinian_out
-  )
-  readr::write_csv(
-    tibble::tibble(metric = character(), value = numeric()),
-    file.path(paths$out_darwinian, "darwinian_summary.csv")
-  )
-  stop(
-    "MycoCosm organism list not found: ", paths$mycocosm_list, "\n",
-    "See script header for manual download procedure.\n",
-    "Source: https://mycocosm.jgi.doe.gov/fungi/fungi.info.html",
-    call. = FALSE
-  )
+  source(here::here("scripts", "acquire", "A11_mycocosm_catalog.R"), local = TRUE)
+  acquire_mycocosm_catalog(paths$mycocosm_list)
 }
+mc_fungi <- read_mycocosm_catalog(paths$mycocosm_list)
 
-# Read — try comma, then tab, then semicolon delimited
-mc_raw <- tryCatch(
-  readr::read_csv(paths$mycocosm_list, show_col_types = FALSE),
-  error = function(e) {
-    tryCatch(
-      readr::read_tsv(paths$mycocosm_list, show_col_types = FALSE),
-      error = function(e2) {
-        readr::read_delim(paths$mycocosm_list, delim = ";",
-                          show_col_types = FALSE)
-      }
-    )
-  }
-)
-
-# Normalise column names to lower case
-names(mc_raw) <- tolower(gsub("\\s+", "_", names(mc_raw)))
-
-# ---- Step 2: Record count (file is already fungi-only) ----------------------
-
-mc_fungi <- mc_raw
-
-# ---- Step 3: Extract genus from organism name if no genus column -----------
-
-# Expected column is taxon_name; fall back to other common name columns
-name_col <- intersect(c("taxon_name", "name", "organism_name",
-                         "scientific_name", "portal_id"), names(mc_fungi))[1]
-
-if (!"genus" %in% names(mc_fungi)) {
-  if (!is.na(name_col)) {
-    mc_fungi <- mc_fungi |>
-      dplyr::mutate(genus = sub("^([A-Za-z]+).*", "\\1",
-                                 trimws(.data[[name_col]])))
-  } else {
-    mc_fungi$genus <- NA_character_
-  }
-}
+# ---- Step 2: Genus and binomial from each genome name ------------------------
+# The genus is the first word of the genome name; the binomial (used for
+# species matching) is the first two words.
 
 mc_fungi <- mc_fungi |>
   dplyr::mutate(
-    genus_lower = tolower(trimws(genus)),
-    # Extract binomial (first two words) from taxon_name for species matching
-    species_lower = if (!is.na(name_col)) {
-      tolower(trimws(
-        sub("^([A-Za-z]+\\s+[a-z]+).*", "\\1", trimws(.data[[name_col]]))
-      ))
-    } else {
-      NA_character_
-    }
+    genus         = sub("^([A-Za-z]+).*", "\\1", trimws(taxon_name)),
+    genus_lower   = tolower(genus),
+    species_lower = tolower(sub("^([A-Za-z]+\\s+[a-z]+).*", "\\1", trimws(taxon_name)))
   )
 
-# ---- Step 4: Match against our EcM species and genus lists -------------------
+# ---- Step 3: Match against our EcM species and genus lists -------------------
 
 # emf$species uses underscores; normalise to spaces for comparison.
 # Exclude placeholder epithets (sp, sp., spp, cf, aff) — these are genus-level
@@ -148,26 +96,18 @@ n_ecm_sp_w_genome <- dplyr::n_distinct(
   mc_ecm$species_lower[mc_ecm$species_match]
 )
 
-# ---- Step 5: Per-genus summary -----------------------------------------------
+# ---- Step 4: Per-genus summary -----------------------------------------------
 
-# Columns to retain in output (actual columns from manual export)
-keep_cols <- intersect(
-  c("id", "taxon_name", "genus", "genus_lower", "species_lower",
-    "species_match", "assembly_length", "num_genes", "publication"),
-  names(mc_ecm)
-)
-
-mc_ecm_out <- dplyr::select(mc_ecm, dplyr::all_of(keep_cols))
+# Columns kept in the output file
+mc_ecm_out <- dplyr::select(mc_ecm, portal, taxon_name, genus, genus_lower,
+                            species_lower, species_match, assembly_length,
+                            num_genes, publication)
 
 genus_genome_summary <- mc_ecm_out |>
   dplyr::group_by(genus_lower) |>
   dplyr::summarise(
     n_genomes = dplyr::n(),
-    record_ids = if ("id" %in% names(mc_ecm_out)) {
-      paste(unique(id), collapse = "; ")
-    } else {
-      NA_character_
-    },
+    record_ids = paste(unique(portal), collapse = "; "),
     .groups = "drop"
   ) |>
   dplyr::rename(genus = genus_lower) |>
@@ -183,8 +123,8 @@ readr::write_csv(genus_genome_summary,
 # Species-level match list: which of our EcM species have a genome in MycoCosm
 species_match_list <- mc_ecm |>
   dplyr::filter(species_match) |>
-  dplyr::select(dplyr::any_of(c("species_lower", "taxon_name", "id",
-                                  "assembly_length", "num_genes", "publication"))) |>
+  dplyr::select(species_lower, taxon_name, portal, assembly_length,
+                num_genes, publication) |>
   dplyr::rename(emf_species = species_lower) |>
   dplyr::arrange(emf_species)
 
@@ -195,7 +135,7 @@ readr::write_csv(species_match_list,
 our_genera_not_in_mc <- our_genera_lower[!our_genera_lower %in% all_mc_genera]
 pct_absent <- round(100 * length(our_genera_not_in_mc) / n_our_genera, 1)
 
-# ---- Step 6: Save summary table ----------------------------------------------
+# ---- Step 5: Save summary table ----------------------------------------------
 
 our_species_not_in_mc <- our_species_lower[!our_species_lower %in% all_mc_species]
 pct_sp_absent <- round(100 * length(our_species_not_in_mc) / n_our_species, 1)
@@ -250,6 +190,6 @@ dv_rows <- summary_value_rows(
   ))
 write_values(dplyr::bind_rows(
   dv_rows,
-  value_row("mycocosm_retrieved", "Date the MycoCosm organism list was obtained",
-            retrieval_date("mycocosm/mycocosm_organism_list.csv"))
+  value_row("mycocosm_retrieved", "Date the MycoCosm genome catalogue was downloaded",
+            retrieval_date("mycocosm/mycocosm_fungi_catalog.csv"))
 ), "darwinian_name_match")

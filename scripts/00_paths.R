@@ -101,7 +101,9 @@ paths <- list(
   # replace the file, update data_raw/fungaltraits/fungaltraits_version.txt, and
   # re-validate the EcM genus count.
   fungaltraits   = here::here("data_raw", "fungaltraits", "FungalTraits_1-2.csv"),
-  mycocosm_list  = here::here("data_raw", "mycocosm", "mycocosm_organism_list.csv"),
+  # MycoCosm fungal genome catalogue, downloaded by acquire/A11_mycocosm_catalog.R
+  # (retrieval date in data_raw/RETRIEVAL_DATES.csv).
+  mycocosm_list  = here::here("data_raw", "mycocosm", "mycocosm_fungi_catalog.csv"),
   climate_raster = here::here("data_raw", "climate", "wc2.1_country", "CAN_wc2.1_30s_bio.tif"),
   biotime_db     = here::here("data_raw", "biotime"),
   # BioTIME files used (downloaded 5 March 2026; see data_raw/DATA-DICTIONARY.md)
