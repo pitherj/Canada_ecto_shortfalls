@@ -19,9 +19,13 @@
 #   Automatic search, per genome:
 #     1. Split the MycoCosm name into genus, epithet and strain code
 #        ("Laccaria bicolor S238N v1.0" -> Laccaria / bicolor / S238N).
-#     2. Query GenBank: organism + strain code + ITS terms.
+#     2. Query GenBank: organism + strain code + ITS terms. A strain code
+#        containing "?" (how the MycoCosm catalogue writes accented letters)
+#        is left out of the query: organism + ITS terms only.
 #     3. Accept a hit only if the record's own strain / isolate / voucher /
-#        culture-collection field matches the strain code (strain_matches()).
+#        culture-collection field matches the strain code (strain_matches();
+#        accents are converted to plain letters, and each "?" stands for one
+#        letter or digit, or for nothing).
 #     4. If several records pass, prefer those whose title says they include
 #        ITS2, then the longest.
 #
@@ -29,7 +33,7 @@
 #   paths$darwinian_not_assessed.
 #
 # INPUTS
-#   paths$mycocosm_list   — MycoCosm genome list (copied by hand; see 17_darwinian_name_match.R)
+#   paths$mycocosm_list   — MycoCosm genome catalogue (acquire/A11; see 17_darwinian_name_match.R)
 #   paths$unite_fasta     — pinned UNITE reference FASTA (same file as 03_genbank_sh_assignment.R)
 #   emf                   — Canadian EcM dataset (loaded by 00_setup.R)
 #   ENTREZ_KEY in .Renviron (only when new genomes must be searched, by acquire/A08)
@@ -119,19 +123,22 @@ out_review  <- paths$darwinian_not_assessed
 # The genus universe is the set of genera in our Canadian dataset, as in
 # 17_darwinian_name_match.R, so both scripts start from the same genomes.
 #
-# Genomes are identified by their full MycoCosm name (taxon_name), not by the
-# `id` column: `id` is only the row number from the manual copy-and-paste, and
-# changes whenever the list is refreshed.
+# Genomes are identified by their full MycoCosm name (taxon_name), which is
+# also the key of the lookup table. If the catalogue is missing it is
+# downloaded (acquire/A11), only with downloads switched on, as in 17.
 
-mc <- readr::read_csv(paths$mycocosm_list, show_col_types = FALSE)
-names(mc) <- tolower(gsub("\\s+", "_", names(mc)))
+if (!file.exists(paths$mycocosm_list)) {
+  source(here::here("scripts", "acquire", "A11_mycocosm_catalog.R"), local = TRUE)
+  acquire_mycocosm_catalog(paths$mycocosm_list)
+}
+mc <- read_mycocosm_catalog(paths$mycocosm_list)
 
 our_genera <- unique(emf$genus[!is.na(emf$genus)])
 
 genomes <- mc |>
   dplyr::transmute(
-    # Remove invisible "zero-width" characters copied from the web page, then
-    # collapse repeated spaces.
+    # Remove any invisible "zero-width" characters and collapse repeated
+    # spaces, so that names compare exactly with the lookup table.
     taxon_name = gsub("\\s+", " ", trimws(gsub("[​‌‍﻿]", "",
                                                taxon_name)))
   ) |>

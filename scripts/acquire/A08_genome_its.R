@@ -28,9 +28,21 @@
 
 # ---- Small helper: normalize a strain code for comparison --------------------
 # Strain codes are written inconsistently ("CBS 559.96", "CBS559.96",
-# "cbs 559-96"). Lower-casing and removing everything except letters and
-# digits makes these compare equal ("cbs55996").
-norm_strain <- function(x) gsub("[^a-z0-9]", "", tolower(x))
+# "cbs 559-96"). Accented letters are first converted to plain ones
+# ("Přilba" -> "Prilba"; stringi's "Latin-ASCII" rule gives the same result on
+# every computer), then lower-casing and removing everything except letters
+# and digits makes these compare equal ("cbs55996").
+#   keep_unknown = TRUE keeps "?" characters (see strain_matches()).
+norm_strain <- function(x, keep_unknown = FALSE) {
+  x <- tolower(stringi::stri_trans_general(x, "Latin-ASCII"))
+  gsub(if (keep_unknown) "[^a-z0-9?]" else "[^a-z0-9]", "", x)
+}
+
+# ---- Small helper: does a strain code contain an unknown character? -----------
+# The MycoCosm catalogue writes letters outside the basic English alphabet as
+# "?" (acquire/A11), so "Přilba" arrives as "P?ilba", and an invisible
+# character before a code arrives as "?" ("?CIRM-BRFM 1778").
+has_unknown <- function(strain) grepl("?", strain, fixed = TRUE)
 
 # ---- Small helper: does a GenBank record's strain field match? ---------------
 # `fields` holds the record's strain, isolate, specimen_voucher and
@@ -40,11 +52,21 @@ norm_strain <- function(x) gsub("[^a-z0-9]", "", tolower(x))
 #       contained in it), e.g. "S238N" inside "S238N-H82".
 # Rule (b) is not applied to short codes ("109" would match "1094"); the
 # record's title is not searched.
+#
+# A code with unknown characters ("P?ilba") is compared as a pattern in which
+# each "?" stands for one letter or digit, or for nothing (the invisible-
+# character case): "P?ilba" matches "Prilba". Rule (a) then needs the whole
+# field to fit the pattern; rule (b) needs the field to contain it.
 strain_matches <- function(fields, strain) {
   s <- norm_strain(strain)
   f <- norm_strain(fields)
   f <- f[nzchar(f)]
   if (length(f) == 0L) return(FALSE)
+  if (has_unknown(strain)) {
+    pat <- gsub("?", "[a-z0-9]?", norm_strain(strain, keep_unknown = TRUE), fixed = TRUE)
+    return(any(grepl(paste0("^", pat, "$"), f)) ||
+             (nchar(s) >= 5L && any(grepl(pat, f))))
+  }
   any(f == s) ||
     (nchar(s) >= 5L && any(grepl(s, f, fixed = TRUE) |
                              vapply(f, function(v) nchar(v) >= 5L &&
@@ -55,7 +77,9 @@ strain_matches <- function(fields, strain) {
 # lookup row. `status` records the outcome:
 #   matched          — a GenBank record with a matching strain field was found
 #   no_strain_code   — the MycoCosm name carries no usable strain code
-#   too_many_hits    — GenBank probably ignored the strain term (see settings)
+#   too_many_hits    — GenBank probably ignored the strain term (see settings),
+#                      or, for a code with unknown characters, the species has
+#                      more ITS records than the limit
 #   no_verified_hit  — hits were found, but none had a matching strain field
 search_one <- function(g) {
   row <- tibble::tibble(taxon_name = g$taxon_name, genus = g$genus,
@@ -77,8 +101,12 @@ search_one <- function(g) {
   # broader search.
   plain_epithet <- !is.na(g$epithet) && grepl("^[a-z-]+$", g$epithet)
   organism <- if (plain_epithet) paste(g$genus, g$epithet) else g$genus
-  q <- paste0('"', organism, '"[Organism] AND "', g$strain, '"[All Fields] ',
-              'AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields])')
+  # A strain code with unknown characters ("P?ilba") finds nothing in GenBank,
+  # so for those the strain term is left out of the query and the strain is
+  # checked only on the records returned (strain_matches()).
+  strain_term <- if (has_unknown(g$strain)) "" else paste0(' AND "', g$strain, '"[All Fields]')
+  q <- paste0('"', organism, '"[Organism]', strain_term,
+              ' AND ("internal transcribed spacer"[All Fields] OR "ITS"[All Fields])')
   row$query <- q
 
   res <- fetch_with_retry(function() rentrez::entrez_search(
@@ -99,11 +127,17 @@ search_one <- function(g) {
   }
 
   # Fetch summaries and read each record's length and strain-type fields.
-  s <- fetch_with_retry(function() rentrez::entrez_summary(
-           db = "nuccore", id = res$ids, always_return_list = TRUE),
-         paste("GenBank summaries for", g$taxon_name))
-  if (is.null(s)) stop("GenBank summaries for ", g$taxon_name, " failed on every attempt; nothing saved.")
-  Sys.sleep(0.15)
+  # Requested 100 records at a time, because GenBank refuses a request that
+  # lists several hundred records at once.
+  s <- list()
+  for (b in split(res$ids, ceiling(seq_along(res$ids) / 100))) {
+    sb <- fetch_with_retry(function() rentrez::entrez_summary(
+             db = "nuccore", id = b, always_return_list = TRUE),
+           paste("GenBank summaries for", g$taxon_name))
+    if (is.null(sb)) stop("GenBank summaries for ", g$taxon_name, " failed on every attempt; nothing saved.")
+    s <- c(s, sb)
+    Sys.sleep(0.15)
+  }
   cand <- purrr::map_dfr(res$ids, function(id) {
     rec <- s[[id]]
     if (is.null(rec)) stop("No GenBank summary returned for UID ", id)

@@ -594,7 +594,7 @@ genome" if at least one genome is credited to it. This rule treats named and
 un-named SHs identically, which name matching cannot do.
 
 **Licence inheritance** (`18_darwinian_sequence_match.R` files): derived from MycoCosm (no licence stated
-for the organism list), GenBank (no NCBI-imposed restrictions) and UNITE
+for the genome catalogue), GenBank (no NCBI-imposed restrictions) and UNITE
 (CC BY 4.0). Redistribution is therefore permitted under this directory's
 CC BY-NC 4.0 licence.
 
@@ -609,16 +609,16 @@ CC BY-NC 4.0 licence.
 
 | File | Field | Type | Description |
 |---|---|---|---|
-| `darwinian_mycocosm_matches.csv` | `id`, `taxon_name`, `assembly_length`, `num_genes`, `publication` | — | MycoCosm fields, as in `data_raw/mycocosm/mycocosm_organism_list.csv` |
+| `darwinian_mycocosm_matches.csv` | `portal`, `taxon_name`, `assembly_length`, `num_genes`, `publication` | — | MycoCosm fields, from `data_raw/mycocosm/mycocosm_fungi_catalog.csv` (renamed by `read_mycocosm_catalog()`) |
 | | `genus`, `genus_lower` | character | Genus parsed from `taxon_name` |
 | | `species_lower` | character | Species epithet parsed from `taxon_name` |
 | | `species_match` | logical | Whether the full species name matches a Canadian EcM species |
 | `darwinian_species_matches.csv` | `emf_species` | character | Canadian EcM species name (UNITE) |
 | | `taxon_name` | character | Matched MycoCosm organism name |
-| | `id`, `assembly_length`, `num_genes`, `publication` | — | MycoCosm fields for the matched genome |
+| | `portal`, `assembly_length`, `num_genes`, `publication` | — | MycoCosm fields for the matched genome |
 | `darwinian_genus_summary.csv` | `genus` | character | Canadian EcM genus |
 | | `n_genomes` | integer | Count of MycoCosm genome records for the genus |
-| | `record_ids` | character | Semicolon-separated MycoCosm record IDs |
+| | `record_ids` | character | Semicolon-separated MycoCosm portal codes of those genomes |
 
 #### `darwinian_sh_summary.csv` — structure
 
@@ -627,8 +627,8 @@ CC BY-NC 4.0 licence.
 | `metric` | character | One of 16 metrics, in this order: genomes in EcM genera present in Canada; genomes with a same-strain ITS accession; genomes assigned to a UNITE SH; genomes not assigned; Canadian SHs (all); SHs with ≥ 1 genome (count, %); named SHs (count, with ≥ 1 genome, %); un-named SHs (count, with ≥ 1 genome, %, % **without** a genome); un-named SHs in a genus with no MycoCosm genome (a lower bound on absence that needs no sequence matching); named species (UNITE label) with ≥ 1 genome via SH match (for comparison with the name-based count in `darwinian_summary.csv`) |
 | `value` | numeric | Count, or percentage rounded to one decimal place |
 
-**Record count**: 16 rows. Values in the archived file: 187 genomes, 64 assigned
-to an SH; 33 of 2,719 Canadian SHs have a genome (32 of 1,535 named; 1 of
+**Record count**: 16 rows. Values in the archived file: 190 genomes, 69 assigned
+to an SH; 36 of 2,719 Canadian SHs have a genome (35 of 1,535 named; 1 of
 1,184 un-named); 708 un-named SHs are in genera with no genome.
 
 #### `darwinian_sh_coverage.csv` — fields
@@ -665,9 +665,9 @@ Both files share these fields. The not-assessed file holds only the rows whose
 | `best_identity` | numeric (%) | Identity of the best UNITE hit | Yes |
 | `notes` | character | Carried from the lookup table | Yes |
 
-**Record count**: 187 rows in the assignments file; 123 in the not-assessed file
-(the archived files). Outcomes: 64 `sh_assigned`, 62 `no_unite_hit_at_98.5`,
-38 `no_its_accession (no_verified_hit)`, 20 `no_its_accession (no_strain_code)`,
+**Record count**: 190 rows in the assignments file; 121 in the not-assessed file
+(the archived files). Outcomes: 69 `sh_assigned`, 64 `no_unite_hit_at_98.5`,
+34 `no_its_accession (no_verified_hit)`, 20 `no_its_accession (no_strain_code)`,
 2 `ambiguous_tie`, 1 `no_its2_extracted`.
 
 ---

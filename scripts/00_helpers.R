@@ -440,6 +440,24 @@ coords_in_canada <- function(lat, lon, buffer_m = 2000) {
   out
 }
 
+# ---- read_mycocosm_catalog(): the MycoCosm genome list, with short names -------
+# Reads the catalogue saved by acquire/A11_mycocosm_catalog.R and keeps the
+# columns used by 17 and 18, renamed for use in code:
+#   taxon_name       genome name ("Laccaria bicolor S238N v1.0")
+#   portal           MycoCosm portal code, a stable identifier ("Lacbi2")
+#   assembly_length  assembly length (base pairs)
+#   num_genes        number of predicted genes
+#   publication      publication(s) describing the genome, if any
+read_mycocosm_catalog <- function(path) {
+  readr::read_csv(path, show_col_types = FALSE,
+                  col_types = readr::cols(.default = "c")) |>
+    dplyr::transmute(taxon_name      = name,
+                     portal          = portal,
+                     assembly_length = as.numeric(`assembly length`),
+                     num_genes       = as.integer(`#of genes`),
+                     publication     = `publication(s)`)
+}
+
 # ---- read_fasta_tbl() / write_fasta_tbl(): FASTA <-> table --------------------
 # read: one row per sequence, `header` (without ">") and `seq` (joined across
 # wrapped lines); an empty table if the file is missing or has no sequences.
