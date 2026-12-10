@@ -2,8 +2,8 @@
 # .gitignore — ECM_manuscript
 # =============================================================================
 # This repo provides the code to reproduce the analysis pipeline. It does not
-# store data (raw or derived) or manuscript/Supplemental Information files —
-# see README.md > Project structure for the rationale.
+# store data (raw or derived), figures, the reproducibility baseline, or
+# manuscript/Supplemental Information files — see README.md > Archiving.
 
 # ---- History / session files -------------------------------------------------
 .Rhistory
@@ -55,11 +55,11 @@ data_derived/*
 !data_derived/DATA-DICTIONARY.md
 
 # ---- Figures ------------------------------------------------------------------
-# Figures are tracked so a clone can render the manuscript without first
-# running the pipeline. The high-resolution TIFFs are the exception: they are
-# journal-submission deliverables, regenerable via save_fig_formats(), and
-# total ~332 MB (one file exceeds GitHub's 50 MB warning threshold).
-figures/*.tif
+# Figures are data products (CC BY-NC 4.0, see LICENSE.txt), so they are kept
+# out of this code-only repository. All of them, TIFFs included, are in the
+# Borealis deposit, and the scripts regenerate them (except the hand-assembled
+# Figure 5).
+figures/
 
 # ---- Manuscript & Supplemental Information -------------------------------
 # Prepared and archived separately for journal submission (see README.md >
@@ -104,10 +104,14 @@ repro/2026-11-12_genbank_search_only_check/
 # ---- Claude Code -------------------------------------------------------------
 .claude/
 
-# Reproducibility verification (scripts/99_verify_reproducibility.R).
-# Keep the reference baseline — it is the evidence a rerun is compared against.
-# Ignore the per-run verify artifacts, which are regenerated on every check.
-repro/verify_*
+# Reproducibility records (scripts/99_verify_reproducibility.R). The run logs
+# and reports are data products (CC BY-NC 4.0, see LICENSE.txt) and go to the
+# Borealis deposit, not this repository. Two kinds stay tracked: the change
+# log, which documents the code, and the baseline, so that git keeps a history
+# of the reference values (the baseline itself is CC BY-NC 4.0).
+repro/*
+!repro/CHANGELOG.md
+!repro/baseline_*.csv
 
 # temporary folder for scratch files
 temp/
@@ -134,5 +138,7 @@ repro/partF_2026-11/
 # MycoCosm update run logs (2026-12-09), copied from the update worktree.
 repro/mycocosm_2026-12/
 
-# Borealis deposit plan (2026-12-09). Kept out of git.
+# Borealis deposit plan (2026-12-09) and the two-licence file for the deposit
+# (2026-12-10). Kept out of git; LICENSE (MIT only) is this repository's licence.
 ARCHIVING.md
+LICENSE.txt

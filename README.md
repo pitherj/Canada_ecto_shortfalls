@@ -22,9 +22,10 @@ Galen et al. (2025) dark-taxa dataset.
 
 ## Quick start
 
-**NOTE**: This repo holds code, manuscript sources and figures. It does not
-hold the raw inputs (~18 GB) or the derived data (~1.4 GB); those live in the
-Borealis archive (see Archiving below).
+**NOTE**: This repo holds the code, its documentation and the
+reproducibility baseline. It does not hold the raw inputs (~18 GB), the
+derived data (~1.4 GB) or the figures; those live in the Borealis archive (see
+Archiving below).
 
 There are three ways to use this project. All commands are run in a terminal,
 from the project root (the folder containing `ECM_manuscript.Rproj`). Before
@@ -32,7 +33,7 @@ any of them, install the R packages once: in R, run `renv::restore()`.
 
 ### Route 1 — Render the documents from the archived outputs (minutes)
 
-Prerequisites: `data_derived/` (from the archive) and `figures/`; Quarto, and
+Prerequisites: `data_derived/` and `figures/` (both from the archive); Quarto, and
 a LaTeX installation for the PDF (`quarto install tinytex`).
 
 1. `Rscript scripts/render_all.R` — renders the manuscript, SM1 and SM2 into
@@ -217,6 +218,7 @@ ECM_manuscript/
 │   ├── make_checksums.R          # writes data_raw/CHECKSUMS.csv (a fingerprint of every raw file)
 │   ├── render_all.R              # renders the manuscript, SM1 and SM2
 │   ├── 99_verify_reproducibility.R  # fingerprints outputs; compares with repro/ baseline
+│   ├── build_borealis_staging.R  # copies the Borealis deposit into ../ECM_borealis_staging/
 │   ├── diagnostics/              # two checks reported in SM1, run last
 │   └── README.md                 # per-script inputs, outputs, manuscript items
 ├── data_raw/                     # READ-ONLY external inputs — NOT in this repo
@@ -225,10 +227,13 @@ ECM_manuscript/
 │   ├── values/                   #   every number the documents print (key, label, value)
 │   ├── tables/                   #   every table the documents print
 │   └── DATA-DICTIONARY.md        #   (the dictionary IS tracked)
-├── figures/                      # tracked, except the high-resolution .tif versions
-├── repro/                        # reproducibility baseline (99_verify_reproducibility.R)
+├── figures/                      # all figures — NOT in this repo (in the Borealis deposit)
+├── repro/                        # reproducibility baseline (99_verify_reproducibility.R) —
+│                                 #   baseline_*.csv and CHANGELOG.md are in this repo; logs and
+│                                 #   reports are in the deposit
 ├── ARCHIVING.md                  # Borealis deposit plan (in the Borealis copy only; not on GitHub)
-├── LICENSE                       # MIT licence for the code
+├── LICENSE                       # MIT licence for the code (this repository's licence)
+├── LICENSE.txt                   # both licences: MIT (code), CC BY-NC 4.0 (data) (Borealis copy only)
 └── manuscript/                   # manuscript + Supplemental Materials sources
                                   #   (kept locally; NOT tracked while under review)
     ├── manuscript.qmd
@@ -300,8 +305,9 @@ archive of record, with a minted DOI (being prepared currently).
 |---|---|---|
 | `scripts/` | ✅ tracked | ✅ snapshot at submission |
 | `manuscript/` sources | ❌ not tracked while the manuscript is under review (as-submitted version kept in git history, tag `facets-submission-2026-07`) | ✅ snapshot at submission |
-| `figures/` (PNG, JPG) | ✅ tracked | ✅ |
-| `figures/` (TIF, ~350 MB) | ❌ regenerable | ✅ |
+| `figures/` (PNG, JPG and TIF, ~390 MB) | ❌ data products (CC BY-NC 4.0); regenerable | ✅ |
+| `repro/` baseline (`baseline_*.csv`) and `CHANGELOG.md` | ✅ tracked | ✅ |
+| `repro/` run logs and reports | ❌ data products (CC BY-NC 4.0) | ✅ |
 | `data_derived/` (~1.4 GB) | ❌ volume | ✅ |
 | `data_raw/` (~18 GB) | ❌ volume | ⚠️ selectively — see below |
 
@@ -339,8 +345,15 @@ Code and data are licensed separately, as they are different kinds of work:
 
 | Component | Licence |
 |---|---|
-| **Code** — `scripts/`, `manuscript/` sources | [MIT](LICENSE) |
-| **Derived data** — `data_derived/`, `figures/` | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| **Code** — `scripts/`, `manuscript/` sources, documentation | [MIT](LICENSE) |
+| **Data** — `data_derived/`, `figures/`, `repro/` (except `CHANGELOG.md`), and the raw inputs deposited in Borealis | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+
+This GitHub repository holds the code and its documentation, so its licence
+file, `LICENSE`, is MIT alone. The one exception is the reproducibility
+baseline (`repro/baseline_*.csv`), kept here so that git records how the
+reference values change; like the rest of `repro/`, it is CC BY-NC 4.0. The Borealis deposit holds both code and
+data; its `LICENSE.txt` states both licences and lists the folders each one
+covers.
 
 The NonCommercial condition on the data is inherited from two inputs
 (FungalRoot and our GBIF occurrence download, both CC BY-NC 4.0); products

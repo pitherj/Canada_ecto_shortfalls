@@ -68,6 +68,7 @@ All commands are run from the project root.
 | `Rscript scripts/run_acquire.R` | The same run with downloads on (re-acquisition; results will differ from the published ones) |
 | `Rscript scripts/99_verify_reproducibility.R baseline` / `verify` | Fingerprints every output and compares a rerun with the baseline in `repro/` |
 | `Rscript scripts/render_all.R` | Renders the manuscript, SM1 and SM2 and checks them for missing values |
+| `Rscript scripts/build_borealis_staging.R` | Copies the files that go to Borealis into `../ECM_borealis_staging/`, in the project's folder layout (macOS); stops if that folder already exists |
 
 Settings for `run_all.R` (environment variables):
 
