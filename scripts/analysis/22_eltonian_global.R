@@ -19,7 +19,8 @@
 #     1. GlobalFungi root samples must carry an ITS2 read (ITS2 or ITSboth)
 #        and must not be experimentally manipulated (as in 02);
 #     2. multi-plant host labels are split, every named plant kept;
-#     3. misspelled host names are corrected by the same typo rule;
+#     3. synonyms of a listed host, then misspelled host names, are replaced
+#        by the host's name, by the same rules;
 #     4. each record carries the single-candidate-host flag, and the global
 #        numbers are reported for all evidence and for single-host evidence.
 #   Root-evidence rule: see 21_eltonian_canada.R. GenBank host names are read
@@ -40,6 +41,8 @@
 #   eltonian_global_gb_fungi_to_hosts.csv — Q3, GenBank scope
 #   eltonian_global_host_typo_corrections.csv — global host names corrected to
 #       a listed Canadian host by the typo rule (as in 21)
+#   eltonian_global_host_names_synonyms.csv — global host names replaced by the
+#       listed Canadian host they are a VASCAN synonym of (as in 21)
 #   eltonian_sample_type_tally_global.csv — diagnostic sample_type composition
 #       of EcM-positive global GF samples with a dominant_plant_species entry
 #   eltonian_interactions.rds — assembled interaction objects
@@ -67,6 +70,7 @@ OUTPUTS <- c(
   "data_derived/eltonian/eltonian_global_gb_fungi_to_hosts.csv",
   "data_derived/eltonian/eltonian_global_host_coverage.csv",
   "data_derived/eltonian/eltonian_global_host_to_fungi.csv",
+  "data_derived/eltonian/eltonian_global_host_names_synonyms.csv",
   "data_derived/eltonian/eltonian_global_host_typo_corrections.csv",
   "data_derived/eltonian/eltonian_interactions.rds",
   "data_derived/eltonian/eltonian_sample_type_tally_global.csv",
@@ -192,12 +196,16 @@ if (!is.null(gf_global_root) && nrow(gf_global_root) > 0) {
     dplyr::mutate(host_clean = clean_host_name(trimws(host_item))) |>
     dplyr::filter(!is.na(host_clean))
 
-  # Rule 3: typo correction (host_typo_corrections(), 00_helpers.R). The
+  # Rule 3: synonyms (host_synonym_corrections()), then typo correction
+  # (host_typo_corrections(); both in 00_helpers.R). The
   # GlobalFungi and GenBank (B4) names are checked separately; all corrections
   # are written out at the end of Part B.
+  gf_global_syn <- host_synonym_corrections(gf_root_hosts$host_clean, host_tbl)
+  gf_root_hosts <- dplyr::mutate(gf_root_hosts,
+                                 host_clean = correct_host_names(host_clean, gf_global_syn))
   gf_global_typos <- host_typo_corrections(gf_root_hosts$host_clean, host_tbl$species)
   gf_root_hosts <- gf_root_hosts |>
-    dplyr::mutate(host_clean = correct_host_typos(host_clean, gf_global_typos)) |>
+    dplyr::mutate(host_clean = correct_host_names(host_clean, gf_global_typos)) |>
     dplyr::distinct(sample_ID, host_clean) |>
     dplyr::left_join(gf_global_n_hosts, by = "sample_ID")
 
@@ -472,18 +480,22 @@ if (!is.null(gb_global_cached) && length(genera_to_query) == 0L) {
 # GenBank host names are read with genbank_host_raw() (00_helpers.R), the same
 # function 03 uses for the Canadian records. Rule 2: a label naming several
 # plants is split, one row per plant; rule 4: n_hosts_in_record counts the
-# plants the record names; rule 3: typos are corrected, as for GlobalFungi.
+# plants the record names; rule 3: synonyms and typos are corrected, as for
+# GlobalFungi.
 if (nrow(gb_global_meta) > 0) {
   gb_global_meta <- gb_global_meta |>
     dplyr::mutate(gb_row            = dplyr::row_number(),
-                  host_taxon_gb     = genbank_host_raw(host_gb, isolation_src),
+                  host_taxon_gb     = drop_non_names(genbank_host_raw(host_gb, isolation_src)),
                   n_hosts_in_record = n_listed(host_taxon_gb),
                   host_items        = strsplit(dplyr::coalesce(host_taxon_gb, ""), "[,;]")) |>
     tidyr::unnest_longer(host_items, values_to = "host_item", keep_empty = TRUE) |>
     dplyr::mutate(host_clean = clean_host_name(trimws(host_item)))
+  gb_global_syn <- host_synonym_corrections(gb_global_meta$host_clean, host_tbl)
+  gb_global_meta <- dplyr::mutate(gb_global_meta,
+                                  host_clean = correct_host_names(host_clean, gb_global_syn))
   gb_global_typos <- host_typo_corrections(gb_global_meta$host_clean, host_tbl$species)
   gb_global_meta <- dplyr::mutate(gb_global_meta,
-                                  host_clean = correct_host_typos(host_clean, gb_global_typos))
+                                  host_clean = correct_host_names(host_clean, gb_global_typos))
 
   # Root-evidence rule: keep only records whose isolation_source names root
   # or ectomycorrhizal material, with the same keyword pattern as 21 (Step A2).
@@ -541,6 +553,7 @@ if (nrow(gb_global_meta) > 0) {
   host_genus_global_gb   <- NULL
   host_species_global_gb <- NULL
   gb_global_typos        <- NULL
+  gb_global_syn          <- NULL
 }
 
 # =============================================================================
@@ -580,7 +593,12 @@ species_host_global_single <- host_species_global_flag |>
   dplyr::filter(single_host) |>
   dplyr::distinct(fungal_species, host_species)
 
-# Every global host-name typo correction made (rule 3), for checking.
+# Every global host-name synonym and typo replaced (rule 3), for checking.
+dplyr::bind_rows(
+  if (exists("gf_global_syn")) dplyr::mutate(gf_global_syn, source = "GlobalFungi"),
+  if (!is.null(gb_global_syn)) dplyr::mutate(gb_global_syn, source = "GenBank")) |>
+  dplyr::select(host_name, corrected_to, source) |>
+  readr::write_csv(file.path(paths$out_eltonian, "eltonian_global_host_names_synonyms.csv"))
 dplyr::bind_rows(
   if (exists("gf_global_typos")) dplyr::mutate(gf_global_typos, source = "GlobalFungi"),
   if (!is.null(gb_global_typos)) dplyr::mutate(gb_global_typos, source = "GenBank")) |>

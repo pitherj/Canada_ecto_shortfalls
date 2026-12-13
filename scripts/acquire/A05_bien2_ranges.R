@@ -60,7 +60,9 @@ acquire_bien2_ranges <- function() {
   }
 
   hosts        <- readr::read_csv(paths$host_species, show_col_types = FALSE)
-  species_list <- sort(hosts$species)
+  # Names merged into a host as synonyms (06, Step 4a) are fetched too: BIEN may
+  # file the species' range under any of its names.
+  species_list <- sort(unique(host_range_names(hosts)$name))
   n_total      <- length(species_list)
 
   # ---- Create output directory -------------------------------------------------

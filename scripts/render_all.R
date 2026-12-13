@@ -1,21 +1,24 @@
 # =============================================================================
-# render_all.R  —  Render the manuscript and both Supplemental Materials
+# render_all.R  —  Render the manuscript and all Supplemental Materials
 # =============================================================================
 # PURPOSE
-#   Render manuscript/manuscript.qmd, manuscript/supplemental_SM1.qmd and
-#   manuscript/supplemental_SM2.qmd in one step, to every format set in each
-#   document's YAML (manuscript: PDF and Word; SM1 and SM2: HTML, PDF and Word),
-#   then check every rendered document for a missing value.
+#   Render manuscript/manuscript.qmd and manuscript/supplemental_SM1.qmd,
+#   supplemental_SM2.qmd and supplemental_SM3.qmd in one step, to every format set in each
+#   document's YAML (manuscript: PDF and Word; SM1: HTML and Word; SM2 and SM3:
+#   HTML, PDF and Word). The PDF of SM1 is made from its Word file, because
+#   Quarto's PDF cuts off wide tables (see the note in its YAML). Next,
+#   check every rendered document for a missing value.
 #   The documents read their numbers from data_derived/ as they render, so a
 #   number that cannot be found appears as "NA". Tables 1-4 already stop the
 #   render if they contain NA (assert_no_na() in manuscript.qmd); this script
-#   extends the check to the running text and to SM1 and SM2. It stops, and
+#   extends the check to the running text and to SM1, SM2 and SM3. It stops, and
 #   lists each offending line, if any rendered document contains a standalone
 #   "NA" outside its reference list (where author initials such as "Hynson NA"
 #   are legitimate).
 #
 # INPUTS
-#   manuscript/manuscript.qmd, supplemental_SM1.qmd, supplemental_SM2.qmd
+#   manuscript/manuscript.qmd, supplemental_SM1.qmd, supplemental_SM2.qmd,
+#   supplemental_SM3.qmd
 #   data_derived/ and figures/ (the full pipeline must have been run)
 #   Quarto on PATH (https://quarto.org); a LaTeX installation for the PDF
 #   (quarto install tinytex)
@@ -27,7 +30,7 @@
 #   All of them: this produces the documents.
 #
 # RE-RUN WHEN
-#   Any pipeline output or any of the three QMD files changes.
+#   Any pipeline output or any of the four QMD files changes.
 #   Run from the project root:  Rscript scripts/render_all.R
 # =============================================================================
 
@@ -37,7 +40,8 @@ ms_dir  <- here::here("manuscript")
 out_dir <- file.path(ms_dir, "_output")
 dir.create(out_dir, showWarnings = FALSE)
 
-docs <- c("manuscript.qmd", "supplemental_SM1.qmd", "supplemental_SM2.qmd")
+docs <- c("manuscript.qmd", "supplemental_SM1.qmd", "supplemental_SM2.qmd",
+          "supplemental_SM3.qmd")
 
 if (!nzchar(Sys.which("quarto"))) stop("Quarto not found on PATH (https://quarto.org).")
 
@@ -58,7 +62,7 @@ for (d in docs) {
 # Each Word and HTML output is converted to Markdown with Quarto's bundled
 # pandoc, which keeps code formatting as `backticks`. Text in code formatting
 # is removed before checking, because the documents deliberately write NA as
-# a value there (e.g. SM2: "sh_code = NA"). Lines after the reference-list
+# a value there (e.g. SM2: "`sh_code`/`species` = `NA`"). Lines after the reference-list
 # heading are not checked.
 rendered <- list.files(out_dir, pattern = "\\.(docx|html)$", full.names = TRUE,
                        recursive = TRUE)

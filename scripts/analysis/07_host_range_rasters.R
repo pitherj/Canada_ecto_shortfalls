@@ -10,6 +10,9 @@
 #   3. keep ranges overlapping Canada; 4. rasterize (richness per cell, and a
 #   per-species stack masked to the Canada boundary).
 #
+#   A host that absorbed synonyms (06, Step 4a) gets the ranges filed under all
+#   of its names, joined into one.
+#
 # INPUTS
 #   data_derived/ecm_native_canada_host_species.csv  (06)
 #   data_raw/bien2_ranges/                            (A05)
@@ -61,7 +64,7 @@ if (!file.exists(paths$host_species)) {
        "\nRun 06_native_host_list.R first.")
 }
 host_tbl        <- readr::read_csv(paths$host_species, show_col_types = FALSE)
-em_canada_species <- host_tbl$species
+range_names     <- host_range_names(host_tbl)  # one row per host and name
 
 # ---- Step 2: Load BIEN2 range shapefiles (checkpointed) ---------------------
 
@@ -74,8 +77,9 @@ if (file.exists(paths$bien_ranges)) {
          "\nIt is filled by acquire/A05_bien2_ranges.R (downloads must be on).")
   }
 
-  range_list <- lapply(em_canada_species, function(sp) {
-    sp_us  <- gsub(" ", "_", sp)
+  range_list <- lapply(seq_len(nrow(range_names)), function(i) {
+    sp     <- range_names$species[i]             # the host species
+    sp_us  <- gsub(" ", "_", range_names$name[i])  # the name its range is filed under
     sp_dir <- file.path(paths$bien2_ranges_dir, sp_us)
     shp    <- list.files(sp_dir, pattern = "\\.shp$", full.names = TRUE)
     if (length(shp) == 0) return(NULL)
@@ -85,13 +89,27 @@ if (file.exists(paths$bien_ranges)) {
         sf::st_transform("EPSG:4326") |>
         dplyr::transmute(species = sp),   # retain only species + geometry
       error = function(e) {
-        warning(sprintf("  Skipping %s: %s", sp, conditionMessage(e)))
+        warning(sprintf("  Skipping %s: %s", sp_us, conditionMessage(e)))
         NULL
       }
     )
   })
 
   ranges_raw <- dplyr::bind_rows(Filter(Negate(is.null), range_list))
+
+  # Join the ranges of hosts that have more than one (synonyms). The others are
+  # passed through untouched.
+  multi <- unique(ranges_raw$species[duplicated(ranges_raw$species)])
+  joined <- lapply(multi, function(sp) {
+    sf::st_sf(species = sp, geometry = sf::st_make_valid(
+      sf::st_union(sf::st_geometry(ranges_raw)[ranges_raw$species == sp])))
+  })
+  if (length(multi)) {
+    ranges_raw <- sf::st_set_geometry(ranges_raw, "geometry") |>
+      dplyr::filter(!species %in% multi) |>
+      dplyr::bind_rows(joined) |>
+      dplyr::arrange(match(species, host_tbl$species))
+  }
 
   # Filter ranges to those overlapping Canada
   canada_wgs84 <- sf::st_read(paths$canada_bound, quiet = TRUE) |>
@@ -180,11 +198,30 @@ if (file.exists(paths$bien_richness) && file.exists(paths$bien_species_stack)) {
 dv_hs  <- readr::read_csv(paths$host_species, show_col_types = FALSE)
 dv_stk <- terra::rast(paths$bien_species_stack)
 dv_lay <- names(dv_stk)
+# A range that overlaps Canada can still be too small to fill any 0.5-degree
+# cell. Such a species has a layer in the stack, but the layer is empty, so it
+# adds nothing to the rasters or the maps.
+dv_cells <- terra::global(dv_stk, "sum", na.rm = TRUE)[, 1]
+dv_empty <- is.na(dv_cells) | dv_cells == 0
+# Host species with a BIEN2 range map on disk under any of their names.
+dv_modelled <- range_names |>
+  dplyr::filter(vapply(file.path(paths$bien2_ranges_dir, gsub(" ", "_", name)),
+                       function(d) length(list.files(d, pattern = "\\.shp$")) > 0, logical(1))) |>
+  dplyr::pull(species) |>
+  unique()
 write_values(dplyr::bind_rows(
+  value_row("host_species_in_rasters", "Host species whose range occupies at least one 0.5-degree cell",
+            sum(!dv_empty)),
+  value_row("host_species_range_no_cell", "Host species with a range overlapping Canada that occupies no 0.5-degree cell",
+            sum(dv_empty)),
   value_row("host_species_with_range", "Host species with a BIEN2 modelled range in the species stack",
             terra::nlyr(dv_stk)),
   value_row("host_species_without_range", "Host species without a BIEN2 modelled range in the species stack",
             nrow(dv_hs) - terra::nlyr(dv_stk)),
+  value_row("host_species_no_bien2_model", "Of those without a range, host species with no BIEN2 model under any name",
+            sum(!dv_hs$species %in% c(dv_lay, dv_modelled))),
+  value_row("host_species_range_outside", "Of those without a range, host species whose BIEN2 range does not reach Canada",
+            sum(dv_hs$species %in% setdiff(dv_modelled, dv_lay))),
   value_row("host_species_mapped_tree", "Tree host species mapped in Figure 4",
             sum(dv_hs$species[dv_hs$growth_form %in% "tree"] %in% dv_lay)),
   value_row("host_species_mapped_nontree", "Non-tree host species mapped in Figure 4",

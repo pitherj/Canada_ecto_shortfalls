@@ -339,8 +339,12 @@ if (!file.exists(paths$gf_long_out)) {
 dv_gfst  <- readr::read_csv(paths$gf_sample_type_tally, show_col_types = FALSE)
 dv_gfstf <- readr::read_csv(paths$gf_sample_type_filter, show_col_types = FALSE)
 dv_meta  <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE, guess_max = Inf)
-dv_pct <- function(scope, types)
-  sum(dv_gfst$pct[dv_gfst$scope == scope & dv_gfst$sample_type %in% types])
+# Percentages are calculated from the sample counts, not by adding up the
+# tally's `pct` column, whose values are already rounded.
+dv_pct <- function(scope, types) {
+  n <- dv_gfst$n_samples[dv_gfst$scope == scope]
+  100 * sum(n[dv_gfst$sample_type[dv_gfst$scope == scope] %in% types]) / sum(n)
+}
 write_values(dplyr::bind_rows(
   value_row("gf_samples_world", "GlobalFungi v5 samples worldwide (all sample types)",
             sum(dv_gfst$n_samples[dv_gfst$scope == "worldwide"])),

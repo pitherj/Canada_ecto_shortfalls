@@ -26,6 +26,8 @@
 #   eltonian_host_names_metadata.csv — the DESCRIPTIVE
 #       inventory: the same rows without the root-evidence restriction, plus a
 #       `root_evidence` flag. Backs the host-name quality tables (S2, S3)
+#   eltonian_host_names_synonyms.csv — Canadian host names replaced by the
+#       listed host they are a VASCAN synonym of, with counts (see A2b)
 #   eltonian_host_names_unmatched.csv — every cleaned Canadian host name not
 #       in the host list, with its count, and the automatic typo correction
 #       made, if any (see A2b)
@@ -83,6 +85,7 @@ OUTPUTS <- c(
   "data_derived/eltonian/eltonian_host_list.csv",
   "data_derived/eltonian/eltonian_host_matching.csv",
   "data_derived/eltonian/eltonian_host_names_metadata.csv",
+  "data_derived/eltonian/eltonian_host_names_synonyms.csv",
   "data_derived/eltonian/eltonian_host_names_unmatched.csv",
   "data_derived/eltonian/eltonian_matrix_genus.csv",
   "data_derived/eltonian/eltonian_matrix_genus_genus.csv",
@@ -148,8 +151,16 @@ soil_kw <- "soil|rhizosphere|\\bduff\\b"
 tiss_kw <- paste0("basidiocarp|sporocarp|\\bleaf\\b|\\bleaves\\b|\\bneedle",
                   "s?\\b|\\bbark\\b|\\bstem\\b|thallus|macroalga")
 
-# n_listed() (00_helpers.R) counts the plant names in a free-text label; the
-# global branch in 22 uses the same function.
+# n_listed() (00_helpers.R) counts the plant names in a free-text label, and
+# drop_non_names() (same file) removes the parts of a GenBank label that are not
+# plant names; the global branch in 22 uses the same functions.
+
+# names_a_host(): does a raw GenBank host label contain at least one name that
+# the shared cleaning function can read?
+names_a_host <- function(x) {
+  vapply(strsplit(dplyr::coalesce(x, ""), "[,;]"),
+         function(p) any(!is.na(clean_host_name(p))), logical(1))
+}
 
 # Root samples only for GlobalFungi dominant/other plant species fields.
 # n_hosts_in_record counts ALL candidate plants named for the sample, i.e. the
@@ -191,25 +202,28 @@ host_long_all <- dplyr::bind_rows(
     dplyr::mutate(host_field = "other_plant_species",
                   root_evidence = TRUE),
 
-  # host_taxon: the GenBank host field, for every record that has one. The
+  # host_taxon_raw: the GenBank host field, for every record that has one, as
+  # submitted. (03 also writes host_taxon, but that keeps only the first two
+  # words, which would join or lose plants in a label naming several.) The
   # root-evidence test is recorded here (root_evidence) rather than applied.
   # A GenBank record has one host field, so its candidate-plant count is the
   # number of names in that field.
   emf |>
-    dplyr::filter(source == "GenBank", !is.na(host_taxon)) |>
-    dplyr::mutate(n_hosts_in_record = n_listed(host_taxon),
+    dplyr::filter(source == "GenBank", names_a_host(host_taxon_raw)) |>
+    dplyr::mutate(host_label        = drop_non_names(host_taxon_raw),
+                  n_hosts_in_record = n_listed(host_label),
                   root_evidence = grepl(root_kw, isolation_src,
                                         ignore.case = TRUE),
                   # A GenBank record is one sequence, so it has no read count:
                   # abundance is NA (not applicable), not zero.
                   record_id = paste0("GB:", accession)) |>
     dplyr::select(record_id, abundance, sh_code, genus, species, n_hosts_in_record,
-                  root_evidence, host_taxon) |>
-    dplyr::rename(host_raw = host_taxon) |>
+                  root_evidence, host_label) |>
+    dplyr::rename(host_raw = host_label) |>
     dplyr::mutate(host_field = "host_taxon")
 )
 
-# ---- A2b. Split multi-species host labels; correct host-name typos ----------
+# ---- A2b. Split multi-species host labels; resolve synonyms and typos -------
 # Each label is split on commas and semicolons, and every named plant becomes a
 # candidate host (canonicalize_host() keeps only the first two words of a
 # string, so unsplit labels would lose every plant after the first).
@@ -233,13 +247,25 @@ host_long_all <- host_long_all |>
   dplyr::mutate(host_item = trimws(host_item)) |>
   dplyr::filter(nzchar(host_item))
 
-# Misspelled host names. Each cleaned name that is not in the host list is
+# Synonyms. A cleaned name that is another name for a listed host, by VASCAN
+# (host_synonym_corrections(), 00_helpers.R), is replaced by the host's name.
+# 22_eltonian_global.R applies the same rule to the global records.
+host_long_all <- dplyr::mutate(host_long_all, host_clean = clean_host_name(host_item))
+host_syn <- host_synonym_corrections(host_long_all$host_clean, host_tbl)
+host_syn |>
+  dplyr::left_join(dplyr::count(host_long_all, host_name = host_clean, name = "n_host_items"),
+                   by = "host_name") |>
+  dplyr::select(host_name, corrected_to, n_host_items) |>
+  readr::write_csv(file.path(paths$out_eltonian, "eltonian_host_names_synonyms.csv"))
+host_long_all <- dplyr::mutate(host_long_all,
+                               host_clean = correct_host_names(host_clean, host_syn))
+
+# Misspelled host names. Each cleaned name that is still not in the host list is
 # checked by host_typo_corrections() (00_helpers.R): it is corrected only when
 # its epithet is within two letters of exactly one listed congener. Every
 # unmatched name, corrected or not, is written with its record count to
 # eltonian_host_names_unmatched.csv. 22_eltonian_global.R applies the same rule
 # to the global records.
-host_long_all <- dplyr::mutate(host_long_all, host_clean = clean_host_name(host_item))
 host_typos <- host_typo_corrections(host_long_all$host_clean, host_tbl$species)
 host_typos |>
   dplyr::left_join(dplyr::count(host_long_all, host_name = host_clean, name = "n_host_items"),
@@ -249,7 +275,7 @@ host_typos |>
 
 host_long_all <- host_long_all |>
   dplyr::mutate(
-    host_clean      = correct_host_typos(host_clean, host_typos),
+    host_clean      = correct_host_names(host_clean, host_typos),
     host_genus     = sub("^(\\S+).*", "\\1", host_clean),
     matched         = host_clean %in% host_tbl$species,
     match_genus     = host_genus %in% sub("^(\\S+).*", "\\1", host_tbl$species),
@@ -257,7 +283,8 @@ host_long_all <- host_long_all |>
                                      "unambiguous", "ambiguous")
   )
 
-# The descriptive inventory: every host name the metadata carries, with the
+# The descriptive inventory: every host name in GlobalFungi root samples and in
+# GenBank records of any tissue (GlobalFungi soil samples are not used), with the
 # root_evidence flag showing which ones reach the association analyses.
 # Supplemental Tables S2 and S3 are built from this file.
 readr::write_csv(host_long_all,
@@ -311,13 +338,13 @@ readr::write_csv(sample_type_tally_canada_all,
                            "eltonian_sample_type_tally_canada_all.csv"))
 
 # ---- A2d. Diagnostic: tissue-type tally among Canadian GenBank records with -
-#           host information (host_taxon)
+#           host information (host_taxon_raw)
 # GenBank counterpart of A2c, using the free-text isolation_src field. The
 # same root_kw test decides in Step A2 which records contribute host
 # associations: "Root / ectomycorrhizal tissue" and "Root and soil both
 # mentioned" are retained; the other categories are excluded.
 #
-# Only records with a host_taxon are tallied. Categories are assigned by
+# Only records whose host label names a plant are tallied. Categories are assigned by
 # case-insensitive keyword search on isolation_src; the first rule that
 # matches wins, in this order:
 #   Not recorded                   - isolation_src missing
@@ -332,7 +359,7 @@ readr::write_csv(sample_type_tally_canada_all,
 genbank_canada <- dplyr::filter(emf, source == "GenBank")
 n_gb_total <- nrow(genbank_canada)
 
-genbank_with_host <- dplyr::filter(genbank_canada, !is.na(host_taxon))
+genbank_with_host <- dplyr::filter(genbank_canada, names_a_host(host_taxon_raw))
 n_gb_with_host <- nrow(genbank_with_host)
 
 genbank_tissue <- genbank_with_host |>
@@ -587,6 +614,9 @@ readr::write_csv(eltonian_sensitivity,
 # is computed as a number.
 
 genus_genus_pairs_canada <- matched_interactions |>
+  # Records admitted by the family rule without a genus label have genus = NA
+  # (04). A missing genus is not a genus, so it cannot fill a cell.
+  dplyr::filter(!is.na(genus)) |>
   dplyr::distinct(host_genus, genus) |>
   dplyr::rename(fungal_genus = genus)
 
@@ -615,6 +645,7 @@ pct_cells_empty_genus  <- round(100 * n_cells_empty_genus  / n_matrix_cells_genu
 # directly (preserves occurrence multiplicity), mirroring
 # eltonian_species_occurrence_counts.csv above.
 genus_occurrence_counts <- matched_interactions |>
+  dplyr::filter(!is.na(genus)) |>
   # One occurrence = one distinct source record (see the species-level note).
   dplyr::group_by(host_genus, genus) |>
   dplyr::summarise(n_occurrences = dplyr::n_distinct(record_id), .groups = "drop") |>
@@ -722,7 +753,8 @@ dv_is_sp <- function(x) {
     !grepl("^(sp\\.?|spp\\.?|cf\\.?|aff\\.?|indet\\.?)$", p[2], ignore.case = TRUE) &&
     !grepl("^(unidentified|indet|unknown)$", p[1], ignore.case = TRUE), logical(1))
 }
-# Every host name the metadata carries, whatever the tissue (metadata quality;
+# Host names in GlobalFungi root samples and in every GenBank record, whatever
+# its tissue; GlobalFungi soil samples are not used (metadata quality;
 # Tables S2 and S3), and the root-derived analysis table (evidence).
 dv_hn <- dv_rd("eltonian_host_names_metadata.csv")
 dv_hm <- readr::read_csv(paths$eltonian_host_matching, show_col_types = FALSE)

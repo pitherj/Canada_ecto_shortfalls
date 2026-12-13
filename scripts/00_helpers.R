@@ -94,7 +94,7 @@ snap_30arcsec <- function(x) round(x * 120) / 120
 #      "pinus banksiana" and "PINUS BANKSIANA" are both accepted)
 #   6. reject anything that is not a valid Latin name pattern (common names such
 #      as "pine", or entries with digits, become NA)
-# Misspellings are handled separately by correct_host_typos() (below), which
+# Misspellings are handled separately by correct_host_names() (below), which
 # needs the host species list built in 06.
 canonicalize_host <- function(x) {
   if (length(x) == 0L) return(character(0L))
@@ -175,14 +175,105 @@ host_typo_corrections <- function(x, host_species,
   })
 }
 
-# ---- correct_host_typos(): apply those corrections ---------------------------
-# Replaces each name for which host_typo_corrections() found a correction;
-# every other name is returned unchanged.
-correct_host_typos <- function(x, corrections) {
+# ---- correct_host_names(): apply a table of corrections ----------------------
+# Replaces each name for which host_typo_corrections() (above) or
+# host_synonym_corrections() (below) found a correction; every other name is
+# returned unchanged.
+correct_host_names <- function(x, corrections) {
   fix <- dplyr::filter(corrections, status == "corrected")
   ix <- match(x, fix$host_name)
   x[!is.na(ix)] <- fix$corrected_to[ix[!is.na(ix)]]
   x
+}
+
+# ---- vascan_accepted_species(): which species is each name, by VASCAN? ------
+# Takes a table saved by acquire_vascan_names() (A04) and returns one row per
+# name searched, with `accepted`: the accepted species as "Genus species" (a
+# subspecies or variety counts as its species), or NA if VASCAN does not settle
+# it. A name is settled when either
+#   - exactly one VASCAN entry has that name (match_type "exact"); or
+#   - no entry has it, but VASCAN lists subspecies or varieties of it
+#     ("infraspecific") and all of them belong to ONE accepted species. "Alnus
+#     viridis" is settled this way (all are Alnus alnobetula); "Salix lanata"
+#     is not (its subspecies belong to two species).
+vascan_accepted_species <- function(vascan) {
+  vascan |>
+    dplyr::mutate(accepted_sp = sub("^(\\S+\\s+\\S+).*$", "\\1", accepted_name)) |>
+    dplyr::group_by(searched_name) |>
+    dplyr::summarise(
+      settled  = !anyNA(accepted_sp) & !anyNA(status) &
+        ((match_type[1] == "exact" & dplyr::n() == 1L) |
+           (match_type[1] == "infraspecific" & dplyr::n_distinct(accepted_sp) == 1L)),
+      accepted = dplyr::if_else(settled, accepted_sp[1], NA_character_),
+      .groups  = "drop") |>
+    dplyr::select(searched_name, accepted)
+}
+
+# ---- host_synonym_corrections(): plant names that are synonyms of a host -----
+# The plant names in sample and sequence metadata may use another name for a
+# species on the host list ("Alnus crispa" is Alnus alnobetula). A cleaned
+# species name that is not on the list is replaced by a host's name if
+#   1. it was merged into that host when the list was built (06, Step 4a); or
+#   2. VASCAN has exactly one entry of that name, marks it a synonym, and its
+#      accepted species is that of the host.
+# The rule is stricter than for the host names themselves, because metadata
+# (the global records above all) name plants from other continents. A name that
+# VASCAN accepts is a species of its own, and is never replaced: European Betula
+# pendula is not the native B. neoalaskana, though VASCAN files the latter under
+# it. Nor are a name's subspecies used: VASCAN has a Carpinus betulus var.
+# virginiana that is the native C. caroliniana, but C. betulus is European.
+# The searches are kept in a raw snapshot (paths$snap_meta_vascan). Names it
+# does not hold yet are looked up only if downloads are switched on.
+# Used in 21 (Canadian records) and 22 (global records), before typo correction.
+# Returns one row per synonym found: host_name, corrected_to, status
+# ("corrected", so that correct_host_names() can apply the table).
+host_synonym_corrections <- function(x, host_tbl) {
+  nm <- unique(x[!is.na(x) & grepl(" ", x) & !x %in% host_tbl$species])
+  # "Acer sp" and the like name a genus, not a species.
+  nm <- nm[!grepl(" (sp|spp|cf|aff|indet|x)$", nm)]
+
+  # 1. Names merged into a host.
+  host_names <- host_range_names(host_tbl)
+  merged <- host_names |>
+    dplyr::filter(name != species, name %in% nm) |>
+    dplyr::transmute(host_name = name, corrected_to = species)
+
+  # 2. Names VASCAN lists as a synonym.
+  ckpt <- paths$snap_meta_vascan
+  vascan <- if (file.exists(ckpt)) readr::read_csv(ckpt, show_col_types = FALSE) else NULL
+  if (length(setdiff(nm, vascan$searched_name))) {
+    source(here::here("scripts", "acquire", "A04_native_hosts.R"), local = TRUE)
+    vascan <- acquire_vascan_names(union(vascan$searched_name, nm), ckpt,
+                                   what = "accepted names for plants named in metadata",
+                                   search_subspecies = FALSE)
+  }
+  # The accepted species of each host name.
+  hosts <- host_names |>
+    dplyr::inner_join(vascan_accepted_species(
+      readr::read_csv(paths$snap_host_vascan, show_col_types = FALSE)),
+      by = c(name = "searched_name")) |>
+    dplyr::filter(!is.na(accepted)) |>
+    dplyr::distinct(species, accepted)
+  synonyms <- vascan |>
+    dplyr::filter(searched_name %in% setdiff(nm, merged$host_name),
+                  n_matches == 1L, status == "synonym") |>
+    vascan_accepted_species() |>
+    dplyr::inner_join(hosts, by = "accepted") |>
+    dplyr::transmute(host_name = searched_name, corrected_to = species)
+
+  dplyr::bind_rows(merged, synonyms) |>
+    dplyr::mutate(status = rep("corrected", dplyr::n()))
+}
+
+# ---- host_range_names(): every name each host species is filed under ---------
+# One row per host species and name: its own name, plus any names merged into it
+# (column synonyms_merged of the host list, 06). Range maps may be filed under
+# any of them (A05, 07).
+host_range_names <- function(host_tbl) {
+  host_tbl |>
+    dplyr::transmute(species, name = dplyr::if_else(
+      is.na(synonyms_merged), species, paste(species, synonyms_merged, sep = "; "))) |>
+    tidyr::separate_rows(name, sep = "; ")
 }
 
 # =============================================================================
@@ -584,7 +675,7 @@ read_big_tsv_subset <- function(path, cols) {
 # =============================================================================
 # Values and tables for the documents
 # =============================================================================
-# The manuscript, SM1 and SM2 compute nothing: every number they print is read
+# The manuscript, SM1, SM2 and SM3 compute nothing: every number they print is read
 # from a small file written here by the script that computes it. Two kinds:
 #
 #   data_derived/values/<topic>_values.csv   one row per number:
@@ -719,6 +810,22 @@ genbank_host_raw <- function(host_gb, isolation_src) {
 # (global), so both scopes count candidate plants the same way.
 n_listed <- function(x) {
   ifelse(is.na(x), 0L, lengths(strsplit(x, "[,;]")))
+}
+
+# ---- drop_non_names(): remove the parts of a GenBank label that name no plant --
+# In a GenBank host label with several parts, the parts that do not begin with
+# a capital letter are dropped, because they are not Latin names:
+# "Populus tremuloides; mature" names one plant, not two. Labels with a single
+# part, and labels in which no part begins with a capital ("oak; beech"), are
+# returned unchanged. Used in 21 (Canada) and 22 (global) before plants are
+# counted and split.
+drop_non_names <- function(x) {
+  vapply(x, function(lab) {
+    if (is.na(lab) || !grepl("[,;]", lab)) return(lab)
+    p    <- trimws(strsplit(lab, "[,;]")[[1]])
+    keep <- grepl("^[[:upper:]]", p)
+    if (any(keep)) paste(p[keep], collapse = "; ") else lab
+  }, character(1), USE.NAMES = FALSE)
 }
 
 # ---- record_downloads(): log every raw file a download step wrote ---------------

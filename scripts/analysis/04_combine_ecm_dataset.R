@@ -230,6 +230,8 @@ dv_meta <- readr::read_csv(paths$gf_meta_out, show_col_types = FALSE, guess_max 
 dv_gf_samples <- unique(dv_emf$sample_ID[dv_emf$source == "GlobalFungi"])
 dv_study <- sort(table(dv_meta$paper_ID[dv_meta$sample_ID %in% dv_gf_samples]), decreasing = TRUE)
 write_values(dplyr::bind_rows(
+  value_row("gb_records_assigned", "GenBank records assigned to an SH or genus, before the location rule",
+            nrow(dv_gb_kept) + nrow(dv_gb_drop)),
   value_row("gb_kept_location_field", "GenBank records kept: location field begins \"Canada\"",
             dv_loc(dv_gb_kept, "location field: Canada")),
   value_row("gb_kept_coordinates", "GenBank records kept: no location field, coordinates inside Canada",

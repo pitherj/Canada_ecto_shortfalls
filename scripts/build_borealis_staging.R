@@ -87,7 +87,8 @@ repro_files <- file.path("repro", c(
 
 # 1c. The manuscript sources
 manuscript_sources <- file.path("manuscript", c(
-  "manuscript.qmd", "supplemental_SM1.qmd", "supplemental_SM2.qmd", "_values.R",
+  "manuscript.qmd", "supplemental_SM1.qmd", "supplemental_SM2.qmd",
+  "supplemental_SM3.qmd", "_values.R",
   "references.bib", "facets.csl", "reference.docx", "reference_SM1.docx",
   "reference_SM2.docx", "make_reference_docx.R", "README.md"))
 

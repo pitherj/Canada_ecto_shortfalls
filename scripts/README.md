@@ -67,7 +67,7 @@ All commands are run from the project root.
 | `Rscript scripts/run_all.R` | Runs every step in `analysis/` in order, then the two checks in `diagnostics/`, downloads off; writes `data_derived/run_log.csv` |
 | `Rscript scripts/run_acquire.R` | The same run with downloads on (re-acquisition; results will differ from the published ones) |
 | `Rscript scripts/99_verify_reproducibility.R baseline` / `verify` | Fingerprints every output and compares a rerun with the baseline in `repro/` |
-| `Rscript scripts/render_all.R` | Renders the manuscript, SM1 and SM2 and checks them for missing values |
+| `Rscript scripts/render_all.R` | Renders the manuscript, SM1, SM2 and SM3 and checks them for missing values |
 | `Rscript scripts/build_borealis_staging.R` | Copies the files that go to Borealis into `../ECM_borealis_staging/`, in the project's folder layout (macOS); stops if that folder already exists |
 
 Settings for `run_all.R` (environment variables):
@@ -83,7 +83,7 @@ Settings for `run_all.R` (environment variables):
 
 ## How the documents get their numbers
 
-The manuscript, SM1 and SM2 compute nothing. Each script that computes a
+The manuscript, SM1, SM2 and SM3 compute nothing. Each script that computes a
 number they print writes it to `data_derived/values/<topic>_values.csv`
 (columns `key`, `label`, `value`), and each table to `data_derived/tables/`
 (see `write_values()` and `write_table()` in `00_helpers.R`). The documents
@@ -116,7 +116,7 @@ the render. Because these are ordinary output files,
 | 07 | `07_host_range_rasters.R` | BIEN2 host ranges rasterized: richness and per-species stack | Figure 4 inputs |
 | 10 | `10_linnean.R` | Taxonomic accounting, GBIF specimens, Table S4 by sequence match | Table S4, in-text Linnean |
 | 11 | `11_linnean_dark_diversity_map.R` | Dark (undescribed) EcM taxa map | Figure S1 |
-| 12 | `12_linnean_depth_discard.R` | Sequencing depth discarded by EcM-genus filtering | Figure S3 |
+| 12 | `12_linnean_depth_discard.R` | Sequencing depth discarded by EcM filtering | Figure S3 |
 | 13 | `13_wallacean.R` | Occurrence and occupancy; Tables 2 and 3 | Tables 2, 3; Figure 2 |
 | 14 | `14_wallacean_density_map.R` | Worldwide GlobalFungi EcM sampling density | Figure S2 |
 | 15 | `15_wallacean_global_comparator.R` | GlobalFungi-wide comparator metrics; Table 1 | Table 1 |

@@ -42,7 +42,7 @@
 # WHAT COUNTS AS A METRIC
 #   Every (metric, value) pair in the per-shortfall *_summary.csv files, every
 #   keyed value in data_derived/values/*_values.csv (each number the manuscript,
-#   SM1 and SM2 print), plus a few structural counts (row counts of the main
+#   SM1, SM2 and SM3 print), plus a few structural counts (row counts of the main
 #   tables, the host-list evidence_source breakdown, and the per-source unique
 #   sampling locations behind Figure 1). Metrics are captured automatically, so
 #   this file needs no editing when a summary or values file gains a row. The
@@ -159,7 +159,7 @@ fingerprint_metrics <- function() {
         value = as.character(w$n_unique_locations), stringsAsFactors = FALSE)
   }
 
-  # (e) every value the manuscript, SM1 and SM2 print: one metric per key in
+  # (e) every value the manuscript, SM1, SM2 and SM3 print: one metric per key in
   #     data_derived/values/*_values.csv (the files themselves, and the
   #     display tables in data_derived/tables/, are also fingerprinted above)
   vd <- file.path(dd, "values")

@@ -13,6 +13,7 @@
 #   paths$gf_sh_abundance  GlobalFungi v5 SH abundance matrix (~13 GB, data_raw)
 #   paths$unite_taxonomy   SH -> taxonomy lookup (02_globalfungi_canada.R)
 #   emf                    the EcM dataset (04_combine_ecm_dataset.R)
+#   data_derived/tables/table_s4.csv   genera absent from our data (10_linnean.R)
 #
 # OUTPUTS
 #   paths$out_diagnostics/its1_exclusion_check.csv   metric, value
@@ -23,6 +24,8 @@
 #
 # MANUSCRIPT ITEMS IT FEEDS
 #   SM1, "GlobalFungi records": what ITS1-only samples would add.
+#   Captions of Table S4 and Figure S5: the genera absent from our data that do
+#   occur in ITS1-only samples.
 #
 # RE-RUN WHEN
 #   The EcM dataset changes (any re-run of 02-04), or GlobalFungi is updated.
@@ -115,21 +118,34 @@ its1_ecm |>
   dplyr::arrange(dplyr::desc(n_samples)) |>
   readr::write_csv(file.path(paths$out_diagnostics, "its1_only_added_taxa.csv"))
 
+# Genera listed in Table S4 (absent from our data) that ITS1-only samples carry.
+s4_genera <- readr::read_csv(file.path(paths$tables_dir, "table_s4.csv"),
+                             show_col_types = FALSE)$genus
+its1_s4   <- dplyr::filter(its1_ecm, genus %in% s4_genera)
+if (dplyr::n_distinct(its1_s4$genus) != 1L)
+  stop("The captions of Table S4 and Figure S5 are worded for exactly one Table S4 ",
+       "genus in ITS1-only samples; found ", dplyr::n_distinct(its1_s4$genus), ".")
+
 # Values read by SM1 (key, label, value; see write_values() in 00_helpers.R).
 write_values(tibble::tibble(
   key   = c("diag_its1_samples", "diag_its1_new_sh", "diag_its1_pct_sh",
-            "diag_its1_new_species", "diag_its1_pct_species", "diag_its1_new_cells"),
+            "diag_its1_new_species", "diag_its1_pct_species", "diag_its1_new_cells",
+            "diag_its1_s4_genera", "diag_its1_s4_samples"),
   label = c("Canadian ITS1-only GlobalFungi samples passing the other filters",
             "EcM SH codes ITS1-only samples would add",
             "% increase in EcM SH codes if ITS1-only samples were added",
             "Named EcM species ITS1-only samples would add",
             "% increase in named EcM species if ITS1-only samples were added",
-            "30 arc-second cells in Canada ITS1-only samples would add"),
+            "30 arc-second cells in Canada ITS1-only samples would add",
+            "Table S4 genus that occurs in ITS1-only samples (italic, for prose)",
+            "Canadian ITS1-only samples in which that genus occurs"),
   value = as.character(c(nrow(its1_meta), length(new_sh),
                          round(100 * length(new_sh) / length(emf_sh), 1),
                          length(new_species),
                          round(100 * length(new_species) / length(emf_species), 1),
-                         length(new_cells)))),
+                         length(new_cells),
+                         paste0("*", unique(its1_s4$genus), "*"),
+                         dplyr::n_distinct(its1_s4$sample_ID)))),
   "diag_its1")
 
 print(summary_tbl, n = Inf)

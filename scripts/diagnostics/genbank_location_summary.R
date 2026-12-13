@@ -40,16 +40,26 @@ kept <- readr::read_csv(paths$emf_combined, col_types = ct) |>
   dplyr::filter(source == "GenBank")
 dropped <- readr::read_csv(paths$genbank_excluded, col_types = ct)
 
-# EcM taxa that only the dropped records carry (same EcM definition as 04).
+# EcM taxa that only the dropped records carry, by the same EcM definition as
+# 04: the genus rule, then the family rule. The file of dropped records has no
+# family column, so each record's family is looked up in the UNITE taxonomy, by
+# its SH code or, for records resolved only to genus, by its genus.
+unite_tax <- readr::read_csv(paths$unite_taxonomy, show_col_types = FALSE)
+fam_by_sh    <- dplyr::distinct(unite_tax, sh_code, .keep_all = TRUE)
+fam_by_genus <- dplyr::distinct(dplyr::filter(unite_tax, !is.na(genus)), genus, .keep_all = TRUE)
 ref <- ecm_reference()
 dropped_ecm <- dropped |>
-  dplyr::mutate(ecm_basis = classify_ecm(genus, NA_character_, ref)) |>
-  dplyr::filter(ecm_basis == "genus")
+  dplyr::mutate(family = dplyr::coalesce(
+    fam_by_sh$family[match(sh_code, fam_by_sh$sh_code, incomparables = NA)],
+    fam_by_genus$family[match(genus, fam_by_genus$genus, incomparables = NA)])) |>
+  dplyr::mutate(ecm_basis = classify_ecm(genus, family, ref)) |>
+  dplyr::filter(ecm_basis %in% c("genus", "family"))
 is_named <- function(sp) !is.na(sp) & !grepl("_sp$", sp)
 lost_sh      <- setdiff(unique(stats::na.omit(dropped_ecm$sh_code)), unique(emf$sh_code))
 lost_species <- setdiff(unique(dropped_ecm$species[is_named(dropped_ecm$species)]),
                         unique(emf$species))
-lost_genera  <- setdiff(unique(stats::na.omit(dropped_ecm$genus)),
+# Placeholder labels such as "Boletaceae_gen_Incertae_sedis" are not genera.
+lost_genera  <- setdiff(unique(dropped_ecm$genus[has_genus_label(dropped_ecm$genus)]),
                         unique(stats::na.omit(emf$genus)))
 
 conflicts <- kept |>

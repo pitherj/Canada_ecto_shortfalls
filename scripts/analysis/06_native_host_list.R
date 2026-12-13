@@ -15,6 +15,7 @@
 #   data_derived/clean_fungalroot_genera_table_s2.csv  genus route (05)
 #   data_derived/fungalroot_genus_calls_all.csv        every Table S2 genus call (05)
 #   data_raw/snapshots/host_names_vascan.csv           VASCAN names (A04; raw snapshot)
+#   data_raw/snapshots/host_native_status_vascan.csv   VASCAN native status (A04; raw snapshot)
 #   data_raw/DOWNLOAD_LOG.csv                          VASCAN version and lookup date (values only)
 #   BIEN (BIEN::BIEN_list_country(), BIEN_trait_traitbyspecies()), NSR
 #   (NSR::NSR_simple(), 500 species per request), GIFT (GIFT::GIFT_traits(),
@@ -61,6 +62,7 @@
 #       OR whose genus qualifies under the Table S2 genus rule (always
 #       recomputed)
 #   4a. Merge host names VASCAN treats as one species
+#   4a2. Drop hosts that VASCAN says are not native to Canada
 #   4b. Flag host_confidence
 #   5.  Retrieve growth forms from BIEN trait database
 #   6.  One growth form per species (modal value; ties flagged)
@@ -181,30 +183,29 @@ if (anyDuplicated(spelling_key))
 # ---- Step 4a: Merge names that VASCAN treats as one species -----------------
 # Each host name is looked up in VASCAN (raw snapshot; acquire_vascan_names(),
 # A04). Rule:
-#   - a name VASCAN resolves unambiguously (one match, one accepted name) takes
-#     that accepted species (genus and epithet; a subspecies counts as its
-#     species); a name VASCAN does not hold, or resolves ambiguously, keeps
-#     its own name;
+#   - a name VASCAN settles takes that accepted species (genus and epithet; a
+#     subspecies counts as its species). It is settled by a single entry of
+#     that name or, if there is none, by subspecies and varieties that all
+#     belong to one species (vascan_accepted_species(), 00_helpers.R). Any
+#     other name keeps its own name;
 #   - host names that resolve to the same accepted species are merged into
 #     one: the one that is the accepted name is kept (or, if none is, the
 #     first alphabetically), and the others are recorded in synonyms_merged.
 # Names are never renamed to a species that is not already on the list.
 vascan_ckpt <- paths$snap_host_vascan
 vascan <- if (file.exists(vascan_ckpt)) readr::read_csv(vascan_ckpt, show_col_types = FALSE) else NULL
-if (is.null(vascan) || length(setdiff(em_canada_species, vascan$searched_name))) {
-  # Missing snapshot, or host names it has never seen: look them all up again
+if (is.null(vascan) || !"match_type" %in% names(vascan) ||
+    length(setdiff(em_canada_species, vascan$searched_name))) {
+  # Missing snapshot, one made before subspecies were searched (no match_type
+  # column), or host names it has never seen: look them all up again
   # (downloads must be on; otherwise stop_if_offline() stops the run).
   source(here::here("scripts", "acquire", "A04_native_hosts.R"), local = TRUE)
   vascan <- acquire_vascan_names(em_canada_species, vascan_ckpt)
 }
 vascan_accepted <- vascan |>
   dplyr::filter(searched_name %in% em_canada_species) |>
-  dplyr::group_by(searched_name) |>
-  dplyr::summarise(
-    unambiguous = dplyr::n() == 1L & !is.na(status[1]),
-    accepted    = sub("^(\\S+\\s+\\S+).*$", "\\1", accepted_name[1]),
-    .groups = "drop") |>
-  dplyr::mutate(accepted = dplyr::if_else(unambiguous, accepted, searched_name))
+  vascan_accepted_species() |>
+  dplyr::mutate(accepted = dplyr::coalesce(accepted, searched_name))
 host_synonyms <- vascan_accepted |>
   dplyr::group_by(accepted) |>
   dplyr::filter(dplyr::n() > 1L) |>
@@ -219,6 +220,50 @@ species_via_occurrence <- union(species_via_occurrence,
 species_via_genus <- union(species_via_genus,
   host_synonyms$kept[host_synonyms$merged %in% species_via_genus])
 em_canada_species <- setdiff(em_canada_species, host_synonyms$merged)
+
+# ---- Step 4a2: Check native status against VASCAN ---------------------------
+# NSR combines several checklists and can call a species native on the strength
+# of one of them: it called Larix kaempferi (Japanese larch) native to Canada
+# from the USDA list alone, while VASCAN lists it as introduced. VASCAN is the
+# authority on the Canadian flora, so its province-by-province record
+# (acquire_vascan_status(), A04) overrules NSR, but only when VASCAN gives a
+# definite reason. A host is dropped if VASCAN
+#   - lists it as native in no province or territory, and
+#   - lists it somewhere as introduced, or as excluded for one of the reasons in
+#     VASCAN_DEFINITE_REASONS, and
+#   - lists it nowhere as absent, the status VASCAN gives plants that are not
+#     (or no longer) found there. Such a plant may be a native that Canada has
+#     lost, e.g. Cercis canadensis, so NSR's call stands.
+# NSR's call also stands where VASCAN excludes a species without a reason (e.g.
+# Dryas octopetala), says the matter is "Not determined" (e.g. Salix lutea), or
+# gives a remark not listed here; where it does not settle the name; and where it
+# gives no locality. Only Canadian localities count: VASCAN also covers Greenland
+# and Saint Pierre and Miquelon.
+VASCAN_DEFINITE_REASONS <- c("cultivated only", "not documented", "misidentification",
+                             "old report, not established")
+status_ckpt <- paths$snap_host_status_vascan
+vascan_status <- if (file.exists(status_ckpt)) readr::read_csv(status_ckpt, show_col_types = FALSE) else NULL
+vascan_settled <- vascan_accepted_species(vascan) |> dplyr::filter(!is.na(accepted))
+if (is.null(vascan_status) ||
+    !identical(unique(vascan_status$vascan_version), unique(vascan$vascan_version)) ||
+    length(setdiff(vascan_settled$searched_name, vascan_status$searched_name))) {
+  # Missing snapshot, one from another VASCAN version, or new host names.
+  source(here::here("scripts", "acquire", "A04_native_hosts.R"), local = TRUE)
+  vascan_status <- acquire_vascan_status(vascan, status_ckpt)
+}
+hosts_not_native <- vascan_status |>
+  dplyr::filter(searched_name %in% em_canada_species, country == "CA") |>
+  dplyr::group_by(searched_name) |>
+  dplyr::summarise(
+    native   = any(establishment %in% "native"),
+    absent   = any(status %in% "absent"),
+    rejected = any(establishment %in% "introduced" |
+                     (status %in% "excluded" & tolower(remarks) %in% VASCAN_DEFINITE_REASONS)),
+    .groups  = "drop") |>
+  dplyr::filter(!native, !absent, rejected) |>
+  dplyr::pull(searched_name)
+em_canada_species <- setdiff(em_canada_species, hosts_not_native)
+native_species    <- setdiff(native_species, hosts_not_native)
 
 evidence_lookup <- data.frame(species = em_canada_species) |>
   dplyr::mutate(
@@ -464,7 +509,7 @@ dv_dual_only <- setdiff(unique(dv_raw$binomial[dv_raw$MycorrhizalType %in% "EcM,
                         unique(dv_raw$binomial[dv_raw$MycorrhizalType %in%
                           c("EcM", "EcM, no AM colonization", "ErM,EcM")]))
 dv_dual_native <- intersect(dv_dual_only, native_species)
-dv_dual_added  <- setdiff(dv_dual_native, dv_hs$species)
+dv_dual_added  <- setdiff(dv_dual_native, host_range_names(dv_hs)$name)
 dv_dual_genera <- sort(table(sub(" .*", "", dv_dual_added)), decreasing = TRUE)
 dv_dual_genera <- names(dv_dual_genera)[order(-as.integer(dv_dual_genera), names(dv_dual_genera))]
 dv_dual_list   <- paste0("*", dv_dual_genera, "*")
@@ -493,7 +538,8 @@ dv_genus_call  <- function(sp) genus_calls_all$mycorrhizal_type[
   match(sub(" .*", "", sp), genus_calls_all$Genus)]
 dv_undet_world_am <- sum(dv_genus_call(dv_undet_world) %in% "AM")
 dv_undet_native <- intersect(dv_undet_only, native_species)
-dv_undet_added  <- sort(setdiff(dv_undet_native, dv_hs$species))
+# "Already hosts" includes names merged into a host (e.g. Alnus viridis).
+dv_undet_added  <- sort(setdiff(dv_undet_native, host_range_names(dv_hs)$name))
 dv_undet_call   <- dv_genus_call(dv_undet_added)
 dv_undet_nonecm <- sum(!is.na(dv_undet_call) & !dv_undet_call %in% c("EcM", "EcM-AM"))
 
@@ -545,6 +591,10 @@ write_values(dplyr::bind_rows(
             length(hybrid_hosts_dropped)),
   value_row("host_synonyms_merged", "Host names merged into another as VASCAN synonyms",
             nrow(host_synonyms)),
+  value_row("host_not_native_dropped", "Hosts dropped because VASCAN says they are not native to Canada",
+            length(hosts_not_native)),
+  value_row("host_not_native_list", "Those hosts, alphabetical (italic, for prose)",
+            if (length(hosts_not_native)) dv_italic_list(sort(hosts_not_native)) else "none"),
   # Kept as text ("v37.17"), so V() cannot read it as a number and drop a
   # trailing zero (37.10 would print as 37.1).
   value_row("vascan_version", "VASCAN checklist version used for host names (GBIF copy)",

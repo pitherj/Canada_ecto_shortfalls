@@ -6,6 +6,108 @@ history (`git log`) holds the full record of every change.
 
 ---
 
+## 2026-12-13 — Native status checked against VASCAN; SM1 PDF made from Word
+
+- **Non-native hosts removed (A04, 06):** NSR called *Larix kaempferi* (Japanese
+  larch) native from the USDA list alone. A host is now dropped if VASCAN lists it
+  as native nowhere in Canada and gives a definite reason: it is introduced, or
+  excluded as cultivated only, not documented, misidentified, or an old report never
+  established. Three are dropped: *Carya tomentosa*, *Larix kaempferi* and *Tilia
+  tomentosa*. New snapshot: `host_native_status_vascan.csv`.
+- **Why a reason is required:** a first version dropped every excluded species, and
+  so removed *Dryas octopetala*, which the authors have sampled in British Columbia.
+  VASCAN excludes it without a reason, and *Salix lutea* as "Not determined"; NSR's
+  call now stands for both. A named exception was rejected, to keep updates free of
+  hand steps. *Cercis canadensis* and *Lechea minor*, listed as absent, are kept: they
+  may be natives that Canada has lost.
+- **Results (after the synonym change below):** hosts 234 -> 231; hosts without
+  root-derived data 216 -> 213 (92.3 -> 92.2%); matrix cells 315,900 -> 311,850; mapped
+  in Figure 4 unchanged (209; higher-confidence 175). None of the three had a record in
+  the Canadian data, so the observed pairs do not change (1,106).
+- **Quarto no longer makes a PDF of SM1**, because wide tables ran off the page. The
+  PDF is made from the Word file, where they fit.
+
+---
+
+## 2026-12-13 — Host synonyms: one name for evidence, ranges and metadata
+
+Green alder was two host species, *Alnus alnobetula* (which had the fungal
+records but no range in Canada) and *A. viridis* (which had the range but no
+records), so Figure 4 showed it as a host without data over its whole range.
+
+- **VASCAN search (A04, 06):** a host name with no VASCAN entry of its own is now
+  resolved through its subspecies and varieties, if all belong to one accepted
+  species. *A. viridis* is therefore merged into *A. alnobetula*. *Salix lanata*
+  (two species) and *Populus tristis* (no entry) are unchanged. All host names
+  were searched again (VASCAN v37.17, as before); every earlier answer was the same.
+- **Ranges (A05, 07):** the BIEN2 ranges filed under every name of a merged host
+  are joined. *Crocanthemum bicknellii* and *C. canadense*, filed under
+  *Helianthemum*, now have ranges; those of *Arctous alpina* and *A. rubra*, partly
+  filed under *Arctostaphylos*, are larger. The other 213 layers are identical.
+- **Plant names in metadata (21, 22):** a synonym of a host is replaced by the
+  host's name (`host_synonym_corrections()`, `00_helpers.R`; answers in the new
+  snapshot `metadata_host_names_vascan.csv`). One name is affected: *Alnus
+  crispa* (JF298205, *Naucoria scolecina*). Global results have none.
+- **Two looser versions of that rule were rejected.** Using subspecies for metadata
+  names turned European *Carpinus betulus* into the native *C. caroliniana*.
+  Using names VASCAN accepts turned European *Betula pendula* into *B. neoalaskana*.
+- **Results:** hosts 235 -> 234; hosts without root-derived data 217 -> 216 (92.3%
+  both); observed host x species pairs 1,105 -> 1,106; hosts without a range 19 ->
+  16; mapped in Figure 4 207 -> 209 (higher-confidence 173 -> 175). About 13% of
+  the cells of Figure 4b change colour class. Geographic-possibility percentages
+  rise by 0.4 to 0.9 points.
+
+---
+
+## 2026-12-13 — Corrections from an accuracy check of SM1, SM2 and SM3
+
+Two independent reviews compared the supplements with the code and the data.
+
+- **Genus-level host x fungus matrix (21):** records with no fungal genus were
+  counted as if "missing" were a genus. Filled cells 271 -> 264; pairs resting
+  on one record 72 -> 70; empty cells 96.30% -> 96.39%.
+- **GenBank labels naming several plants (21, 22):** 21 read a label already cut
+  to its first two words, which created the false names "Picea abies" and "Oak
+  beech" and lost one label. It now splits the label as submitted. Parts that do
+  not begin with a capital letter ("mature") are dropped first
+  (`drop_non_names()`, `00_helpers.R`). Table S3 24 -> 22 names; records with
+  host information 1,091 -> 1,092. Associations and global results unchanged.
+- **Taxa only in dropped GenBank records (diagnostic):** the family rule was not
+  applied. SH codes 248 -> 273; named species 128 -> 132; genera unchanged (8).
+- **Hosts mapped in Figure 4 (07, 23):** nine ranges overlap Canada but fill no
+  0.5-degree cell, so 207 hosts are mapped, not 216 (higher-confidence: 173, not
+  182). The maps themselves do not change.
+- **GlobalFungi sample-type percentages (02)** are calculated from counts, not
+  by adding rounded percentages (soil 56.3 -> 56.4%).
+- **New values:** `gb_records_assigned`, `geo_pct_grid`,
+  `host_species_in_rasters`, `host_species_range_no_cell`,
+  `diag_its1_s4_genera`, `diag_its1_s4_samples`.
+- Wording in SM1, SM2, SM3 and the manuscript corrected to match the code. Host
+  names from GlobalFungi soil samples are left out of Tables S2 and S3 on
+  purpose; the captions now say so.
+
+---
+
+## 2026-12-12 — Decisions log split into SM2 and SM3
+
+Documents only; no analysis code, output or reported result changes.
+
+- **SM2 now lists the 41 main decisions; a new SM3 holds the rest:** 26
+  minor decisions and technical settings (Part 1) and the 27 upstream decisions
+  (Part 2, formerly SM2 Part B). Decision numbers are unchanged and shared by
+  both documents.
+- **Ten rows were retired.** Merged: C1 into C2, D6 into D5, F5 into F1, F10
+  into F9, F13 into F12, F15 into F14, F22a into F22. Deleted, because
+  captions in SM1 state the same thing: F22d, F26, F27.
+- **Two errors corrected.** U19 said BioTIME studies were filtered by location
+  and number of time points; no such filter is applied (as F9 states). F25a gave
+  a typed, out-of-date "~44%" for the share of removed cells due to missing
+  data; it now reads `geo_pct_removed_structural`.
+- `render_all.R` and `build_borealis_staging.R` include SM3. The manuscript
+  counts decisions with `n_sm2_decisions()` and `n_sm3_decisions()`.
+
+---
+
 ## 2026-12-09 — MycoCosm catalogue downloaded by script; accented strain codes fixed
 
 - **The MycoCosm genome list is now downloaded by

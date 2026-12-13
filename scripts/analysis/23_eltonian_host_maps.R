@@ -191,9 +191,13 @@ data_hc_wgs84     <- sum_species_layers(species_stack,
                                         intersect(em_species_with_data, hc_species),
                                         zero_to_na = FALSE)
 
-# Number of host species with a mapped range in each panel (layers in the stack).
-n_mapped_hc  <- sum(names(species_stack) %in% hc_species)
-n_mapped_all <- sum(names(species_stack) %in% host_list_tbl$species)
+# Number of host species mapped in each panel: species whose range occupies at
+# least one 0.5-degree cell. A few ranges overlap Canada but fill no cell; their
+# layers in the stack are empty, so they are not counted.
+stack_cells    <- terra::global(species_stack, "sum", na.rm = TRUE)[, 1]
+mapped_species <- names(species_stack)[!is.na(stack_cells) & stack_cells > 0]
+n_mapped_hc  <- sum(mapped_species %in% hc_species)
+n_mapped_all <- sum(mapped_species %in% host_list_tbl$species)
 
 # Colour key: four corner colours (blue-red bivariate scheme of J. Stevens):
 #   low richness, low proportion   #e8e8e8 (light grey)

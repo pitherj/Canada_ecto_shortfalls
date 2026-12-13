@@ -822,6 +822,8 @@ write_values(dplyr::bind_rows(
             100 * dv_g("a_point_in_range", "n_denominator_cells") / dv_full),
   value_row("geo_pct_empty_point_in_range", "% of possible cells empty: a record inside the host range",
             dv_g("a_point_in_range", "pct_empty_all")),
+  value_row("geo_pct_grid", "% of the full matrix possible: shared 0.5-degree grid cell",
+            100 * dv_g("c_grid_0.5deg", "n_denominator_cells") / dv_full),
   value_row("geo_cells_ecoregion", "Geographically possible cells: shared ecoregion",
             dv_g("d_ecoregion", "n_denominator_cells")),
   value_row("geo_pct_ecoregion", "% of the full matrix possible: shared ecoregion",

@@ -1,11 +1,11 @@
 # =============================================================================
-# 12_linnean_depth_discard.R  —  Sequencing depth discarded by EcM-genus filtering (Fig S3)
+# 12_linnean_depth_discard.R  —  Sequencing depth discarded by EcM filtering (Fig S3)
 # =============================================================================
 # PURPOSE
 #   Quantify how much of each Canadian GlobalFungi soil sample's total sequencing
-#   depth is discarded by the EcM-genus filtering step (FungalTraits). For every
+#   depth is discarded by the EcM filtering step (genus and family rules, 04). For every
 #   soil sample with at least one EcM-classified read, we compute the percentage
-#   of total ITS reads that are NOT retained after filtering to EcM genera, and
+#   of total ITS reads that are NOT retained after filtering to EcM fungi, and
 #   plot the distribution. This is Figure S3 of the manuscript.
 #
 # INPUTS
@@ -59,7 +59,7 @@ ecm_per_sample <- emf |>
   dplyr::group_by(sample_ID) |>
   dplyr::summarise(ecm_reads = sum(abundance), .groups = "drop")
 
-# ---- 3. Percentage of total depth discarded by EcM-genus filtering ---------
+# ---- 3. Percentage of total depth discarded by EcM filtering ---------
 # Every soil sample with >= 1 EcM-classified read.
 dilution_df <- soil_meta |>
   dplyr::left_join(ecm_per_sample, by = "sample_ID") |>
@@ -90,7 +90,7 @@ write_values(dplyr::bind_rows(
     ggplot2::geom_vline(xintercept = discard_q[["50%"]], linetype = "dashed",
                         colour = "firebrick", linewidth = 0.6) +
     ggplot2::scale_x_continuous(limits = c(0, 100), expand = c(0.01, 0)) +
-    ggplot2::labs(x = "% of total sequencing depth discarded by EcM-genus filtering",
+    ggplot2::labs(x = "% of total sequencing depth discarded by EcM filtering",
                   y = "Number of samples") +
     ggplot2::theme_bw(base_size = 12) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())

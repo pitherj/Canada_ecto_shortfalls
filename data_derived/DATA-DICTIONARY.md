@@ -118,7 +118,7 @@ fields.
 |---|---|---|
 | `species` | character | Accepted binomial of the native Canadian EcM host species. |
 | `evidence_source` | character | Which FungalRoot route qualified the species: `occurrence` (its own species-level record), `table_s2` (its genus is an EcM/EcM-AM genus in FungalRoot Table S2), or `both`. |
-| `synonyms_merged` | character | Host names merged into this one because VASCAN treats them as the same species (Step 4a of `06`), separated by "; "; NA if none. |
+| `synonyms_merged` | character | Host names merged into this one because VASCAN treats them as the same species (Step 4a of `06`), separated by "; "; NA if none. Their BIEN2 ranges are joined to this species' range in `07`. |
 | `genus_call_table_s2` | character | FungalRoot Table S2's mycorrhizal-type call for the species' genus (e.g. `EcM`, `EcM-AM`, `AM`, `ErM`); NA if Table S2 does not list the genus. |
 | `host_confidence` | character | `lower` if the species qualified only by its own occurrence record (`evidence_source` = `occurrence`) and `genus_call_table_s2` is something other than `EcM` or `EcM-AM`; otherwise `higher`. Host-side Eltonian results are reported for all hosts and for `higher` hosts. |
 | `growth_form` | character | Growth form used for the tree / shrub / herbaceous split (`tree`, `shrub`, `herb`), or `unknown` when no source resolves it (counted as non-tree). |
@@ -364,12 +364,14 @@ GBIF section for the full field list — identical schema), plus:
 | `eltonian_summary.csv` | Interaction-coverage statistics: host × named-species matrix fill rate, % of observed pairs supported by a single record, plus genus-level analogues and mycobiont-focal counts (Canada + global scope). Long-format `metric,value` table (45 metrics). Backs the in-text Eltonian numbers, including the mycobiont paragraph. |
 | `eltonian_host_list.csv` | Copy of `ecm_native_canada_host_species.csv` as loaded for this analysis (see that file's field table). |
 | `eltonian_host_matching.csv` | Host-name matching results for the ANALYSIS set: raw input, cleaned name, match status against the native host list, restricted to root-derived evidence (GlobalFungi root samples; GenBank records whose isolation source names root or ectomycorrhizal material). Every reported fungus–host association derives from this file. |
-| `eltonian_host_names_metadata.csv` | The same columns without the root-evidence restriction, plus a `root_evidence` flag: every host name the metadata carries, whatever the tissue. Documents host-name quality rather than interaction evidence, and **feeds Tables S2 and S3.** |
+| `eltonian_host_names_metadata.csv` | The same columns without the root-evidence restriction, plus a `root_evidence` flag: host names from GlobalFungi root samples and from GenBank records of any tissue (GlobalFungi soil samples are not used). Documents host-name quality rather than interaction evidence, and **feeds Tables S2 and S3.** |
+| `eltonian_host_names_synonyms.csv` | Every Canadian host name replaced by the listed host it is a synonym of (merged in `06`, or a synonym by VASCAN): `host_name`, `corrected_to`, `n_host_items` (number of times the name occurs). Diagnostic; feeds no manuscript item. |
 | `eltonian_host_names_unmatched.csv` | One row per distinct cleaned Canadian host name that is not in the native host list: `host_name`, `status` (`corrected`; `unmatched: genus in host list`; `unmatched: genus not in host list`), `corrected_to` (the host species it was changed to, if corrected), `letters_different` (letters separating its epithet from the nearest listed congener), `n_host_items` (how many record-by-plant rows carry the name). Corrections are made only at 2 letters or fewer, fewer than one-third of the epithet's length, with a single nearest congener (`host_typo_corrections()`, `00_helpers.R`). Diagnostic; feeds no manuscript item. |
 | `eltonian_matrix_sh.csv` / `eltonian_matrix_species.csv` / `eltonian_matrix_genus.csv` / `eltonian_matrix_genus_genus.csv` | Binary host × fungus co-occurrence matrices at SH, named-species, host-species × fungal-genus, and host-genus × fungal-genus resolution (trimmed to observed rows/columns). |
 | `eltonian_species_occurrence_counts.csv` / `eltonian_genus_occurrence_counts.csv` | Supporting-record counts per observed host–fungus pair (species and genus level): `n_occurrences` is the number of distinct source records (`record_id`), not of table rows. Back the singleton-association statistics. |
 | `eltonian_global_fungi_to_hosts.csv` | Per named EcM fungal species (global GlobalFungi root samples): documented host species. |
 | `eltonian_global_gb_fungi_to_hosts.csv` | Per EcM fungal genus (global GenBank): documented host species. |
+| `eltonian_global_host_names_synonyms.csv` | Every global host name replaced by the listed host it is a synonym of: `host_name`, `corrected_to`, `source` (GlobalFungi or GenBank). Diagnostic; feeds no manuscript item. |
 | `eltonian_global_host_typo_corrections.csv` | Every global host name the typo rule changed: `host_name`, `status`, `corrected_to`, `letters_different`, `source` (GlobalFungi or GenBank). Diagnostic; feeds no manuscript item. |
 | `eltonian_global_host_coverage.csv` | Per Canadian host species: whether it has any global GlobalFungi root-sample record. |
 | `eltonian_global_host_to_fungi.csv` | Per Canadian host species: documented global EcM fungal-species associates. |
@@ -689,7 +691,7 @@ checks are read from `values/diag_genbank_location_values.csv` and
 
 ---
 
-## `values/` and `tables/` — what the manuscript, SM1 and SM2 print
+## `values/` and `tables/` — what the manuscript, SM1, SM2 and SM3 print
 
 The documents compute nothing; every number and table
 they print is read from these two folders (through `manuscript/_values.R`).

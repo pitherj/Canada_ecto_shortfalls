@@ -36,7 +36,7 @@ any of them, install the R packages once: in R, run `renv::restore()`.
 Prerequisites: `data_derived/` and `figures/` (both from the archive); Quarto, and
 a LaTeX installation for the PDF (`quarto install tinytex`).
 
-1. `Rscript scripts/render_all.R` — renders the manuscript, SM1 and SM2 into
+1. `Rscript scripts/render_all.R` — renders the manuscript, SM1, SM2 and SM3 into
    `manuscript/_output/<document>/`. The documents compute nothing: every
    number is read from `data_derived/values/` and `data_derived/tables/`.
    Success: the last line reads "no missing values found"; a missing number
@@ -116,7 +116,7 @@ flowchart LR
     L --> M["25 sampling maps\nFigures 1, S5"]
     EMF --> T["26 read-threshold sensitivity\nTable S5"]
     L & W & P & D & R & H & E & M & T --> V["data_derived/values/\ndata_derived/tables/"]
-    V --> DOCS["manuscript, SM1, SM2\n(render_all.R)"]
+    V --> DOCS["manuscript, SM1, SM2, SM3\n(render_all.R)"]
 ```
 
 ## Prerequisites
@@ -216,7 +216,7 @@ ECM_manuscript/
 │   ├── run_acquire.R             # the same run with downloads ON (Route 3)
 │   ├── preflight_check.R         # checks everything is in place before a run
 │   ├── make_checksums.R          # writes data_raw/CHECKSUMS.csv (a fingerprint of every raw file)
-│   ├── render_all.R              # renders the manuscript, SM1 and SM2
+│   ├── render_all.R              # renders the manuscript, SM1, SM2 and SM3
 │   ├── 99_verify_reproducibility.R  # fingerprints outputs; compares with repro/ baseline
 │   ├── build_borealis_staging.R  # copies the Borealis deposit into ../ECM_borealis_staging/
 │   ├── diagnostics/              # two checks reported in SM1, run last
@@ -239,6 +239,7 @@ ECM_manuscript/
     ├── manuscript.qmd
     ├── supplemental_SM1.qmd
     ├── supplemental_SM2.qmd
+    ├── supplemental_SM3.qmd
     ├── _values.R                 # what the documents use to read values and tables
     ├── references.bib            # shared bibliography
     └── facets.csl                # FACETS citation style
@@ -287,11 +288,12 @@ Supplemental Materials documents.
 | `data_derived/DATA-DICTIONARY.md` | Every generated file and its producing script |
 | `manuscript/manuscript.qmd` | Manuscript source |
 | `manuscript/supplemental_SM1.qmd` | SM1: detailed methods |
-| `manuscript/supplemental_SM2.qmd` | SM2: decisions log |
+| `manuscript/supplemental_SM2.qmd` | SM2: decisions log (main decisions) |
+| `manuscript/supplemental_SM3.qmd` | SM3: decisions log (minor decisions, technical settings, upstream decisions) |
 | `scripts/99_verify_reproducibility.R` | Fingerprints outputs and verifies a rerun reproduces them |
 | `ARCHIVING.md` | Borealis deposit plan: what is archived, licences, checklist (in the Borealis copy only; not on GitHub) |
 
-The three `manuscript/` documents listed above are kept locally and are not tracked in
+The four `manuscript/` documents listed above are kept locally and are not tracked in
 this repository while the manuscript is under review. The version submitted to
 FACETS can be retrieved with `git show facets-submission-2026-07:FACETS/manuscript_FACETS_final.qmd`.
 

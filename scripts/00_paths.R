@@ -44,6 +44,8 @@ paths <- list(
   snap_bien_growth_queried = here::here("data_raw", "snapshots", "bien_ecm_growthforms_queried.csv"),# 06
   snap_gift_growth    = here::here("data_raw", "snapshots", "gift_growthforms.csv"),                 # 06
   snap_host_vascan    = here::here("data_raw", "snapshots", "host_names_vascan.csv"),                # 06
+  snap_host_status_vascan = here::here("data_raw", "snapshots", "host_native_status_vascan.csv"),    # 06
+  snap_meta_vascan    = here::here("data_raw", "snapshots", "metadata_host_names_vascan.csv"),       # 21, 22
   snap_gb_global_meta = here::here("data_raw", "snapshots", "genbank_global_ecm_meta.csv"),          # 21
   snap_gb_global_queried = here::here("data_raw", "snapshots", "genbank_global_ecm_genera_queried.csv"), # 21
   # MycoCosm genome -> same-strain GenBank ITS link (18). Also live-query
@@ -53,7 +55,7 @@ paths <- list(
   mycocosm_its_lookup = here::here("data_raw", "mycocosm_its", "mycocosm_its_lookup.csv"),
   mycocosm_its_seqs   = here::here("data_raw", "mycocosm_its", "mycocosm_its_sequences.fasta"),
 
-  # ---- values and tables read by the manuscript, SM1 and SM2 ------------------
+  # ---- values and tables read by the manuscript and SM1 to SM3 ------------------
   # Every number a document prints comes from one of these two folders (see
   # write_values() and write_table() in 00_helpers.R, and manuscript/_values.R).
   values_dir = here::here("data_derived", "values"),
