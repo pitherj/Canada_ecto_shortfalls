@@ -8,7 +8,7 @@ This repo houses the reproducible analysis pipeline and manuscript sources for *
 
 **Script authors**: Jason Pither, with assistance from Claude (Sonnet 5.0 and 5.5, and Opus 4.8 and 5.5)
 
-**Citation**: A preprint of this manuscript is available on EcoEvoRxiv: [https://ecoevorxiv.org/repository/view/14029/](https://ecoevorxiv.org/repository/view/14029/). A DOI for the data and code archive on Borealis will be provided when ready. 
+**Citation**: A preprint of this manuscript is available on EcoEvoRxiv: [https://ecoevorxiv.org/repository/view/14029/](https://ecoevorxiv.org/repository/view/14029/). The data and code archive on Borealis has the DOI [https://doi.org/10.5683/SP4/7OCIB2](https://doi.org/10.5683/SP4/7OCIB2) (reserved; it resolves once the deposit is published). 
 
 **Contacts**:
 - Jason Pither — jason.pither@ubc.ca | ORCID: https://orcid.org/0000-0002-7490-6839 | Irving K. Barber Faculty of Science, The University of British Columbia, Kelowna, BC, Canada
@@ -301,7 +301,7 @@ FACETS can be retrieved with `git show facets-submission-2026-07:FACETS/manuscri
 
 This GitHub repository is the working home for the code and manuscript
 sources. The **Borealis** deposit (UBC's Dataverse instance) will be the citable
-archive of record, with a minted DOI (being prepared currently).
+archive of record, with the DOI [https://doi.org/10.5683/SP4/7OCIB2](https://doi.org/10.5683/SP4/7OCIB2) (reserved; it resolves once the deposit is published).
 
 | Component | GitHub | Borealis |
 |---|---|---|
@@ -338,8 +338,8 @@ does not make them retrievable:
 
 > [Journal / year — TODO: update on acceptance.]
 
-For the code and data archive, cite the Borealis deposit DOI once minted
-(`[TODO: add Borealis DOI]`).
+For the code and data archive, cite the Borealis deposit:
+[https://doi.org/10.5683/SP4/7OCIB2](https://doi.org/10.5683/SP4/7OCIB2).
 
 ## Licence
 
